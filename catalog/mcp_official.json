@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "checked_date": "2026-12-14",
+  "official_portal_url": "https://mcp.greenwhite.uz/?lang=en",
+  "generic_endpoint": "https://mcp.greenwhite.uz/mcp",
+  "tenant_endpoint_pattern": "https://mcp.greenwhite.uz/mcp/c/{company_code}",
+  "supported_transports": [
+    "Streamable HTTP (confirmed by HTTP 405 Allow: POST, DELETE on GET /mcp and --transport http client docs)"
+  ],
+  "authentication": {
+    "user_flow": "OAuth 2.0 Authorization Code flow with PKCE (S256) via Smartup login (username@company_code + password)",
+    "oauth_authorization_server": "https://mcp.greenwhite.uz/.well-known/oauth-authorization-server",
+    "oauth_protected_resource": "https://mcp.greenwhite.uz/.well-known/oauth-protected-resource",
+    "issuer": "https://mcp.greenwhite.uz/",
+    "authorization_endpoint": "https://mcp.greenwhite.uz/authorize",
+    "token_endpoint": "https://mcp.greenwhite.uz/token",
+    "registration_endpoint": "https://mcp.greenwhite.uz/register",
+    "grant_types_supported": ["authorization_code", "refresh_token"],
+    "code_challenge_methods_supported": ["S256"],
+    "token_endpoint_auth_methods_supported": ["client_secret_post", "client_secret_basic"],
+    "session_lifetime_days": 30,
+    "periodic_access_recheck": "Checked at sign-in and every few minutes; revoking MCP form access stops connector."
+  },
+  "organizational_isolation_and_permissions": {
+    "company_toggle_required": true,
+    "role_form_required": "MCP connection form on user role in main branch (main admin always has it)",
+    "branch_scope": "Covers all branches the authenticated Smartup user can open",
+    "currency_and_branch_separation": "Documented as returning amounts per currency and branch separately"
+  },
+  "supported_ai_platforms": [
+    "Claude (claude.ai and Claude Desktop)",
+    "ChatGPT (Apps & Connectors, Developer mode)",
+    "Claude Code",
+    "Cursor",
+    "VS Code"
+  ],
+  "rate_limits": {
+    "documented_quota": "Monthly limit (numeric cap not publicly disclosed; controlled by Smartup administrator)"
+  },
+  "capabilities_and_gaps": {
+    "publicly_documented_use_cases": [
+      "Sales and order count summaries by period",
+      "Top selling products by period",
+      "Top customers by profit",
+      "Month-by-month sales trends",
+      "Branch listing and branch sales comparison"
+    ],
+    "tool_inventory": "Not publicly listed without authenticated OAuth MCP session",
+    "input_output_schemas": "Not publicly listed without authenticated OAuth MCP session",
+    "write_capabilities": "Unverified; public documentation describes analytics/reporting queries only",
+    "comparison_with_rest_api": {
+      "official_mcp_strengths": [
+        "Zero-code OAuth setup for end users in Claude/ChatGPT/Cursor/VS Code",
+        "Natural-language analytical reporting without consuming Classic REST export limits directly"
+      ],
+      "rest_api_strengths": [
+        "97 documented import, export, status-change, and incremental-sync endpoints",
+        "Deterministic JSON schemas, external_id idempotency, cursor/page pagination, and explicit branch headers"
+      ],
+      "project_positioning": "Complement official MCP for analytics; provide verified REST skill, strict Python SDK, approval-gated write engine, and offline testing for integrations."
+    }
+  },
+  "investigation_blockers": [
+    "No authorized Smartup company account with MCP enabled and MCP connection form permission to complete OAuth PKCE handshake and run tools/list."
+  ]
+}

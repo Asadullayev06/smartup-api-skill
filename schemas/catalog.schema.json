@@ -1,0 +1,403 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Asadullayev06/smartup-api-skill/schemas/catalog.schema.json",
+  "title": "SmartUp API Catalog Schema",
+  "description": "Machine-readable schema for the SmartUp API operation catalog and verification lifecycle.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "catalog_version",
+    "base_url",
+    "retired_hosts",
+    "official_docs_release",
+    "inventory_complete",
+    "inventory_notes",
+    "operations"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 2
+    },
+    "catalog_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base_url": {
+      "type": "string",
+      "const": "https://app-api.smartup.online"
+    },
+    "retired_hosts": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "official_docs_release": {
+      "type": ["string", "null"]
+    },
+    "inventory_complete": {
+      "type": "boolean"
+    },
+    "inventory_notes": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/operation"
+      }
+    }
+  },
+  "$defs": {
+    "evidenceSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_kind", "url", "version_or_date"],
+      "properties": {
+        "source_kind": {
+          "type": "string",
+          "enum": [
+            "official-documentation",
+            "official-announcement",
+            "third-party-implementation",
+            "live-read-test",
+            "sandbox-write-test",
+            "production-observation"
+          ]
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version_or_date": {
+          "type": "string",
+          "minLength": 1
+        },
+        "origin_badge": {
+          "type": ["string", "null"]
+        },
+        "notes": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "verificationRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "date", "environment", "actor", "outcome", "summary"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["mock-test", "live-read-test", "sandbox-write-test", "production-observed"]
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "environment": {
+          "type": "string",
+          "enum": ["offline-mock", "sandbox", "production"]
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["passed", "failed", "partial"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fixture_hash": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "fieldSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type", "required"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required": {
+          "type": "string",
+          "enum": ["required", "optional", "conditional", "unknown"]
+        },
+        "notes": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "module",
+        "official_group",
+        "business_purpose",
+        "path",
+        "http_method",
+        "api_version",
+        "risk",
+        "required_authentication",
+        "required_permissions",
+        "request_schema",
+        "response_schema",
+        "required_parameters",
+        "optional_parameters",
+        "filtering_and_sorting",
+        "pagination",
+        "rate_limits",
+        "error_codes",
+        "application_errors",
+        "date_time_formats",
+        "currency_and_precision",
+        "organizational_scope",
+        "side_effects",
+        "idempotency_behavior",
+        "retry_safety",
+        "reversibility_and_cancellation",
+        "synthetic_request_example",
+        "synthetic_response_example",
+        "evidence_sources",
+        "verification_evidence",
+        "last_verification_date",
+        "verification_status",
+        "official_verified",
+        "live_verified",
+        "approval_required",
+        "sandbox_verified",
+        "readback_verified",
+        "enabled",
+        "limitations"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "module": {
+          "type": "string",
+          "minLength": 1
+        },
+        "official_group": {
+          "type": "string",
+          "minLength": 1
+        },
+        "business_purpose": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/[A-Za-z0-9_.$:/-]+$"
+        },
+        "http_method": {
+          "type": "string",
+          "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
+        },
+        "api_version": {
+          "type": "string",
+          "enum": ["classic", "v2-list", "v2-export", "v3", "unknown"]
+        },
+        "risk": {
+          "type": "string",
+          "enum": ["read", "write", "destructive", "unknown"]
+        },
+        "required_authentication": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["scheme", "headers", "external_access_flag_required"],
+          "properties": {
+            "scheme": {
+              "type": "string",
+              "minLength": 1
+            },
+            "headers": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "external_access_flag_required": {
+              "type": ["boolean", "string", "null"]
+            }
+          }
+        },
+        "required_permissions": {
+          "type": ["string", "null"]
+        },
+        "request_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["root_keys", "fields", "notes"],
+          "properties": {
+            "root_keys": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "fields": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/fieldSummary" }
+            },
+            "notes": {
+              "type": ["string", "null"]
+            }
+          }
+        },
+        "response_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["envelope_keys", "primary_collection_key", "has_limits_object", "fields", "notes"],
+          "properties": {
+            "envelope_keys": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "primary_collection_key": {
+              "type": ["string", "null"]
+            },
+            "has_limits_object": {
+              "type": ["boolean", "null"]
+            },
+            "fields": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/fieldSummary" }
+            },
+            "notes": {
+              "type": ["string", "null"]
+            }
+          }
+        },
+        "required_parameters": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "optional_parameters": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "filtering_and_sorting": {
+          "type": ["string", "null"]
+        },
+        "pagination": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "details"],
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": ["none", "default-30-day-window", "cursor-headers", "offset-limit", "page-number", "unknown"]
+            },
+            "details": {
+              "type": ["string", "null"]
+            }
+          }
+        },
+        "rate_limits": {
+          "type": ["string", "null"]
+        },
+        "error_codes": {
+          "type": ["string", "null"]
+        },
+        "application_errors": {
+          "type": ["string", "null"]
+        },
+        "date_time_formats": {
+          "type": ["string", "null"]
+        },
+        "currency_and_precision": {
+          "type": ["string", "null"]
+        },
+        "organizational_scope": {
+          "type": ["string", "null"]
+        },
+        "side_effects": {
+          "type": ["string", "null"]
+        },
+        "idempotency_behavior": {
+          "type": ["string", "null"]
+        },
+        "retry_safety": {
+          "type": ["string", "null"]
+        },
+        "reversibility_and_cancellation": {
+          "type": ["string", "null"]
+        },
+        "synthetic_request_example": {
+          "type": ["object", "null"]
+        },
+        "synthetic_response_example": {
+          "type": ["object", "null"]
+        },
+        "evidence_sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/evidenceSource" }
+        },
+        "verification_evidence": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/verificationRecord" }
+        },
+        "last_verification_date": {
+          "type": ["string", "null"]
+        },
+        "verification_status": {
+          "type": "string",
+          "enum": [
+            "discovered",
+            "officially_documented",
+            "mock-tested",
+            "live_read_tested",
+            "sandbox_write_tested",
+            "production-observed",
+            "deprecated",
+            "unsupported"
+          ]
+        },
+        "official_verified": {
+          "type": "boolean"
+        },
+        "live_verified": {
+          "type": "boolean"
+        },
+        "approval_required": {
+          "type": "boolean"
+        },
+        "sandbox_verified": {
+          "type": "boolean"
+        },
+        "readback_verified": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "limitations": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

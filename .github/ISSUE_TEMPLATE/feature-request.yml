@@ -1,0 +1,16 @@
+name: Feature Request
+description: Propose a new SDK capability, test case, evaluation prompt, or tooling improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem & Proposed Solution
+    validations:
+      required: true
+  - type: input
+    id: roadmap_phase
+    attributes:
+      label: Related Roadmap Phase
+      placeholder: "e.g. Phase 2, Phase 5"

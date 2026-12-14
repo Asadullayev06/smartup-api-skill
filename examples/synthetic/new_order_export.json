@@ -1,0 +1,30 @@
+{
+  "order": [
+    {
+      "filial_id": 101,
+      "filial_code": "SYN-FILIAL-01",
+      "external_id": "SYN-ORD-001",
+      "deal_id": 90001,
+      "deal_time": "15.01.2026 10:00:00",
+      "delivery_date": "16.01.2026",
+      "currency_code": "860",
+      "total_amount": 150000,
+      "status": "B#S",
+      "order_products": [
+        {
+          "product_code": "SYN-SKU-01",
+          "order_quant": 10,
+          "product_price": 15000
+        }
+      ]
+    }
+  ],
+  "limits": {
+    "has_limit": "Y",
+    "limit_quant": 500,
+    "object_count": 500,
+    "day_range_limit": 30,
+    "request_quant": 2,
+    "left_limit_quant": 498
+  }
+}

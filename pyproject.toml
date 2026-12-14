@@ -1,0 +1,74 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "smartup-api-skill"
+version = "0.2.0a1"
+description = "Open-source SmartUp API knowledge base, Agent Skill, SDK and MCP toolkit for reliable AI-powered business integrations."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+authors = [
+  { name = "SmartUp API Skill Contributors" }
+]
+keywords = ["smartup", "smartup-api", "agent-skills", "ai-agents", "mcp", "erp", "crm", "automation"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Libraries",
+]
+dependencies = [
+  "httpx>=0.28.0",
+  "jsonschema>=4.23.0",
+  "pydantic>=2.10.0",
+  "pyyaml>=6.0.2",
+]
+
+[project.optional-dependencies]
+dev = [
+  "mypy>=1.13.0",
+  "pytest>=8.3.0",
+  "ruff>=0.8.0",
+  "types-PyYAML>=6.0.12",
+  "types-jsonschema>=4.23.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/Asadullayev06/smartup-api-skill"
+Repository = "https://github.com/Asadullayev06/smartup-api-skill"
+Issues = "https://github.com/Asadullayev06/smartup-api-skill/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/smartup"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"
+markers = [
+  "integration: opt-in live or sandbox tests requiring explicit authorization",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests", "tools"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S105", "S106", "S108"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["smartup"]
+warn_unused_configs = true

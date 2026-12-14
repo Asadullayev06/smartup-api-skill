@@ -1,0 +1,22 @@
+{
+  "successes": [
+    {
+      "external_id": "SYN-ORD-001",
+      "deal_id": 90001
+    }
+  ],
+  "errors": [
+    {
+      "external_id": "SYN-ORD-002",
+      "message": "Synthetic validation error: branch code missing"
+    }
+  ],
+  "limits": {
+    "has_limit": "Y",
+    "limit_quant": 500,
+    "object_count": 500,
+    "day_range_limit": 30,
+    "request_quant": 3,
+    "left_limit_quant": 497
+  }
+}

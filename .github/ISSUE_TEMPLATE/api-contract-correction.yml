@@ -1,0 +1,25 @@
+name: API Contract Correction
+description: Report a mismatch in endpoint path, parameters, headers, date format, or response envelope.
+title: "[Contract Correction]: "
+labels: ["catalog", "contract"]
+body:
+  - type: input
+    id: operation_id
+    attributes:
+      label: Operation ID
+      placeholder: "e.g. price_type or order_export"
+    validations:
+      required: true
+  - type: textarea
+    id: mismatch
+    attributes:
+      label: Catalog vs. Observed/Documented Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence & Reproducible Steps
+      description: Link to official doc section or sanitized synthetic capture.
+    validations:
+      required: true

@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "checked_date": "2026-12-14",
+  "migration_deadline": "2026-12-19",
+  "scheduled_release_window": "2026-12-19 23:00 to 02:00 (UTC+5)",
+  "old_hosts": [
+    {
+      "host": "api.smartup.online",
+      "dns_status_2026_12_14": "NXDOMAIN (resolution failed via system DNS and 8.8.8.8)",
+      "notes": "Referenced in step 1 of official announcement https://t.me/smartupRU/1488."
+    },
+    {
+      "host": "smartup.online",
+      "dns_status_2026_12_14": "Resolves to 116.202.183.98",
+      "tls_status": "TLSv1.3, SAN *.smartup.online and smartup.online, GlobalSign GCC R6 AlphaSSL CA 2025 (2026-01-08 to 2027-02-09)",
+      "unauthenticated_head_status": 401,
+      "notes": "Referenced as old address in header of https://t.me/smartupRU/1488 and used by third-party ASPanferov/smartup-mcp."
+    }
+  ],
+  "new_host": {
+    "host": "app-api.smartup.online",
+    "base_url": "https://app-api.smartup.online",
+    "dns_status_2026_12_14": "Resolves to 116.202.183.98",
+    "tls_status": "TLSv1.3, cipher TLS_AES_256_GCM_SHA384, SAN *.smartup.online and smartup.online, GlobalSign GCC R6 AlphaSSL CA 2025 (2026-01-08 to 2027-02-09)",
+    "http_to_https_redirect": {
+      "status": 302,
+      "location": "https://app-api.smartup.online/b/trade/txs/tdeal/order$export",
+      "security_note": "Clients must never transmit Basic Auth over plain http:// before redirect."
+    },
+    "unauthenticated_head_status": 401,
+    "response_headers_observed": [
+      "x-frame-options: SAMEORIGIN",
+      "content-security-policy: frame-ancestors 'self'",
+      "x-content-type-options: nosniff",
+      "referrer-policy: strict-origin-when-cross-origin",
+      "permissions-policy: geolocation=(), microphone=(), camera=()",
+      "cross-origin-opener-policy: same-origin",
+      "cross-origin-resource-policy: same-origin"
+    ]
+  },
+  "official_sources": [
+    {
+      "url": "https://t.me/smartupRU/1488",
+      "title": "Smartup API address change announcement",
+      "summary": "Announces switch to https://app-api.smartup.online, retirement of old address on 2026-12-19, and support contacts (+998 71 203-03-05, @SmartupSupport_Bot)."
+    },
+    {
+      "url": "https://t.me/smartupRU/1486",
+      "title": "December 2026 Smartup release window",
+      "summary": "Announces release on 19.12.2026 from 23:00 to 02:00."
+    },
+    {
+      "url": "https://api.greenwhite.uz/#/guide/base-url",
+      "title": "Official Smartup API Base URL documentation (21.09.2026)",
+      "summary": "Defaults all 97 documented endpoints to https://app-api.smartup.online; on-premise deployments configure their own HTTPS host."
+    }
+  ],
+  "compatibility_assessment": {
+    "authentication_compatible_documented": true,
+    "endpoint_paths_compatible_documented": true,
+    "api_generations_present": ["classic", "v2-list", "v2-export", "v3"],
+    "verified_without_credentials": [
+      "DNS and TLSv1.3 configuration on app-api.smartup.online",
+      "api.smartup.online already unresolvable (NXDOMAIN) on 2026-12-14",
+      "Official docs (21.09.2026) already target https://app-api.smartup.online"
+    ],
+    "blocked_pending_authorized_credentials": [
+      "Authenticated read parity comparison (old smartup.online vs app-api.smartup.online before 2026-12-19)",
+      "project_code header mismatch verification on /b/anor/... endpoints",
+      "Rate-limit, permission, and branch isolation behavior on live tenant",
+      "Post-cutover verification after 2026-12-19"
+    ]
+  }
+}

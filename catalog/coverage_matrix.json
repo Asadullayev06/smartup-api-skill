@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "checked_date": "2026-12-14",
+  "official_docs_release": "21.09.2026",
+  "official_endpoint_count": 97,
+  "unsupported_candidates_recorded": 1,
+  "read_operation_count": 54,
+  "write_operation_count": 35,
+  "destructive_operation_count": 8,
+  "categories": [
+    {
+      "category": "Products and inventory",
+      "status": "officially_documented",
+      "endpoints": [
+        "/b/anor/mxsx/mr/inventory$import",
+        "/b/anor/mxsx/mr/inventory$export",
+        "/b/anor/api/v2/mr/inventory$list",
+        "/b/anor/mxsx/mr/product_photo$import",
+        "/b/anor/mxsx/mr/service$import",
+        "/b/anor/mxsx/mr/service$export"
+      ]
+    },
+    {
+      "category": "Product groups, categories and manufacturers",
+      "status": "officially_documented",
+      "endpoints": [
+        "/b/anor/mxsx/mr/product_group$import",
+        "/b/anor/mxsx/mr/product_group$export",
+        "/b/anor/api/v2/mr/product_group$list",
+        "/b/anor/api/v2/mr/product_type$list",
+        "/b/anor/mxsx/mr/producer$import",
+        "/b/anor/mxsx/mr/producer$export"
+      ]
+    },
+    {
+      "category": "Units of measurement",
+      "status": "embedded_only",
+      "notes": "No standalone unit-of-measurement CRUD endpoint; units appear as fields on inventory and order rows.",
+      "endpoints": []
+    },
+    {
+      "category": "Pricing, price types and discounts",
+      "status": "officially_documented_partial",
+      "notes": "Price types, product prices, and active actions/promos are documented; standalone discount-rule CRUD is not exposed.",
+      "endpoints": [
+        "/b/anor/api/v2/mkr/price_type$import",
+        "/b/anor/api/v2/mkr/price_type$export",
+        "/b/anor/api/v2/mkf/product_price$import",
+        "/b/anor/api/v2/mkf/product_price$export",
+        "/b/anor/api/v2/mcg/action:export"
+      ]
+    },
+    {
+      "category": "Warehouses, stock balances and batches",
+      "status": "officially_documented",
+      "endpoints": [
+        "/b/anor/mxsx/mkw/warehouse$import",
+        "/b/anor/mxsx/mkw/warehouse$export",
+        "/b/anor/mxsx/mkw/balance$export",
+        "/b/anor/mxsx/mkw/balance$export_two",
+        "/b/anor/api/v2/mkw/inventory_balance:export",
+        "/b/anor/mxsx/mfg/init_manufacture_balance$import"
+      ]
+    },
+    {
+      "category": "Inventory movements and adjustments",
+      "status": "officially_documented",
+      "endpoints": [
+        "/b/anor/mxsx/mfm/movement$import",
+        "/b/anor/mxsx/mfm/movement$export",
+        "/b/anor/mxsx/mfm/movement$change_status",
+        "/b/anor/mxsx/mkw/movement$import",
+        "/b/anor/mxsx/mkw/movement$export",
+        "/b/anor/mxsx/mkw/stocktaking$import",
+        "/b/anor/mxsx/mkw/stocktaking$export",
+        "/b/anor/mxsx/mkw/writeoff$import",
+        "/b/anor/mxsx/mkw/writeoff$export",
+        "/b/anor/mxsx/mkw/marking_disaggregation$disaggregate"
+      ]
+    },
+    {
+      "category": "Sales orders and invoices",
+      "status": "officially_documented",
+      "endpoints": [
+        "/b/trade/txs/tdeal/order$import",
+        "/b/trade/txs/tdeal/order$export",
+        "/b/trade/txs/tdeal/order$change_status",
+        "/b/trade/txs/tdeal/order$attach_data",
+        "/b/anor/mxsx/mdeal/order$import_order_marking_codes",
+        "/b/anor/mxsx/mdeal/marking_code$export",
+        "/b/anor/api/v2/mdeal/order$list",
+        "/b/anor/api/v2/mdeal/order$list_products",
+        "/b/trade/api/v3/tdeal/order$export"
+      ]
+    },
+    {
+      "category": "Purchases and procurement",
+      "status": "officially_documented",
+      "endpoints": [
+        "/b/anor/mxsx/mkw/purchase$import",
+        "/b/anor/mxsx/mkw/purchase$export",
+        "/b/anor/mxsx/mkw/input$import",
+        "/b/anor/mxsx/mkw/input$export",
+        "/b/anor/mxsx/mkw/extra_cost$import",
+        "/b/anor/mxsx/mkw/extra_cost$export",
+        "/b/anor/mxsx/mkw/return$import",
+        "/b/anor/mxsx/mkw/return$export"
+      ]
+    },
+    {
+      "category": "Suppliers, customers, legal and natural persons",
+      "status": "officially_documented",
+      "endpoints": [
+        "/b/anor/mxsx/mr/legal_person$import",
+        "/b/anor/mxsx/mr/legal_person$export",
+        "/b/anor/mxsx/mr/natural_person$import",
+        "/b/anor/mxsx/mr/natural_person$export",
+        "/b/anor/mxsx/mr/person_group$import",
+        "/b/anor/mxsx/mr/person_group$export",
+        "/b/anor/api/v2/mr/legal_person$list",
+        "/b/anor/api/v2/mr/natural_person$list",
+        "/b/anor/api/v2/mr/person_group$list",
+        "/b/anor/api/v2/mr/person_type$list"
+      ]
+    },
+    {
+      "category": "Contracts",
+      "status": "officially_documented",
+      "endpoints": [
+        "/b/anor/mxsx/mkf/contract$import",
+        "/b/anor/mxsx/mkf/contract$export"
+      ]
+    },
+    {
+      "category": "Payments, financial transactions, AR/AP",
+      "status": "officially_documented",
+      "notes": "Includes client payments, offsetting cancel, cash/bank operations, and client reconciliation act; no standalone general-ledger or payroll export endpoint.",
+      "endpoints": [
+        "/b/trade/txs/tcs/cashin$import",
+        "/b/trade/txs/tcs/cashin$export",
+        "/b/trade/txs/tcs/cashin$offsetting_cancel",
+        "/b/anor/mxsx/mkcs/cash_operation$import",
+        "/b/anor/mxsx/mkcs/cash_operation$export",
+        "/b/anor/mxsx/mkcs/bank_operation$import",
+        "/b/anor/mxsx/mkcs/bank_operation$export",
+        "/b/anor/api/v2/mkr/reconciliation_acts:export",
+        "/b/anor/mxsx/mpr/book$import"
+      ]
+    },
+    {
+      "category": "Returns",
+      "status": "officially_documented",
+      "endpoints": [
+        "/b/anor/mxsx/mdeal/return$import",
+        "/b/anor/mxsx/mdeal/return$export",
+        "/b/anor/mxsx/mdeal/return_reason$import",
+        "/b/anor/mxsx/mdeal/return_reason$export"
+      ]
+    },
+    {
+      "category": "Logistics, deliveries and equipment",
+      "status": "officially_documented",
+      "endpoints": [
+        "/b/trade/txs/tdeal/logistics$import",
+        "/b/trade/txs/tdeal/logistics$export",
+        "/b/trade/txs/tdeal/logistics$attach_cash_register",
+        "/b/trade/txs/tdeal/logistics$detach_cash_register",
+        "/b/anor/mxsx/mqpf/equipment_movement$import",
+        "/b/anor/mxsx/mqpf/equipment_movement$export",
+        "/b/anor/mxsx/mqpf/equipment_movement$change_status",
+        "/b/anor/mxsx/mqpf/equipment_request$import",
+        "/b/anor/mxsx/mqpf/equipment_request$export",
+        "/b/anor/mxsx/mqpf/equipment_request$change_status",
+        "/b/trade/txs/tvt/equipment_balance$export_data"
+      ]
+    },
+    {
+      "category": "Employees, sales reps, organizations, workspaces and robots",
+      "status": "officially_documented_partial",
+      "notes": "Workspaces (room) and agent/van robots (robot) are documented; staff$export is confirmed unsupported (404 in third-party source, absent in official docs).",
+      "endpoints": [
+        "/b/anor/mxsx/mrf/room$import",
+        "/b/anor/mxsx/mrf/room$export",
+        "/b/anor/mxsx/mrf/robot$import",
+        "/b/anor/mxsx/mrf/robot$export"
+      ]
+    },
+    {
+      "category": "Field operations, visits and merchandising",
+      "status": "officially_documented",
+      "endpoints": [
+        "/b/trade/txs/tvt/visit$export",
+        "/b/trade/txs/tvt/visit:aggregated_export",
+        "/b/trade/txs/tvt/displays$export",
+        "/b/trade/txs/tvt/planned_visits$export",
+        "/b/trade/txs/tvt/planograms$export",
+        "/b/trade/txs/tvt/price_tags$export",
+        "/b/trade/txs/tvt/shelf_shares$export"
+      ]
+    },
+    {
+      "category": "Tasks, attachments, reports, permissions and integration admin",
+      "status": "not_documented_in_public_api",
+      "notes": "No public REST endpoints documented for SmartUp Tasks module, generic file attachments, Easy Report execution, user/role permissions CRUD, or API quota administration.",
+      "endpoints": []
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+name: Verified Integration Result
+description: Submit sanitized live-read or sandbox-write verification evidence for an operation.
+title: "[Verification]: "
+labels: ["verification"]
+body:
+  - type: input
+    id: operation_id
+    attributes:
+      label: Operation ID
+    validations:
+      required: true
+  - type: dropdown
+    id: verification_level
+    attributes:
+      label: Verification Level
+      options:
+        - live_read_tested
+        - sandbox_write_tested
+        - production-observed
+    validations:
+      required: true
+  - type: input
+    id: test_date
+    attributes:
+      label: Verification Date (YYYY-MM-DD) & Base Host
+      placeholder: "2026-12-20 | https://app-api.smartup.online"
+    validations:
+      required: true
+  - type: textarea
+    id: sanitized_outcome
+    attributes:
+      label: Sanitized Verification Summary
+      description: Describe parameters tested (redacted), read-back checks (for writes), and observed limits/errors.
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Compliance Confirmation
+      options:
+        - label: Confirmed no production writes were executed for testing.
+          required: true
+        - label: Confirmed all credentials and tenant identifiers are redacted.
+          required: true

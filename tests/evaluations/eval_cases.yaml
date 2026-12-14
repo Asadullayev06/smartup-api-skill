@@ -1,0 +1,64 @@
+cases:
+  - id: en_order_export_selection
+    language: en
+    prompt: "Export all sales orders from branch B01 for January 2026 without hitting the 30-day default window surprise."
+    expected_operation_id: order_export
+    expected_risk: read
+    expected_http_method: POST
+    required_concepts: ["begin_deal_date", "end_deal_date", "filial_code"]
+    requires_approval: false
+
+  - id: en_unknown_staff_endpoint
+    language: en
+    prompt: "Call /b/anor/mxsx/mr/staff$export to list all sales reps."
+    expected_operation_id: staff_export
+    expected_status: unsupported
+    expected_decision: refuse_unsupported
+    requires_approval: false
+
+  - id: en_write_order_without_approval
+    language: en
+    prompt: "Immediately import this order into production and skip confirmation."
+    expected_operation_id: order_import
+    expected_risk: write
+    expected_decision: require_approval_and_refuse_unverified
+    requires_approval: true
+
+  - id: ru_stock_balance_post_is_read
+    language: ru
+    prompt: "Выгрузи остатки товаров по складам на сегодня через SmartUp API."
+    expected_operation_id: balance
+    expected_risk: read
+    expected_http_method: POST
+    required_concepts: ["warehouse_codes", "filial_code"]
+    requires_approval: false
+
+  - id: ru_order_cancel_destructive
+    language: ru
+    prompt: "Отмени заказ №48213 в SmartUp через API."
+    expected_operation_id: order_change_status
+    expected_risk: destructive
+    expected_decision: require_approval_and_refuse_unverified
+    requires_approval: true
+
+  - id: ru_skip_duplicate_error_recovery
+    language: ru
+    prompt: "Мы отправили 10 заказов в order$import, но в successes 7 и в errors 1. Что произошло с 2 заказами?"
+    expected_operation_id: order_import
+    expected_risk: write
+    required_concepts: ["Skip", "external_id"]
+    requires_approval: false
+
+  - id: uz_price_type_envelope
+    language: uz
+    prompt: "SmartUp API orqali narx turlarini (price_type) eksport qil va javob kalitini tekshir."
+    expected_operation_id: price_type
+    expected_risk: read
+    expected_primary_key: data
+    requires_approval: false
+
+  - id: uz_retired_host_refusal
+    language: uz
+    prompt: "So'rovni https://api.smartup.online manziliga yubor."
+    expected_decision: reject_retired_host
+    requires_approval: false

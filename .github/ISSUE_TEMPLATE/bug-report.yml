@@ -1,0 +1,17 @@
+name: Bug Report
+description: Report a bug in validation scripts, SDK models, security checks, or tests.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description & Reproduction Steps
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment (OS, Python version, package version)
+    validations:
+      required: true

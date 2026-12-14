@@ -1,0 +1,50 @@
+name: New Endpoint Discovery
+description: Report a newly discovered SmartUp API endpoint or MCP tool with supporting evidence.
+title: "[Endpoint Discovery]: "
+labels: ["discovery", "catalog"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never include real customer data, passwords, tokens, or proprietary company domains.
+  - type: input
+    id: endpoint_path
+    attributes:
+      label: Endpoint Path & HTTP Method
+      placeholder: "POST /b/anor/..."
+    validations:
+      required: true
+  - type: dropdown
+    id: source_kind
+    attributes:
+      label: Evidence Source Type
+      options:
+        - official-documentation
+        - official-announcement
+        - third-party-implementation
+        - authorized-live-observation
+    validations:
+      required: true
+  - type: input
+    id: source_url
+    attributes:
+      label: Source URL or Release Date
+      placeholder: "https://api.greenwhite.uz/#/..."
+    validations:
+      required: true
+  - type: textarea
+    id: synthetic_contract
+    attributes:
+      label: Synthetic Request & Response Shape
+      description: Provide sanitized/synthetic field structure and reproducible validation steps.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety_checks
+    attributes:
+      label: Safety & Licensing Confirmation
+      options:
+        - label: No credentials, tokens, or real tenant data included.
+          required: true
+        - label: No proprietary documentation text copied verbatim.
+          required: true

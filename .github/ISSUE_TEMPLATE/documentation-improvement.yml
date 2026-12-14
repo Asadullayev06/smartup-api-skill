@@ -1,0 +1,17 @@
+name: Documentation Improvement
+description: Suggest improvements or translations (ru/uz) for documentation and skill references.
+title: "[Docs]: "
+labels: ["documentation"]
+body:
+  - type: input
+    id: target_file
+    attributes:
+      label: Target File or Reference
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Suggested Improvement
+    validations:
+      required: true

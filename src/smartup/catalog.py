@@ -1,0 +1,191 @@
+"""Catalog schema, lifecycle, and governance validation for SmartUp API."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+from jsonschema import Draft202012Validator
+from pydantic import ValidationError
+
+from smartup.models import (
+    CatalogDocument,
+    OperationRisk,
+    SourceKind,
+    VerificationStatus,
+)
+from smartup.security import DEFAULT_BASE_URL, RETIRED_HOSTS, SecurityError, validate_api_url
+
+_DEFAULT_SCHEMA_PATH = Path(__file__).resolve().parents[2] / "schemas" / "catalog.schema.json"
+_LIVE_ENABLED_STATUSES = {
+    VerificationStatus.LIVE_READ_TESTED,
+    VerificationStatus.SANDBOX_WRITE_TESTED,
+    VerificationStatus.PRODUCTION_OBSERVED,
+}
+_LIVE_EVIDENCE_KINDS = {"live-read-test", "sandbox-write-test", "production-observed"}
+_WRITE_EVIDENCE_KINDS = {"sandbox-write-test", "production-observed"}
+
+
+def _validate_relative_path(path: str) -> str | None:
+    if not re.fullmatch(r"/[A-Za-z0-9_.$:/-]+", path):
+        return "invalid relative path characters"
+    if "//" in path:
+        return "double slash not allowed in path"
+    if any(seg in (".", "..") for seg in path.split("/")):
+        return "path traversal segment not allowed"
+    return None
+
+
+def validate_catalog_data(
+    data: Any,
+    *,
+    schema_path: Path | None = None,
+) -> list[str]:
+    """Validate raw catalog JSON against JSON Schema, Pydantic models, and governance rules."""
+    errors: list[str] = []
+    resolved_schema = schema_path or _DEFAULT_SCHEMA_PATH
+    if resolved_schema.exists():
+        schema = json.loads(resolved_schema.read_text(encoding="utf-8"))
+        validator = Draft202012Validator(schema)
+        for err in sorted(validator.iter_errors(data), key=lambda e: list(e.path)):
+            loc = ".".join(str(p) for p in err.path) or "<root>"
+            errors.append(f"schema error at {loc}: {err.message}")
+    else:
+        errors.append(f"missing schema file: {resolved_schema}")
+
+    if not isinstance(data, dict):
+        return errors or ["catalog must be a JSON object"]
+
+    try:
+        catalog = CatalogDocument.model_validate(data)
+    except ValidationError as exc:
+        for item in exc.errors():
+            loc = ".".join(str(p) for p in item["loc"])
+            errors.append(f"model error at {loc}: {item['msg']}")
+        return errors
+
+    if catalog.base_url != DEFAULT_BASE_URL:
+        errors.append(f"unexpected API host '{catalog.base_url}'; expected '{DEFAULT_BASE_URL}'")
+    try:
+        validate_api_url(catalog.base_url)
+    except SecurityError as exc:
+        errors.append(str(exc))
+
+    for retired in RETIRED_HOSTS:
+        if catalog.base_url.rstrip("/").endswith(f"://{retired}"):
+            errors.append(f"retired host '{retired}' cannot be default base_url")
+
+    seen_ids: set[str] = set()
+    seen_routes: set[tuple[str, str]] = set()
+
+    for idx, op in enumerate(catalog.operations):
+        prefix = f"operation {idx} ({op.id}): "
+        if op.id in seen_ids:
+            errors.append(prefix + "duplicate operation id")
+        seen_ids.add(op.id)
+
+        path_err = _validate_relative_path(op.path)
+        if path_err:
+            errors.append(prefix + path_err)
+
+        route = (op.http_method, op.path)
+        if route in seen_routes:
+            errors.append(prefix + "duplicate method/path route")
+        seen_routes.add(route)
+
+        source_kinds = {src.source_kind for src in op.evidence_sources}
+        if SourceKind.OFFICIAL_DOCUMENTATION in source_kinds and not op.official_verified:
+            errors.append(prefix + "official documentation present but official_verified is false")
+        if op.official_verified and SourceKind.OFFICIAL_DOCUMENTATION not in source_kinds:
+            errors.append(
+                prefix + "official_verified=true requires an official-documentation source"
+            )
+
+        if (
+            source_kinds == {SourceKind.THIRD_PARTY_IMPLEMENTATION}
+            and (
+                op.enabled
+                or op.verification_status
+                not in (VerificationStatus.DISCOVERED, VerificationStatus.UNSUPPORTED)
+            )
+        ):
+            errors.append(
+                prefix
+                + "third-party-only candidate must remain disabled ("
+                "status 'discovered' or 'unsupported')"
+            )
+
+        # Changing verification_status manually must never suffice to enable an operation.
+        if op.enabled:
+            if op.risk == OperationRisk.UNKNOWN:
+                errors.append(prefix + "unknown risk operation cannot be enabled")
+            if op.verification_status not in _LIVE_ENABLED_STATUSES:
+                errors.append(
+                    prefix
+                    + f"status '{op.verification_status.value}' cannot be enabled "
+                    "without live/sandbox status"
+                )
+            if not op.official_verified or not op.live_verified:
+                errors.append(
+                    prefix
+                    + "enabled operation requires official_verified=true and live_verified=true"
+                )
+            live_records = [
+                rec
+                for rec in op.verification_evidence
+                if rec.kind in _LIVE_EVIDENCE_KINDS and rec.outcome == "passed"
+            ]
+            if not live_records:
+                errors.append(
+                    prefix
+                    + "enabled operation requires passing live/sandbox verification_evidence record"
+                )
+            if op.risk in (OperationRisk.WRITE, OperationRisk.DESTRUCTIVE):
+                if not (op.approval_required and op.sandbox_verified and op.readback_verified):
+                    errors.append(
+                        prefix
+                        + "write/destructive enabled operation requires approval_required, "
+                        "sandbox_verified, and readback_verified"
+                    )
+                write_records = [
+                    rec
+                    for rec in op.verification_evidence
+                    if rec.kind in _WRITE_EVIDENCE_KINDS and rec.outcome == "passed"
+                ]
+                if not write_records:
+                    errors.append(
+                        prefix
+                        + "write/destructive enabled operation requires passing "
+                        "sandbox-write-test or production-observed evidence"
+                    )
+
+        if op.verification_status in _LIVE_ENABLED_STATUSES:
+            has_matching_record = any(
+                rec.kind in _LIVE_EVIDENCE_KINDS and rec.outcome == "passed"
+                for rec in op.verification_evidence
+            )
+            if not has_matching_record:
+                errors.append(
+                    prefix
+                    + f"verification_status '{op.verification_status.value}' requires "
+                    "passing live/sandbox evidence in verification_evidence"
+                )
+
+    return errors
+
+
+def load_catalog(path: Path) -> CatalogDocument:
+    """Load and validate a catalog file, raising ValueError if invalid."""
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    errors = validate_catalog_data(raw)
+    if errors:
+        raise ValueError("Invalid catalog:\n" + "\n".join(errors))
+    return CatalogDocument.model_validate(raw)
+
+
+def validate_catalog_file(path: Path) -> list[str]:
+    """Read a JSON catalog file and return validation error messages (empty if valid)."""
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return validate_catalog_data(raw)
