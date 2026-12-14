@@ -1,0 +1,2617 @@
+{
+  "schema_version": 1,
+  "baseline_ref": "main",
+  "old_total_request_fields": 1366,
+  "new_total_request_fields": 1224,
+  "operations_changed": 19,
+  "total_field_changes": 142,
+  "classification_counts": {
+    "duplicate_removed": 140,
+    "renamed_to_match_official": 2
+  },
+  "operation_summaries": [
+    {
+      "operation_id": "bank_statements_import",
+      "risk": "write",
+      "old_request_field_count": 28,
+      "new_request_field_count": 26,
+      "changed_count": 2,
+      "old_top_required_parameters": [
+        "bank_operation"
+      ],
+      "new_top_required_parameters": [
+        "bank_operation"
+      ]
+    },
+    {
+      "operation_id": "cash_operations_import",
+      "risk": "write",
+      "old_request_field_count": 24,
+      "new_request_field_count": 22,
+      "changed_count": 2,
+      "old_top_required_parameters": [
+        "cash_operation"
+      ],
+      "new_top_required_parameters": [
+        "cash_operation"
+      ]
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "risk": "write",
+      "old_request_field_count": 61,
+      "new_request_field_count": 45,
+      "changed_count": 16,
+      "old_top_required_parameters": [
+        "movement",
+        "from_inventory_kind",
+        "product_code",
+        "quantity"
+      ],
+      "new_top_required_parameters": [
+        "movement"
+      ]
+    },
+    {
+      "operation_id": "equipment_movement_import",
+      "risk": "write",
+      "old_request_field_count": 20,
+      "new_request_field_count": 17,
+      "changed_count": 3,
+      "old_top_required_parameters": [
+        "equipment_movement",
+        "equipment_code",
+        "serial_number"
+      ],
+      "new_top_required_parameters": [
+        "equipment_movement"
+      ]
+    },
+    {
+      "operation_id": "equipment_request_import",
+      "risk": "write",
+      "old_request_field_count": 25,
+      "new_request_field_count": 22,
+      "changed_count": 3,
+      "old_top_required_parameters": [
+        "equipment_request",
+        "equipment_code"
+      ],
+      "new_top_required_parameters": [
+        "equipment_request"
+      ]
+    },
+    {
+      "operation_id": "extra_cost_import",
+      "risk": "write",
+      "old_request_field_count": 31,
+      "new_request_field_count": 26,
+      "changed_count": 5,
+      "old_top_required_parameters": [
+        "extra_cost",
+        "product_code",
+        "quantity",
+        "price"
+      ],
+      "new_top_required_parameters": [
+        "extra_cost"
+      ]
+    },
+    {
+      "operation_id": "internal_movement_import",
+      "risk": "write",
+      "old_request_field_count": 39,
+      "new_request_field_count": 27,
+      "changed_count": 12,
+      "old_top_required_parameters": [
+        "movement",
+        "product_code",
+        "inventory_kind",
+        "quantity",
+        "marking_code"
+      ],
+      "new_top_required_parameters": [
+        "movement"
+      ]
+    },
+    {
+      "operation_id": "inventory_price_import",
+      "risk": "write",
+      "old_request_field_count": 11,
+      "new_request_field_count": 7,
+      "changed_count": 4,
+      "old_top_required_parameters": [
+        "inventory",
+        "price_type_code"
+      ],
+      "new_top_required_parameters": [
+        "inventory"
+      ]
+    },
+    {
+      "operation_id": "logistics_import",
+      "risk": "write",
+      "old_request_field_count": 11,
+      "new_request_field_count": 10,
+      "changed_count": 1,
+      "old_top_required_parameters": [
+        "logistics",
+        "deal_id"
+      ],
+      "new_top_required_parameters": [
+        "logistics"
+      ]
+    },
+    {
+      "operation_id": "order_export",
+      "risk": "read",
+      "old_request_field_count": 21,
+      "new_request_field_count": 19,
+      "changed_count": 2,
+      "old_top_required_parameters": [],
+      "new_top_required_parameters": []
+    },
+    {
+      "operation_id": "order_import",
+      "risk": "write",
+      "old_request_field_count": 98,
+      "new_request_field_count": 79,
+      "changed_count": 19,
+      "old_top_required_parameters": [
+        "order",
+        "product_code",
+        "order_quant",
+        "product_price",
+        "inventory_kind",
+        "price_type_code"
+      ],
+      "new_top_required_parameters": [
+        "order"
+      ]
+    },
+    {
+      "operation_id": "payroll_book_import",
+      "risk": "write",
+      "old_request_field_count": 15,
+      "new_request_field_count": 13,
+      "changed_count": 2,
+      "old_top_required_parameters": [
+        "book",
+        "employee",
+        "amount"
+      ],
+      "new_top_required_parameters": [
+        "book"
+      ]
+    },
+    {
+      "operation_id": "purchase_import",
+      "risk": "write",
+      "old_request_field_count": 49,
+      "new_request_field_count": 35,
+      "changed_count": 14,
+      "old_top_required_parameters": [
+        "purchase",
+        "product_code",
+        "quantity",
+        "price"
+      ],
+      "new_top_required_parameters": [
+        "purchase"
+      ]
+    },
+    {
+      "operation_id": "receipts_to_warehouse_import",
+      "risk": "write",
+      "old_request_field_count": 23,
+      "new_request_field_count": 17,
+      "changed_count": 6,
+      "old_top_required_parameters": [
+        "input",
+        "purchase_id",
+        "purchase_item_id",
+        "quantity",
+        "marking_code"
+      ],
+      "new_top_required_parameters": [
+        "input"
+      ]
+    },
+    {
+      "operation_id": "return_import",
+      "risk": "write",
+      "old_request_field_count": 62,
+      "new_request_field_count": 47,
+      "changed_count": 15,
+      "old_top_required_parameters": [
+        "return",
+        "product_code",
+        "return_quant",
+        "product_price"
+      ],
+      "new_top_required_parameters": [
+        "return"
+      ]
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "risk": "write",
+      "old_request_field_count": 51,
+      "new_request_field_count": 35,
+      "changed_count": 16,
+      "old_top_required_parameters": [
+        "return",
+        "product_code",
+        "quantity",
+        "price"
+      ],
+      "new_top_required_parameters": [
+        "return"
+      ]
+    },
+    {
+      "operation_id": "stocktaking_import",
+      "risk": "write",
+      "old_request_field_count": 32,
+      "new_request_field_count": 23,
+      "changed_count": 9,
+      "old_top_required_parameters": [
+        "stocktaking",
+        "product_code",
+        "inventory_kind"
+      ],
+      "new_top_required_parameters": [
+        "stocktaking"
+      ]
+    },
+    {
+      "operation_id": "warehouse_import",
+      "risk": "write",
+      "old_request_field_count": 26,
+      "new_request_field_count": 25,
+      "changed_count": 1,
+      "old_top_required_parameters": [
+        "warehouse",
+        "room_code"
+      ],
+      "new_top_required_parameters": [
+        "warehouse"
+      ]
+    },
+    {
+      "operation_id": "write_off_import",
+      "risk": "destructive",
+      "old_request_field_count": 33,
+      "new_request_field_count": 23,
+      "changed_count": 10,
+      "old_top_required_parameters": [
+        "writeoff",
+        "product_code",
+        "inventory_kind",
+        "quantity",
+        "marking_code"
+      ],
+      "new_top_required_parameters": [
+        "writeoff"
+      ]
+    }
+  ],
+  "field_changes": [
+    {
+      "operation_id": "bank_statements_import",
+      "module": "finance",
+      "risk": "write",
+      "old_path": "ref_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "bank_operation.ref_codes.ref_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "bank_statements_import",
+      "module": "finance",
+      "risk": "write",
+      "old_path": "ref_type",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "bank_operation.ref_codes.ref_type"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cash_operations_import",
+      "module": "finance",
+      "risk": "write",
+      "old_path": "ref_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "cash_operation.ref_codes.ref_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cash_operations_import",
+      "module": "finance",
+      "risk": "write",
+      "old_path": "ref_type",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "cash_operation.ref_codes.ref_type"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "card_code",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.card_code"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "expiry_date",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.expiry_date"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "from_inventory_kind",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.from_inventory_kind"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "load_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.load_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "margin_kind",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.margin_kind"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "margin_value",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.margin_value"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "movement_unit_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.movement_unit_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "on_balance",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.on_balance"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "price",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.price"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "product_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.product_code"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "quantity",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.quantity"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "request_item_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.request_item_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "serial_number",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.serial_number"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "to_inventory_kind",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.to_inventory_kind"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "vat_amount",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.vat_amount"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "cross_organizational_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "vat_percent",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.vat_percent"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "equipment_movement_import",
+      "module": "equipment",
+      "risk": "write",
+      "old_path": "equipment_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "equipment_movement.items.equipment_code"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "equipment_movement_import",
+      "module": "equipment",
+      "risk": "write",
+      "old_path": "movement_item_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "equipment_movement.items.movement_item_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "equipment_movement_import",
+      "module": "equipment",
+      "risk": "write",
+      "old_path": "serial_number",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "equipment_movement.items.serial_number"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "equipment_request_import",
+      "module": "equipment",
+      "risk": "write",
+      "old_path": "equipment_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "equipment_request.items.equipment_code"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "equipment_request_import",
+      "module": "equipment",
+      "risk": "write",
+      "old_path": "request_item_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "equipment_request.items.request_item_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "equipment_request_import",
+      "module": "equipment",
+      "risk": "write",
+      "old_path": "serial_number",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "equipment_request.items.serial_number"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "extra_cost_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "extra_cost_item_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "extra_cost.extra_cost_items.extra_cost_item_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "extra_cost_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "price",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "extra_cost.extra_cost_items.price"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "extra_cost_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "product_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "extra_cost.extra_cost_items.product_code"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "extra_cost_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "quantity",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "extra_cost.extra_cost_items.quantity"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "extra_cost_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "vat_percent",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "extra_cost.extra_cost_items.vat_percent"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "internal_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "batch_number",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.batch_number"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "internal_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "card_code",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.card_code"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "internal_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "expiry_date",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.expiry_date"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "internal_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "inventory_kind",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.inventory_kind"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "internal_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "marking_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.marking_codes.marking_code"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "internal_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "marking_codes",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.marking_codes"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "internal_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "movement_item_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.movement_item_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "internal_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "on_balance",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.on_balance"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "internal_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "product_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.product_code"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "internal_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "quantity",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.quantity"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "internal_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "request_item_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.request_item_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "internal_movement_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "serial_number",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "movement.movement_items.serial_number"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "inventory_price_import",
+      "module": "references",
+      "risk": "write",
+      "old_path": "card_code",
+      "old_required": "conditional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "inventory.price_type.card_code"
+      ],
+      "target_required_values": [
+        "conditional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "inventory_price_import",
+      "module": "references",
+      "risk": "write",
+      "old_path": "price",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "inventory.price_type.price"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "inventory_price_import",
+      "module": "references",
+      "risk": "write",
+      "old_path": "price_type_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "inventory.price_type.price_type_code"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "inventory_price_import",
+      "module": "references",
+      "risk": "write",
+      "old_path": "recommended_price",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "inventory.price_type.recommended_price"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "logistics_import",
+      "module": "logistics",
+      "risk": "write",
+      "old_path": "deal_id",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "logistics.deals.deal_id"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_export",
+      "module": "sales",
+      "risk": "read",
+      "old_path": "begin_modified_on **",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "renamed_to_match_official",
+      "target_paths": [
+        "begin_modified_on"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Cleaned documentation footnote marker '**' from official parameter row so it reconciles cleanly with canonical example key."
+    },
+    {
+      "operation_id": "order_export",
+      "module": "sales",
+      "risk": "read",
+      "old_path": "end_modified_on **",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "renamed_to_match_official",
+      "target_paths": [
+        "end_modified_on"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Cleaned documentation footnote marker '**' from official parameter row so it reconciles cleanly with canonical example key."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "bonus_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_products.bonus_id",
+        "order.order_gifts.bonus_id",
+        "order.order_actions.bonus_id"
+      ],
+      "target_required_values": [
+        "optional",
+        "unknown",
+        "unknown"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "card_code",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_products.card_code",
+        "order.order_gifts.card_code",
+        "order.order_actions.card_code"
+      ],
+      "target_required_values": [
+        "optional",
+        "unknown",
+        "unknown"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "consignment_amount",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_consignments.consignment_amount"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "consignment_date",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_consignments.consignment_date"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "consignment_unit_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_consignments.consignment_unit_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "expiry_date",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_products.expiry_date",
+        "order.order_gifts.expiry_date",
+        "order.order_actions.expiry_date"
+      ],
+      "target_required_values": [
+        "optional",
+        "unknown",
+        "unknown"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "inventory_kind",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_products.inventory_kind",
+        "order.order_gifts.inventory_kind",
+        "order.order_actions.inventory_kind"
+      ],
+      "target_required_values": [
+        "required",
+        "unknown",
+        "unknown"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "margin_kind",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_products.margin_kind"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "margin_value",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_products.margin_value"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "on_balance",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_products.on_balance",
+        "order.order_gifts.on_balance",
+        "order.order_actions.on_balance"
+      ],
+      "target_required_values": [
+        "optional",
+        "unknown",
+        "unknown"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "order_quant",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_products.order_quant",
+        "order.order_gifts.order_quant",
+        "order.order_actions.order_quant"
+      ],
+      "target_required_values": [
+        "required",
+        "unknown",
+        "unknown"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "price_type_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_products.price_type_code"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "product_barcode",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_products.product_barcode",
+        "order.order_gifts.product_barcode",
+        "order.order_actions.product_barcode"
+      ],
+      "target_required_values": [
+        "optional",
+        "unknown",
+        "unknown"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "product_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_products.product_code",
+        "order.order_gifts.product_code",
+        "order.order_actions.product_code"
+      ],
+      "target_required_values": [
+        "required",
+        "unknown",
+        "unknown"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "product_price",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_products.product_price"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "product_unit_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_products.product_unit_id",
+        "order.order_gifts.product_unit_id",
+        "order.order_actions.product_unit_id"
+      ],
+      "target_required_values": [
+        "optional",
+        "unknown",
+        "unknown"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "serial_number",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_products.serial_number",
+        "order.order_gifts.serial_number",
+        "order.order_actions.serial_number"
+      ],
+      "target_required_values": [
+        "optional",
+        "unknown",
+        "unknown"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "vat_percent",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_products.vat_percent"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "order_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "warehouse_code",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "order.order_products.warehouse_code",
+        "order.order_gifts.warehouse_code",
+        "order.order_actions.warehouse_code"
+      ],
+      "target_required_values": [
+        "optional",
+        "unknown",
+        "unknown"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "payroll_book_import",
+      "module": "payroll",
+      "risk": "write",
+      "old_path": "amount",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "book.items.amount"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "payroll_book_import",
+      "module": "payroll",
+      "risk": "write",
+      "old_path": "employee",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "book.items.employee"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "purchase_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "card_code",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "purchase.purchase_items.card_code"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "purchase_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "expiry_date",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "purchase.purchase_items.expiry_date"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "purchase_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "inventory_kind",
+      "old_required": "conditional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "purchase.purchase_items.inventory_kind"
+      ],
+      "target_required_values": [
+        "conditional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "purchase_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "margin_kind",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "purchase.purchase_items.margin_kind"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "purchase_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "margin_value",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "purchase.purchase_items.margin_value"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "purchase_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "on_balance",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "purchase.purchase_items.on_balance"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "purchase_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "order_item_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "purchase.purchase_items.order_item_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "purchase_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "price",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "purchase.purchase_items.price"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "purchase_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "product_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "purchase.purchase_items.product_code"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "purchase_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "purchase_item_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "purchase.purchase_items.purchase_item_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "purchase_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "quantity",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "purchase.purchase_items.quantity"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "purchase_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "serial_number",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "purchase.purchase_items.serial_number"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "purchase_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "vat_amount",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "purchase.purchase_items.vat_amount"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "purchase_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "vat_percent",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "purchase.purchase_items.vat_percent"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "receipts_to_warehouse_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "input_item_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "input.input_items.input_item_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "receipts_to_warehouse_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "marking_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "input.input_items.marking_codes.marking_code"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "receipts_to_warehouse_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "marking_codes",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "input.input_items.marking_codes"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "receipts_to_warehouse_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "purchase_id",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "input.input_items.purchase_id"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "receipts_to_warehouse_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "purchase_item_id",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "input.input_items.purchase_item_id"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "receipts_to_warehouse_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "quantity",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "input.input_items.quantity"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "bonus_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_products.bonus_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "card_code",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_products.card_code"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "expiry_date",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_products.expiry_date"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "inventory_kind",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_products.inventory_kind"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "margin_kind",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_products.margin_kind"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "margin_value",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_products.margin_value"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "on_balance",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_products.on_balance"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "price_type_code",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_products.price_type_code"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "product_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_products.product_code"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "product_price",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_products.product_price"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "product_unit_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_products.product_unit_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "return_quant",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_products.return_quant"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "serial_number",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_products.serial_number"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "vat_percent",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_products.vat_percent"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_import",
+      "module": "sales",
+      "risk": "write",
+      "old_path": "warehouse_code",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_products.warehouse_code"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "card_code",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_items.card_code"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "expiry_date",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_items.expiry_date"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "input_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_items.input_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "input_item_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_items.input_item_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "inventory_kind",
+      "old_required": "conditional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_items.inventory_kind"
+      ],
+      "target_required_values": [
+        "conditional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "margin_kind",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_items.margin_kind"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "margin_value",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_items.margin_value"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "on_balance",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_items.on_balance"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "price",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_items.price"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "product_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_items.product_code"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "purchase_item_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_items.purchase_item_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "quantity",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_items.quantity"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "return_item_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_items.return_item_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "serial_number",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_items.serial_number"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "vat_amount",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_items.vat_amount"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "return_to_suppliers_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "vat_percent",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "return.return_items.vat_percent"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "stocktaking_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "balance_quantity",
+      "old_required": "conditional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "stocktaking.stocktaking_items.balance_quantity"
+      ],
+      "target_required_values": [
+        "conditional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "stocktaking_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "batch_number",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "stocktaking.stocktaking_items.batch_number"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "stocktaking_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "card_code",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "stocktaking.stocktaking_items.card_code"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "stocktaking_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "expiry_date",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "stocktaking.stocktaking_items.expiry_date"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "stocktaking_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "income_price",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "stocktaking.stocktaking_items.income_price"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "stocktaking_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "inventory_kind",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "stocktaking.stocktaking_items.inventory_kind"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "stocktaking_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "product_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "stocktaking.stocktaking_items.product_code"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "stocktaking_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "serial_number",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "stocktaking.stocktaking_items.serial_number"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "stocktaking_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "stocktaking_item_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "stocktaking.stocktaking_items.stocktaking_item_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "warehouse_import",
+      "module": "warehouse",
+      "risk": "write",
+      "old_path": "room_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "warehouse.rooms.room_code"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "write_off_import",
+      "module": "warehouse",
+      "risk": "destructive",
+      "old_path": "batch_number",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "writeoff.writeoff_items.batch_number"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "write_off_import",
+      "module": "warehouse",
+      "risk": "destructive",
+      "old_path": "card_code",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "writeoff.writeoff_items.card_code"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "write_off_import",
+      "module": "warehouse",
+      "risk": "destructive",
+      "old_path": "expiry_date",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "writeoff.writeoff_items.expiry_date"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "write_off_import",
+      "module": "warehouse",
+      "risk": "destructive",
+      "old_path": "inventory_kind",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "writeoff.writeoff_items.inventory_kind"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "write_off_import",
+      "module": "warehouse",
+      "risk": "destructive",
+      "old_path": "marking_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "writeoff.writeoff_items.marking_codes.marking_code"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "write_off_import",
+      "module": "warehouse",
+      "risk": "destructive",
+      "old_path": "marking_codes",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "writeoff.writeoff_items.marking_codes"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "write_off_import",
+      "module": "warehouse",
+      "risk": "destructive",
+      "old_path": "product_code",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "writeoff.writeoff_items.product_code"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "write_off_import",
+      "module": "warehouse",
+      "risk": "destructive",
+      "old_path": "quantity",
+      "old_required": "required",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "writeoff.writeoff_items.quantity"
+      ],
+      "target_required_values": [
+        "required"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "write_off_import",
+      "module": "warehouse",
+      "risk": "destructive",
+      "old_path": "serial_number",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "writeoff.writeoff_items.serial_number"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    },
+    {
+      "operation_id": "write_off_import",
+      "module": "warehouse",
+      "risk": "destructive",
+      "old_path": "writeoff_item_id",
+      "old_required": "optional",
+      "old_provenance": "official_table_only",
+      "classification": "duplicate_removed",
+      "target_paths": [
+        "writeoff.writeoff_items.writeoff_item_id"
+      ],
+      "target_required_values": [
+        "optional"
+      ],
+      "rationale": "Duplicate flat top-level 'official_table_only' copy removed because the same parameter already lives in its nested request array/container."
+    }
+  ]
+}

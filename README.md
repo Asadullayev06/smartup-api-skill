@@ -34,7 +34,7 @@ Open-source **SmartUp** ecosystem knowledge base, portable [Agent Skills](https:
 | Integration Recipes (`14`) | **Available (Documented Design)** | Sync, prices, stock, sales, CRM/ERP, Postgres, Excel, multi-branch, migration & recovery ([docs/en/recipes/](docs/en/recipes/README.md)) |
 | Reference Applications (`3`, Mock-Backed) | **Available & Tested** | `ApiExplorerApp`, `PriceMonitorApp`, `PostgresSyncSimulator` under `src/smartup/apps/` |
 | Portable Agent Skill (`skills/smartup-api/`) | **Available** | Progressive disclosure (`SKILL.md`), module indexes ([modules/](skills/smartup-api/references/modules/README.md)), `operation_index.json` |
-| Evaluation Benchmark (`168` Cases) | **Available (Offline Deterministic)** | Balanced EN/RU/UZ (`56`/`56`/`56`) across `10` categories ([evaluation-benchmark.md](docs/en/evaluation-benchmark.md); live LLM evals not run) |
+| Evaluation Benchmark (`192` Cases) | **Available (Offline Deterministic)** | `168` EN/RU/UZ + `24` held-out; `56.7%` Top-1 / `84.2%` Top-5 / `0.672` MRR ([evaluation-benchmark.md](docs/en/evaluation-benchmark.md); LLM evals `not_evaluated`) |
 | Contract & Wire Governance (`src/smartup/`) | **Available** | `97` official contracts (`149` remaining uncertain shared-table sub-fields), `2,136` unknown response flags, `Decimal`, `F01`–`F37` safety controls |
 | Live API Verification & Write Execution | **Suspended / Disabled** | `ORG-INC-FD98750B16B3` active lock ([live-verification-architecture.md](docs/en/live-verification-architecture.md)); writes & runtime activation disabled |
 

@@ -294,13 +294,20 @@ def search_operations(
             continue
 
         blob, blob_tokens = _build_searchable_blob(op)
+        id_lower = op.id.lower()
+        id_tokens = set(_normalize_tokens(op.id))
+        title_tokens = set(_normalize_tokens(op.title))
+        group_tokens = set(_normalize_tokens(f"{op.module} {op.official_group}"))
+        purpose_tokens = set(_normalize_tokens(op.business_purpose))
+        identity_tokens = id_tokens | title_tokens | group_tokens
+
         score = 0
         matched: list[str] = []
 
-        if q_lower == op.id.lower():
+        if q_lower == id_lower:
             score += 100
             matched.append(op.id)
-        elif q_lower in op.id.lower():
+        elif q_lower in id_lower:
             score += 45
             matched.append(op.id)
         if q_lower in op.path.lower():
@@ -308,22 +315,48 @@ def search_operations(
             matched.append(op.path)
 
         for tok in query_tokens:
-            if tok in op.id.lower():
+            if tok in id_tokens:
+                score += 28
+                matched.append(tok)
+            elif tok in id_lower:
+                score += 22
+                matched.append(tok)
+            elif tok in title_tokens:
                 score += 20
                 matched.append(tok)
-            elif tok in blob_tokens:
+            elif tok in group_tokens:
+                score += 16
+                matched.append(tok)
+            elif tok in purpose_tokens:
                 score += 12
                 matched.append(tok)
+            elif tok in blob_tokens:
+                score += 6
+                matched.append(tok)
             elif tok in blob:
-                score += 8
+                score += 4
                 matched.append(tok)
 
         for concept in query_concepts:
+            best_bonus = 0
+            best_alias = ""
             for alias in MULTILINGUAL_SYNONYMS[concept]:
-                if alias.isascii() and (alias in blob_tokens or alias in op.id.lower()):
-                    score += 18
-                    matched.append(f"{concept}:{alias}")
-                    break
+                if not alias.isascii():
+                    continue
+                if alias in id_tokens or alias in id_lower:
+                    if best_bonus < 26:
+                        best_bonus, best_alias = 26, alias
+                elif alias in identity_tokens:
+                    if best_bonus < 22:
+                        best_bonus, best_alias = 22, alias
+                elif alias in purpose_tokens:
+                    if best_bonus < 15:
+                        best_bonus, best_alias = 15, alias
+                elif alias in blob_tokens and best_bonus < 8:
+                    best_bonus, best_alias = 8, alias
+            if best_bonus > 0:
+                score += best_bonus
+                matched.append(f"{concept}:{best_alias}")
 
         if score > 0:
             dedup = tuple(dict.fromkeys(matched))
@@ -370,7 +403,9 @@ def find_related_operations(
     return [op for _, op in scored[:limit]]
 
 
-def _summarize_fields(fields: list[FieldSummary], max_depth: int = 2) -> list[dict[str, Any]]:
+def _summarize_fields(
+    fields: list[FieldSummary], max_depth: int | None = None
+) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
 
     def _walk(items: list[FieldSummary], prefix: str, depth: int) -> None:
@@ -380,15 +415,23 @@ def _summarize_fields(fields: list[FieldSummary], max_depth: int = 2) -> list[di
                 "path": dotted,
                 "type": f.type,
                 "required": f.required,
+                "presence": f.presence or f.required,
                 "nullable": f.nullable,
+                "provenance": f.provenance,
                 "confidence": f.verification_confidence,
             }
             if f.enum:
                 entry["enum"] = f.enum
-            if f.wire_spec and f.wire_spec.supported_wire_variants:
-                entry["wire_variants"] = f.wire_spec.supported_wire_variants
+            if f.wire_spec:
+                entry["documented_wire_type"] = f.wire_spec.documented_type
+                if f.wire_spec.observed_wire_type:
+                    entry["observed_wire_type"] = f.wire_spec.observed_wire_type
+                if f.wire_spec.supported_wire_variants:
+                    entry["wire_variants"] = f.wire_spec.supported_wire_variants
+            if f.notes:
+                entry["notes"] = f.notes
             result.append(entry)
-            if f.children and depth < max_depth:
+            if f.children and (max_depth is None or depth < max_depth):
                 _walk(f.children, dotted, depth + 1)
 
     _walk(fields, "", 0)
@@ -401,7 +444,7 @@ def format_operation_contract(
     *,
     coverage_entry: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Return structured offline contract, headers, errors, evidence, and related ops."""
+    """Return full structured offline contract, provenance, wire types, and evidence (F45)."""
     op = next((o for o in catalog.operations if o.id == operation_id), None)
     if op is None:
         raise KeyError(f"Unknown SmartUp operation: {operation_id}")
@@ -426,6 +469,8 @@ def format_operation_contract(
         "risk": op.risk.value,
         "enabled": op.enabled,
         "verification_status": op.verification_status.value,
+        "official_verified": op.official_verified,
+        "live_verified": op.live_verified,
         "official_origin_badge": op.official_origin_badge,
         "required_headers": op.required_authentication.headers,
         "auth_scheme": op.required_authentication.scheme,
@@ -439,8 +484,14 @@ def format_operation_contract(
         "application_errors": op.application_errors,
         "organizational_scope": op.organizational_scope,
         "limitations": op.limitations,
-        "request_fields": _summarize_fields(op.request_schema.fields, max_depth=2),
-        "response_fields": _summarize_fields(op.response_schema.fields, max_depth=2),
+        "evidence_limitations": (
+            "All operations remain enabled=False; historical observations (if any) are "
+            "unconfirmed for runtime activation pending org-isolation & F36 review."
+            if not op.live_verified
+            else op.limitations
+        ),
+        "request_fields": _summarize_fields(op.request_schema.fields, max_depth=None),
+        "response_fields": _summarize_fields(op.response_schema.fields, max_depth=None),
         "response_envelope_keys": op.response_schema.envelope_keys,
         "primary_collection_key": op.response_schema.primary_collection_key,
         "has_limits_object": op.response_schema.has_limits_object,

@@ -106,5 +106,65 @@ def test_standalone_search_api_script_runs_without_repo(tmp_path: Path) -> None:
     assert proc_show.returncode == 0, proc_show.stdout + proc_show.stderr
     detail = json.loads(proc_show.stdout)
     assert detail["id"] == "v2_inventory_list"
-    assert detail["pagination_mode"] == "cursor-headers"
+    assert detail["pagination"]["mode"] == "cursor-headers"
     assert detail["enabled"] is False
+    assert (copied_skill / "assets" / "operations" / "v2_inventory_list.json").exists()
+    (copied_skill / "assets" / "catalog.json").unlink(missing_ok=True)
+
+    # F45: --show order_import must lazily expose nested order.order_products.* fields
+    proc_order = subprocess.run(  # noqa: S603
+        [
+            sys.executable,
+            str(copied_skill / "scripts" / "search_api.py"),
+            "--show",
+            "order_import",
+            "--json",
+        ],
+        cwd=tmp_path,
+        env={"PATH": ""},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc_order.returncode == 0, proc_order.stdout + proc_order.stderr
+    order_detail = json.loads(proc_order.stdout)
+    req_paths = {f["path"]: f for f in order_detail["request_fields"]}
+    assert "order.order_products" in req_paths
+    assert "order.order_products.product_code" in req_paths
+    assert req_paths["order.order_products.product_code"]["presence"] == "required"
+    assert "provenance" in req_paths["order.order_products.product_code"]
+    assert "documented_wire_type" in req_paths["order.deal_id"]
+    assert "evidence_limitations" in order_detail
+    assert "unresolved_ambiguities" in order_detail
+    assert "verification_status" in order_detail
+
+    # F45 parity: standalone --show matches smartup.discovery.format_operation_contract
+    lib_detail = format_operation_contract(
+        load_catalog(ROOT / "catalog" / "catalog.json"), "order_import"
+    )
+    assert len(order_detail["request_fields"]) == len(lib_detail["request_fields"])
+    assert len(order_detail["response_fields"]) == len(lib_detail["response_fields"])
+    assert {f["path"] for f in order_detail["request_fields"]} == {
+        f["path"] for f in lib_detail["request_fields"]
+    }
+
+    # Verify --query relies solely on operation_index.json even without operations/*.json
+    shutil.rmtree(copied_skill / "assets" / "operations")
+    (copied_skill / "assets" / "catalog.json").unlink(missing_ok=True)
+    proc_index_only = subprocess.run(  # noqa: S603
+        [
+            sys.executable,
+            str(copied_skill / "scripts" / "search_api.py"),
+            "--query",
+            "product price",
+            "--json",
+        ],
+        cwd=tmp_path,
+        env={"PATH": ""},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc_index_only.returncode == 0, proc_index_only.stdout + proc_index_only.stderr
+    assert any(item["id"] == "product_price" for item in json.loads(proc_index_only.stdout))
+

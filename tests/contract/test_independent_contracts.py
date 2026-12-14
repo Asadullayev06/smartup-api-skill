@@ -584,3 +584,32 @@ class TestBusinessSemantics:
         prod_ext = next(f for f in order_prods.children if f.name == "external_id")
         assert order_ext.verification_confidence == "source_verified"
         assert prod_ext.verification_confidence == "source_verified"
+
+    def test_request_contract_change_ledger_f47(self) -> None:
+        ledger_path = ROOT / "catalog" / "request_contract_change_ledger.json"
+        ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+        assert ledger["old_total_request_fields"] == 1366
+        assert ledger["new_total_request_fields"] == 1224
+        assert ledger["total_field_changes"] == 142
+        assert ledger["classification_counts"] == {
+            "duplicate_removed": 140,
+            "renamed_to_match_official": 2,
+        }
+        assert ledger["operations_changed"] == 19
+
+        catalog = load_catalog(CANONICAL_CATALOG)
+        by_id = {op.id: op for op in catalog.operations}
+        # Verify critical nested required fields remain intact after flat-duplicate cleanup.
+        for op_id, nested_field in (
+            ("order_import", "inventory_kind"),
+            ("return_import", "product_code"),
+            ("purchase_import", "quantity"),
+            ("write_off_import", "marking_code"),
+            ("cross_organizational_movement_import", "from_inventory_kind"),
+            ("receipts_to_warehouse_import", "purchase_id"),
+            ("internal_movement_import", "inventory_kind"),
+        ):
+            found = _find_field(by_id[op_id].request_schema.fields, nested_field)
+            assert found is not None, f"Missing nested {nested_field} in {op_id}"
+            assert found.verification_confidence == "source_verified"
+

@@ -1,8 +1,12 @@
-"""Unit and integration-simulation tests for the three mock-backed reference apps."""
+"""Unit and integration-simulation tests for all three mock-backed reference apps (F42-F44)."""
 
 from __future__ import annotations
 
+import json
 import sqlite3
+import subprocess
+import sys
+import threading
 from decimal import Decimal
 from pathlib import Path
 
@@ -39,15 +43,23 @@ def test_app_a_api_explorer_search_inspect_and_synthetic_request() -> None:
         app.generate_synthetic_request("staff_export")
 
 
-def test_app_b_price_monitor_detects_decimal_deltas_and_rejects_live_transport(
+def test_app_b_price_monitor_org_isolation_currency_and_completeness_f44(
     tmp_path: Path,
 ) -> None:
     with pytest.raises(TypeError, match="MockTransport"):
         PriceMonitorApp(tmp_path / "bad.db", httpx.HTTPTransport())  # type: ignore[arg-type]
 
-    run_phase = {"step": 1}
+    state: dict[str, object] = {
+        "step": 1,
+        "partial_prices": False,
+        "dup_price": False,
+        "bad_decimal": False,
+        "branch_leak": False,
+        "partial_price_types": False,
+    }
 
     def handler(request: httpx.Request) -> httpx.Response:
+        filial = request.headers["filial_id"]
         if request.url.path.endswith("inventory$list"):
             if request.headers["cursor"] == "0":
                 return httpx.Response(
@@ -57,7 +69,7 @@ def test_app_b_price_monitor_detects_decimal_deltas_and_rejects_live_transport(
                             {
                                 "product_id": "10",
                                 "code": "00042",
-                                "name": "Cola 1L",
+                                "name": f"Cola 1L ({filial})",
                                 "inventory_kind": "G",
                             }
                         ],
@@ -71,7 +83,7 @@ def test_app_b_price_monitor_detects_decimal_deltas_and_rejects_live_transport(
                         {
                             "product_id": "11",
                             "code": "00099",
-                            "name": "Water 0.5L",
+                            "name": f"Water 0.5L ({filial})",
                             "inventory_kind": "G",
                         }
                     ],
@@ -79,58 +91,170 @@ def test_app_b_price_monitor_detects_decimal_deltas_and_rejects_live_transport(
                 },
             )
         if request.url.path.endswith("price_type$export"):
+            if state["partial_price_types"]:
+                rows = [
+                    {"price_type_id": str(i), "code": f"{i:03d}", "name": f"PT {i}"}
+                    for i in range(10)
+                ]
+                return httpx.Response(200, json={"count": "20", "data": rows})
             return httpx.Response(
                 200,
                 json={
-                    "count": "1",
-                    "data": [{"price_type_id": "1", "code": "001", "name": "Retail"}],
+                    "count": "2",
+                    "data": [
+                        {"price_type_id": "1", "code": "001", "name": "Retail"},
+                        {"price_type_id": "2", "code": "002", "name": "Wholesale USD"},
+                    ],
                 },
             )
         if request.url.path.endswith("product_price$export"):
-            price_cola = "12500.50" if run_phase["step"] == 1 else "13000.75"
-            return httpx.Response(
-                200,
-                json={
-                    "inventory": [
-                        {
-                            "product_code": "00042",
-                            "prices": [{"price_type_code": "001", "price": price_cola}],
-                        },
-                        {
-                            "product_code": "00099",
-                            "prices": [{"price_type_code": "001", "price": "4000.00"}],
-                        },
+            if state["branch_leak"]:
+                return httpx.Response(
+                    200,
+                    json={
+                        "inventory": [
+                            {
+                                "filial_id": "OTHER_FILIAL",
+                                "product_code": "00042",
+                                "prices": [{"price_type_code": "001", "price": "100.00"}],
+                            }
+                        ]
+                    },
+                )
+            if state["bad_decimal"]:
+                return httpx.Response(
+                    200,
+                    json={
+                        "inventory": [
+                            {
+                                "product_code": "00042",
+                                "prices": [{"price_type_code": "001", "price": "not-a-number"}],
+                            }
+                        ]
+                    },
+                )
+            price_cola = "12500.50" if state["step"] == 1 else "13000.75"
+            items = [
+                {
+                    "product_code": "00042",
+                    "prices": [
+                        {"price_type_code": "001", "currency_code": "UZS", "price": price_cola},
+                        {"price_type_code": "002", "currency_code": "USD", "price": "1.05"},
                     ],
-                    "limits": {"has_limit": "N", "limit_quant": "", "left_limit_quant": ""},
-                },
-            )
+                }
+            ]
+            if state["dup_price"]:
+                items[0]["prices"].append(
+                    {"price_type_code": "001", "currency_code": "UZS", "price": price_cola}
+                )
+            if not state["partial_prices"]:
+                items.append(
+                    {
+                        "product_code": "00099",
+                        "prices": [
+                            {"price_type_code": "001", "currency_code": "UZS", "price": "4000.00"},
+                            {"price_type_code": "002", "currency_code": "USD", "price": "0.32"},
+                        ],
+                    }
+                )
+            resp_body: dict[str, object] = {"inventory": items}
+            if state["partial_prices"]:
+                resp_body["limits"] = {
+                    "has_limit": "Y",
+                    "limit_quant": "100",
+                    "left_limit_quant": "0",
+                }
+            else:
+                resp_body["limits"] = {"has_limit": "N", "limit_quant": "", "left_limit_quant": ""}
+            return httpx.Response(200, json=resp_body)
         return httpx.Response(404, json={"error": "unexpected"})
 
-    app = PriceMonitorApp(tmp_path / "prices.db", httpx.MockTransport(handler))
-    synced = app.sync_catalog_products(filial_id="SYNTH_ORG")
-    assert synced == 2
+    db_file = tmp_path / "prices.db"
+    app_a = PriceMonitorApp(db_file, httpx.MockTransport(handler), tenant_id="tenant_a")
+    app_b = PriceMonitorApp(db_file, httpx.MockTransport(handler), tenant_id="tenant_b")
 
-    ev1 = app.capture_prices(run_id="run-1", filial_id="SYNTH_ORG")
-    assert len(ev1) == 2
-    assert all(e.change_kind == "added" for e in ev1)
+    cnt_a1, ok_a1 = app_a.sync_catalog_products(filial_id="101")
+    cnt_a2, ok_a2 = app_a.sync_catalog_products(filial_id="102")
+    cnt_b1, ok_b1 = app_b.sync_catalog_products(filial_id="101")
+    assert (cnt_a1, ok_a1) == (2, True)
+    assert (cnt_a2, ok_a2) == (2, True)
+    assert (cnt_b1, ok_b1) == (2, True)
 
-    run_phase["step"] = 2
-    ev2 = app.capture_prices(run_id="run-2", filial_id="SYNTH_ORG")
-    assert len(ev2) == 1
-    assert ev2[0].product_code == "00042"
-    assert ev2[0].price_type_code == "001"
-    assert ev2[0].old_price == Decimal("12500.50")
-    assert ev2[0].new_price == Decimal("13000.75")
-    assert ev2[0].change_kind == "increased"
+    with sqlite3.connect(db_file) as conn:
+        rows = conn.execute(
+            "SELECT tenant_id, filial_id, name FROM products "
+            "WHERE code = '00042' ORDER BY tenant_id, filial_id"
+        ).fetchall()
+    assert rows == [
+        ("tenant_a", "101", "Cola 1L (101)"),
+        ("tenant_a", "102", "Cola 1L (102)"),
+        ("tenant_b", "101", "Cola 1L (101)"),
+    ]
 
-    md = app.render_markdown_report(ev2)
-    assert "| `001` | `00042` | Cola 1L | 12500.50 | 13000.75 | 500.25 | increased |" in md
+    r1 = app_a.capture_prices(run_id="run-1", filial_id="101", products_sync_complete=ok_a1)
+    assert r1.snapshot_complete is True
+    assert r1.captured_price_count == 4
+    assert all(e.change_kind == "added" for e in r1.events)
+
+    # Duplicate run_id rejected
+    with pytest.raises(ValueError, match="Duplicate run_id"):
+        app_a.capture_prices(run_id="run-1", filial_id="101")
+
+    # Price increase on (001, 00042, UZS)
+    state["step"] = 2
+    r2 = app_a.capture_prices(run_id="run-2", filial_id="101")
+    assert r2.snapshot_complete is True
+    assert len(r2.events) == 1
+    ev = r2.events[0]
+    assert ev.currency_code == "UZS"
+    assert ev.old_price == Decimal("12500.50")
+    assert ev.new_price == Decimal("13000.75")
+    assert ev.change_kind == "increased"
+
+    # Partial export missing 00099 MUST NOT emit 'removed'
+    state["partial_prices"] = True
+    r3 = app_a.capture_prices(run_id="run-3", filial_id="101", products_sync_complete=False)
+    assert r3.snapshot_complete is False
+    kinds = {e.change_kind for e in r3.events}
+    assert "removed" not in kinds
+    assert "not_observed_incomplete_snapshot" in kinds
+    md = app_a.render_markdown_report(r3)
+    assert "WARNING: INCOMPLETE/PARTIAL SNAPSHOT" in md
+
+    # Duplicate price keys detected
+    state["partial_prices"] = False
+    state["dup_price"] = True
+    r4 = app_a.capture_prices(run_id="run-4", filial_id="101")
+    assert r4.snapshot_complete is False
+    assert "001:00042:UZS" in r4.duplicate_price_keys
+    state["dup_price"] = False
+
+    # Partial price_types pagination detected
+    state["partial_price_types"] = True
+    r5 = app_a.capture_prices(run_id="run-5", filial_id="101", max_price_type_pages=1)
+    assert r5.price_types_complete is False
+    assert r5.snapshot_complete is False
+    state["partial_price_types"] = False
+
+    # Invalid Decimal rejected without committing partial run
+    state["bad_decimal"] = True
+    with pytest.raises(ValueError):
+        app_a.capture_prices(run_id="run-bad-dec", filial_id="101")
+    state["bad_decimal"] = False
+
+    # Branch mismatch rejected
+    state["branch_leak"] = True
+    with pytest.raises(PermissionError, match="Organization isolation mismatch"):
+        app_a.capture_prices(run_id="run-leak", filial_id="101")
 
 
-def test_app_c_postgres_sync_idempotency_rollback_and_org_isolation(tmp_path: Path) -> None:
-    assert "PRIMARY KEY (filial_id, deal_id)" in POSTGRES_DDL
+def test_app_c_postgres_sync_f42_f43_isolation_resume_concurrency_and_exact_reconciliation(
+    tmp_path: Path,
+) -> None:
+    assert "PRIMARY KEY (tenant_id, filial_id, stream_name)" in POSTGRES_DDL
+    assert "PRIMARY KEY (tenant_id, filial_id, deal_id)" in POSTGRES_DDL
     assert "NUMERIC(18, 4)" in POSTGRES_DDL
-    assert "ON CONFLICT (filial_id, deal_id) DO UPDATE" in POSTGRES_UPSERT_ORDER_SQL
+    assert "ON CONFLICT (tenant_id, filial_id, deal_id) DO UPDATE" in POSTGRES_UPSERT_ORDER_SQL
 
     with pytest.raises(TypeError, match="MockTransport"):
         PostgresSyncSimulator(
@@ -175,7 +299,7 @@ def test_app_c_postgres_sync_idempotency_rollback_and_org_isolation(tmp_path: Pa
             },
         )
 
-    # 1. Simulate mid-transaction failure leaves zero committed rows/checkpoints
+    # 1. Mid-transaction rollback leaves zero committed rows/checkpoints
     db_rollback = tmp_path / "rollback.db"
     sim_fail = PostgresSyncSimulator(
         db_rollback, httpx.MockTransport(handler_ok), allowed_filial_ids={"101"}
@@ -186,44 +310,255 @@ def test_app_c_postgres_sync_idempotency_rollback_and_org_isolation(tmp_path: Pa
         assert conn.execute("SELECT COUNT(*) FROM fact_orders").fetchone()[0] == 0
         assert conn.execute("SELECT COUNT(*) FROM sync_checkpoints").fetchone()[0] == 0
 
-    # 2. Successful 2-page sync + reconciliation + idempotent second call
+    # 2. Multi-tenant & multi-branch checkpoint isolation + idempotency + simulation flags
     db_ok = tmp_path / "sync.db"
-    sim = PostgresSyncSimulator(db_ok, httpx.MockTransport(handler_ok), allowed_filial_ids={"101"})
-    summary = sim.sync_orders_stream(filial_id="101")
-    assert summary.pages_fetched == 2
-    assert summary.rows_staged == 2
-    assert summary.rows_upserted == 2
-    assert summary.final_cursor == "-1"
-    assert summary.reconciled_count_matches is True
-    assert summary.source_total_amount == Decimal("1751.00")
-    assert summary.target_total_amount == Decimal("1751.00")
+    sim_t1 = PostgresSyncSimulator(
+        db_ok,
+        httpx.MockTransport(handler_ok),
+        allowed_filial_ids={"101"},
+        tenant_id="tenant_one",
+    )
+    sim_t2 = PostgresSyncSimulator(
+        db_ok,
+        httpx.MockTransport(handler_ok),
+        allowed_filial_ids={"101"},
+        tenant_id="tenant_two",
+    )
+    s1 = sim_t1.sync_orders_stream(filial_id="101", run_id="t1-r1")
+    s2 = sim_t2.sync_orders_stream(filial_id="101", run_id="t2-r1")
+    assert s1.storage_backend == "sqlite_simulation"
+    assert s1.postgres_live_verified is False
+    assert s1.reconciliation.reconciled is True
+    assert s2.reconciliation.reconciled is True
+    assert s1.reconciliation.expected_total_amount == Decimal("1751.00")
 
-    resumed = sim.sync_orders_stream(filial_id="101")
+    resumed = sim_t1.sync_orders_stream(filial_id="101", run_id="t1-r2")
     assert resumed.pages_fetched == 0
     assert resumed.rows_upserted == 2
-    assert resumed.target_total_amount == Decimal("1751.00")
+    assert resumed.reconciliation.reconciled is True
 
-    # 3. Fail closed if v2_order_list leaks a different branch row
-    def handler_leak(_request: httpx.Request) -> httpx.Response:
+    # 3. Cursor resume after partial interruption (max_pages=1 -> incremental resume completes)
+    db_resume = tmp_path / "resume.db"
+    sim_resume = PostgresSyncSimulator(
+        db_resume, httpx.MockTransport(handler_ok), allowed_filial_ids={"101"}
+    )
+    part1 = sim_resume.sync_orders_stream(
+        filial_id="101", max_pages=1, snapshot_mode="incremental", run_id="r-part1"
+    )
+    assert part1.extraction_completed is False
+    assert part1.final_cursor == "5001"
+    assert part1.reconciliation.reconciled is False
+    assert "incomplete_extraction" in part1.reconciliation.reasons
+
+    part2 = sim_resume.sync_orders_stream(
+        filial_id="101", max_pages=5, snapshot_mode="incremental", run_id="r-part2"
+    )
+    assert part2.extraction_completed is True
+    assert part2.final_cursor == "-1"
+    assert part2.reconciliation.reconciled is True
+    assert part2.reconciliation.actual_total_amount == Decimal("1751.00")
+
+    # 4. Multi-filial stream preserves row_filial ownership rather than overwriting requested filial
+    def handler_multi_filial(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"filial_id": "101", "deal_id": "1", "status": "A", "total_amount": "100.00"},
+                    {"filial_id": "102", "deal_id": "2", "status": "A", "total_amount": "200.00"},
+                ],
+                "meta": {"next_cursor": "-1"},
+            },
+        )
+
+    sim_multi = PostgresSyncSimulator(
+        tmp_path / "multi.db",
+        httpx.MockTransport(handler_multi_filial),
+        allowed_filial_ids={"101", "102"},
+        strict_single_branch=False,
+    )
+    multi_sum = sim_multi.sync_orders_stream(filial_id="101")
+    assert multi_sum.reconciliation.reconciled is True
+    with sqlite3.connect(tmp_path / "multi.db") as conn:
+        branches = {
+            r[0]
+            for r in conn.execute("SELECT filial_id FROM fact_orders ORDER BY deal_id").fetchall()
+        }
+    assert branches == {"101", "102"}
+
+    # Strict single-branch mode rejects sibling branch row
+    sim_strict = PostgresSyncSimulator(
+        tmp_path / "strict.db",
+        httpx.MockTransport(handler_multi_filial),
+        allowed_filial_ids={"101", "102"},
+        strict_single_branch=True,
+    )
+    with pytest.raises(PermissionError, match="sibling branch"):
+        sim_strict.sync_orders_stream(filial_id="101")
+
+    # 5. Unauthorized filial rejected; cursor cycle rejected
+    with pytest.raises(PermissionError, match="not authorized"):
+        sim_strict.sync_orders_stream(filial_id="999")
+
+    def handler_cycle(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"data": [], "meta": {"next_cursor": "0"}})
+
+    sim_cycle = PostgresSyncSimulator(
+        tmp_path / "cycle.db",
+        httpx.MockTransport(handler_cycle),
+        allowed_filial_ids={"101"},
+    )
+    with pytest.raises(RuntimeError, match="Cursor cycle"):
+        sim_cycle.sync_orders_stream(filial_id="101")
+
+    # 6. Duplicate records in source batch rejected by F43 exact reconciliation
+    def handler_dup(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"filial_id": "101", "deal_id": "7001", "status": "A", "total_amount": "50.00"},
+                    {"filial_id": "101", "deal_id": "7001", "status": "A", "total_amount": "50.00"},
+                ],
+                "meta": {"next_cursor": "-1"},
+            },
+        )
+
+    sim_dup = PostgresSyncSimulator(
+        tmp_path / "dup.db", httpx.MockTransport(handler_dup), allowed_filial_ids={"101"}
+    )
+    dup_sum = sim_dup.sync_orders_stream(filial_id="101")
+    assert dup_sum.reconciliation.reconciled is False
+    assert "duplicate_source_records" in dup_sum.reconciliation.reasons
+
+    # 7. F43 Negative reconciliation checks: excess row, missing row & wrong Decimal total rejected!
+    with sqlite3.connect(db_ok) as conn:
+        conn.execute(
+            "INSERT INTO fact_orders"
+            "(tenant_id, filial_id, deal_id, external_id, deal_time, status, total_amount) "
+            "VALUES ('tenant_one', '101', '9999', 'EX', '14.12.2026', 'A', '500.00')"
+        )
+        conn.commit()
+    neg_excess = sim_t1.reconcile(
+        filial_id="101",
+        stream_name="v2_order_list",
+        source_records={("101", "5001"): Decimal("1500.25"), ("101", "5002"): Decimal("250.75")},
+        existing_prior_records={},
+        duplicate_source_ids=(),
+        extraction_completed=True,
+        mode="full",
+        expected_cursor="-1",
+    )
+    assert neg_excess.reconciled is False
+    assert "excess_target_records" in neg_excess.reasons
+    assert "decimal_total_mismatch" in neg_excess.reasons
+
+    neg_missing = sim_t1.reconcile(
+        filial_id="101",
+        stream_name="v2_order_list",
+        source_records={
+            ("101", "5001"): Decimal("1500.25"),
+            ("101", "5002"): Decimal("250.75"),
+            ("101", "9999"): Decimal("500.00"),
+            ("101", "8888"): Decimal("10.00"),
+        },
+        existing_prior_records={},
+        duplicate_source_ids=(),
+        extraction_completed=True,
+        mode="full",
+        expected_cursor="-1",
+    )
+    assert neg_missing.reconciled is False
+    assert "missing_target_records" in neg_missing.reasons
+
+    # 8. Changed record delta updates existing row and reconciles exact Decimal
+    amount_val = {"v": "100.00"}
+
+    def handler_delta(_req: httpx.Request) -> httpx.Response:
         return httpx.Response(
             200,
             json={
                 "data": [
                     {
-                        "filial_id": "999",
-                        "deal_id": "9001",
-                        "status": "B#N",
-                        "total_amount": "999.00",
+                        "filial_id": "101",
+                        "deal_id": "8001",
+                        "status": "B#W",
+                        "total_amount": amount_val["v"],
                     }
                 ],
                 "meta": {"next_cursor": "-1"},
             },
         )
 
-    sim_leak = PostgresSyncSimulator(
-        tmp_path / "leak.db",
-        httpx.MockTransport(handler_leak),
-        allowed_filial_ids={"101"},
+    db_delta = tmp_path / "delta.db"
+    sim_delta = PostgresSyncSimulator(
+        db_delta, httpx.MockTransport(handler_delta), allowed_filial_ids={"101"}
     )
-    with pytest.raises(PermissionError, match="Organization isolation violation"):
-        sim_leak.sync_orders_stream(filial_id="101")
+    sim_delta.sync_orders_stream(filial_id="101", run_id="d1")
+    with sqlite3.connect(db_delta) as conn:
+        conn.execute(
+            "UPDATE sync_checkpoints SET next_cursor = '0' "
+            "WHERE tenant_id='default_tenant' AND filial_id='101'"
+        )
+        conn.commit()
+    amount_val["v"] = "225.50"
+    d2 = sim_delta.sync_orders_stream(filial_id="101", run_id="d2")
+    assert d2.reconciliation.reconciled is True
+    assert d2.reconciliation.actual_total_amount == Decimal("225.50")
+
+    # 9. Concurrent synchronization attempts serialize safely under BEGIN IMMEDIATE + busy_timeout
+    db_conc = tmp_path / "conc.db"
+    errors: list[Exception] = []
+
+    def worker(filial: str) -> None:
+        try:
+            def _h(_r: httpx.Request) -> httpx.Response:
+                return httpx.Response(
+                    200,
+                    json={
+                        "data": [
+                            {
+                                "filial_id": filial,
+                                "deal_id": f"D-{filial}",
+                                "status": "A",
+                                "total_amount": "10.00",
+                            }
+                        ],
+                        "meta": {"next_cursor": "-1"},
+                    },
+                )
+
+            worker_sim = PostgresSyncSimulator(
+                db_conc, httpx.MockTransport(_h), allowed_filial_ids={filial}
+            )
+            res = worker_sim.sync_orders_stream(filial_id=filial, run_id=f"conc-{filial}")
+            assert res.reconciliation.reconciled is True
+        except Exception as exc:  # pragma: no cover
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker, args=(str(100 + i),)) for i in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors
+
+
+def test_all_three_reference_apps_runnable_via_cli_entrypoints() -> None:
+    for mod, extra in (
+        ("smartup.apps.api_explorer", ["--query", "narx"]),
+        ("smartup.apps.price_monitor", []),
+        ("smartup.apps.postgres_sync", []),
+    ):
+        proc = subprocess.run(  # noqa: S603
+            [sys.executable, "-m", mod, *extra],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0, f"{mod} failed: {proc.stdout}\n{proc.stderr}"
+        if mod == "smartup.apps.postgres_sync":
+            data = json.loads(proc.stdout)
+            assert data["reconciled"] is True
+            assert data["storage_backend"] == "sqlite_simulation"

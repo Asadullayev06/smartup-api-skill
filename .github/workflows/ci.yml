@@ -50,6 +50,14 @@ jobs:
       - name: Run secret scan
         run: uv run python tools/secret_scan.py
 
+      - name: Set up Node.js 22 and strict TypeScript compiler (F46)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install TypeScript compiler for strict checks
+        run: npm install -g typescript
+
       - name: Run offline test suite
         env:
           CI: "true"
@@ -61,6 +69,65 @@ jobs:
 
       - name: Build distribution artifacts
         run: uv build
+
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: smartup_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: smartup_ci_postgres_pw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv & Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies & run PostgreSQL DDL/UPSERT exact reconciliation check (F42, F43)
+        env:
+          PGHOST: localhost
+          PGPORT: "5432"
+          PGDATABASE: smartup_test
+          PGUSER: postgres
+          PGPASSWORD: smartup_ci_postgres_pw
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql-client
+          uv sync --extra dev
+          uv run python -c "from smartup.apps.postgres_sync import POSTGRES_DDL; print(POSTGRES_DDL)" | psql -v ON_ERROR_STOP=1
+          psql -v ON_ERROR_STOP=1 -c "
+            INSERT INTO fact_orders(tenant_id, filial_id, deal_id, external_id, deal_time, status, total_amount)
+            VALUES
+              ('tenant_a', '101', '5001', 'E1', '14.12.2026 10:00:00', 'A', 1500.2500),
+              ('tenant_b', '101', '5001', 'E1', '14.12.2026 10:00:00', 'A', 9999.9900);
+            INSERT INTO fact_orders(tenant_id, filial_id, deal_id, external_id, deal_time, status, total_amount)
+            VALUES ('tenant_a', '101', '5001', 'E1', '14.12.2026 10:00:00', 'B#N', 1750.5000)
+            ON CONFLICT (tenant_id, filial_id, deal_id) DO UPDATE SET
+              status = EXCLUDED.status,
+              total_amount = EXCLUDED.total_amount;
+            DO \$\$
+            DECLARE t_a_sum NUMERIC(18,4); t_b_cnt INT;
+            BEGIN
+              SELECT COALESCE(SUM(total_amount), 0) INTO t_a_sum FROM fact_orders WHERE tenant_id = 'tenant_a' AND filial_id = '101';
+              SELECT COUNT(*) INTO t_b_cnt FROM fact_orders WHERE tenant_id = 'tenant_b' AND filial_id = '101';
+              IF t_a_sum <> 1750.5000 OR t_b_cnt <> 1 THEN
+                RAISE EXCEPTION 'Exact PostgreSQL reconciliation failed: sum=% cnt=%', t_a_sum, t_b_cnt;
+              END IF;
+            END \$\$;
+          "
+
 
   cross-platform-wheel-tests:
     strategy:
