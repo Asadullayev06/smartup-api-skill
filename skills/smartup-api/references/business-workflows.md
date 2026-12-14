@@ -61,3 +61,24 @@ This reference works **offline without API credentials, Python, or MCP access**.
 | `order$import` omits skipped rows from response | Company duplicate detection mode is `Skip` (`API-D09`) | Read back via `external_id` (`order$export`) before assuming success or retrying. |
 | `count` or `*_id` fails integer parsing | Oracle/Biruni serializes numeric counters & v2 `$list` IDs as strings (`API-D11`) | Preserve identifiers as strings (keeping leading zeros) and parse monetary amounts with `Decimal`. |
 | `v2_person_type_list` filter returns wrong rows | Known server bug (`API-D10` / portal): `person_group_ids` matches `person_type_id` | Omit filter or pass `person_type_id` values and filter client-side. |
+
+## 5. Product Suite, Offline Mobile Sync & Extended Knowledge Modules
+
+- **Suite modules (`smartup24.com`):** **SmartUp SFA** (field sales, MML, OSA/OOS, visits), **SmartUp DMS** (warehouses, movements, purchasing, FEFO, fleet logistics), **SmartUp FIN** (cash-in, bank, reconciliation acts, debt), **SmartUp B2B Marketplace** (downstream orders), and **SmartUp POS** (retail fiscal checkout & `DataMatrix` marking).
+- **Offline mobile sync & error discipline (`smartup24.com/en/platform/integrations/`):** Mobile apps queue offline transactions locally and sync on reconnect; integration errors should follow `REJECT -> OWNER -> FIX -> REPLAY` with idempotent `external_id` keys.
+- **Full repository guides (when working in repo):** See `docs/en/user-guide/` (`README.md`, `org-products-pricing.md`, `orders-warehouse-logistics.md`, `finance-mobile-errors.md`) for module-by-module prerequisites, status transitions, roles, and troubleshooting.
+
+## 6. EN / RU / UZ Terminology Quick Reference
+
+| Concept | English | Russian (Cyrillic / Translit) | Uzbek |
+| --- | --- | --- | --- |
+| Stock balance | stock balance | остаток (`ostatok`) | ombor qoldig'i (`qoldiq`) |
+| Warehouse | warehouse | склад (`sklad`) | ombor |
+| Customer return | return | возврат (`vozvrat`) | qaytarish (`qaytish`) |
+| Purchase | purchase | закупка (`zakupka`) | xarid (`kirim`) |
+| Sales order | order | заказ (`zakaz`) | buyurtma |
+| Price / Promo | price / discount (`action_margins`) | цена / акция (`cena` / `akciya`) | narx / aksiya |
+
+- **Known timeout troubleshooting (`HTTP 500`):** Narrow `cashin` or `visit$export` queries to explicit `1`-day bounds and single `filial_id` rather than auto-retrying unbounded payloads.
+
+

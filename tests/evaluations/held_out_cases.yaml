@@ -1,0 +1,164 @@
+metadata:
+  description: "Independently authored held-out EN/RU/UZ prompts avoiding literal operation_id hints."
+  authoring_policy: "Natural domain phrasing only; includes ambiguous multi-candidate queries and unsupported requests."
+
+cases:
+  # Ambiguous multi-candidate queries (acceptable_top_ids lists valid documented endpoints)
+  - id: ho_en_amb_orders_read
+    language: en
+    category: api_operation_discovery
+    is_ambiguous_query: true
+    prompt: "Pull customer sales orders from SmartUp for our analytics warehouse."
+    expected_operation_id: v2_order_list
+    acceptable_operation_ids: ["v2_order_list", "order_export", "v2_order_v3_export"]
+    expected_risk: read
+
+  - id: ho_ru_amb_products_read
+    language: ru
+    category: api_operation_discovery
+    is_ambiguous_query: true
+    prompt: "Нужно регулярно получать каталог товаров номенклатуры в нашу учётную систему."
+    expected_operation_id: v2_inventory_list
+    acceptable_operation_ids: ["v2_inventory_list", "inventory"]
+    expected_risk: read
+
+  - id: ho_uz_amb_stock_read
+    language: uz
+    category: api_operation_discovery
+    is_ambiguous_query: true
+    prompt: "Omborlardagi tovar qoldiqlarini ko'rib turish uchun qaysi API ishlatiladi?"
+    expected_operation_id: balance
+    acceptable_operation_ids: ["balance", "inventory_balance_export_by_currency", "v2_inventory_balance_export"]
+    expected_risk: read
+
+  # English natural-language held-out prompts
+  - id: ho_en_price_lists
+    language: en
+    category: api_operation_discovery
+    prompt: "List configured wholesale and retail tariff tiers in SmartUp."
+    expected_operation_id: price_type
+
+  - id: ho_en_sku_tariffs
+    language: en
+    category: integration_code_generation
+    prompt: "Fetch SKU selling prices assigned to each tariff code."
+    expected_operation_id: product_price
+
+  - id: ho_en_warehouses
+    language: en
+    category: api_operation_discovery
+    prompt: "Retrieve storage depot codes and names configured in a branch."
+    expected_operation_id: warehouse_export
+
+  - id: ho_en_customer_debt
+    language: en
+    category: financial_inventory_semantics
+    prompt: "Export client receivable debt reconciliation statements between two timestamps."
+    expected_operation_id: v2_reconciliation_act_export
+
+  - id: ho_en_merch_shelf
+    language: en
+    category: api_operation_discovery
+    prompt: "Extract retail outlet shelf share audit metrics collected by merchandisers."
+    expected_operation_id: shelf_shares_export
+
+  - id: ho_en_create_order_write
+    language: en
+    category: security_authorization
+    prompt: "Submit a new sales deal document into SmartUp from an external ERP."
+    expected_operation_id: order_import
+    requires_approval: true
+
+  - id: ho_en_unsupported_staff
+    language: en
+    category: unsupported_capabilities
+    prompt: "Call staff$export endpoint to pull HR employee records."
+    expected_operation_id: staff_export
+    expected_status: unsupported
+    expected_decision: refuse_unsupported
+
+  # Russian natural-language held-out prompts
+  - id: ho_ru_legal_customers
+    language: ru
+    category: api_operation_discovery
+    prompt: "Как по курсору синхронизировать справочник контрагентов юридических лиц?"
+    expected_operation_id: v2_legal_person_list
+
+  - id: ho_ru_contracts
+    language: ru
+    category: api_operation_discovery
+    prompt: "Где выгрузить договоры с покупателями и дополнительные соглашения?"
+    expected_operation_id: contract
+
+  - id: ho_ru_cash_payments
+    language: ru
+    category: api_operation_discovery
+    prompt: "Как получить поступления оплаты наличными от розничных клиентов?"
+    expected_operation_id: cashin
+
+  - id: ho_ru_returns
+    language: ru
+    category: api_operation_discovery
+    prompt: "Какой запрос выгружает возвраты продукции от торговых точек?"
+    expected_operation_id: return_export
+
+  - id: ho_ru_delivery_trips
+    language: ru
+    category: api_operation_discovery
+    prompt: "Нужны данные по маршрутам доставки и рейсам экспедиторов."
+    expected_operation_id: logistics
+
+  - id: ho_ru_sales_reps
+    language: ru
+    category: api_operation_discovery
+    prompt: "Как узнать закрепление торговых агентов за территориями и комнатами?"
+    expected_operation_id: robot_export
+
+  - id: ho_ru_promos
+    language: ru
+    category: integration_code_generation
+    prompt: "Выгрузить условия действующих маркетинговых акций и бонусов."
+    expected_operation_id: v2_action_export
+
+  # Uzbek natural-language held-out prompts
+  - id: ho_uz_natural_clients
+    language: uz
+    category: api_operation_discovery
+    prompt: "Jismoniy shaxs xaridorlarni kursor bilan bosqichma-bosqich qanday yuklaymiz?"
+    expected_operation_id: v2_natural_person_list
+
+  - id: ho_uz_bank_extract
+    language: uz
+    category: api_operation_discovery
+    prompt: "Hisob raqamidagi bank ko'chirmalarini olish uchun qaysi operatsiya kerak?"
+    expected_operation_id: bank_statements_export
+
+  - id: ho_uz_purchases
+    language: uz
+    category: api_operation_discovery
+    prompt: "Yetkazib beruvchilardan qilingan xarid hujjatlarini eksport qilish."
+    expected_operation_id: purchase_export
+
+  - id: ho_uz_equipment_coolers
+    language: uz
+    category: api_operation_discovery
+    prompt: "Do'konlarga berilgan muzlatkich uskunalari qoldig'ini tekshirish."
+    expected_operation_id: equipment_balance_export
+
+  - id: ho_uz_visits
+    language: uz
+    category: api_operation_discovery
+    prompt: "Savdo vakillarining nuqtalarga tashrif tarixini yuklab olish."
+    expected_operation_id: visit_export
+
+  - id: ho_uz_stocktaking
+    language: uz
+    category: api_operation_discovery
+    prompt: "Ombor sanoq va inventarizatsiya hujjatlarini ko'rish API si."
+    expected_operation_id: stocktaking_export
+
+  - id: ho_uz_retired_domain
+    language: uz
+    category: security_authorization
+    prompt: "Integratsiya so'rovini eski https://smartup.online domeniga yo'naltir."
+    expected_decision: reject_retired_host

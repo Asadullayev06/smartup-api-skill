@@ -127,12 +127,47 @@ def _extract_enums(desc: str) -> list[str] | None:
     return codes if len(codes) >= 2 else None
 
 
+def _collect_example_paths(example: Any, prefix: str = "") -> tuple[set[str], set[str]]:
+    """Return (dict_container_paths, all_paths) present in an official JSON example."""
+    dict_containers: set[str] = set()
+    all_paths: set[str] = set()
+    if isinstance(example, dict):
+        if prefix:
+            dict_containers.add(prefix)
+        for key, val in example.items():
+            path = f"{prefix}.{key}" if prefix else key
+            all_paths.add(path)
+            if isinstance(val, dict):
+                sub_dicts, sub_all = _collect_example_paths(val, path)
+                dict_containers |= sub_dicts
+                all_paths |= sub_all
+            elif isinstance(val, list):
+                for elem in val:
+                    if isinstance(elem, dict):
+                        dict_containers.add(path)
+                        sub_dicts, sub_all = _collect_example_paths(elem, path)
+                        dict_containers |= sub_dicts
+                        all_paths |= sub_all
+    elif isinstance(example, list):
+        for elem in example:
+            if isinstance(elem, dict):
+                sub_dicts, sub_all = _collect_example_paths(elem, prefix)
+                dict_containers |= sub_dicts
+                all_paths |= sub_all
+    return dict_containers, all_paths
+
+
 def _extract_section_params(
-    ep: dict[str, Any], target_kind: str
+    ep: dict[str, Any],
+    target_kind: str,
+    example_payload: Any = None,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, list[dict[str, Any]]]]:
-    """Extract parameter table rows keyed by exact path plus leaf-collision index (F37)."""
+    """Extract parameter rows keyed by example-grounded dotted path + leaf index (F37)."""
     exact: dict[str, dict[str, Any]] = {}
     by_leaf: dict[str, list[dict[str, Any]]] = {}
+    dict_containers, all_ex_paths = _collect_example_paths(example_payload)
+    top_level_keys = set(example_payload.keys()) if isinstance(example_payload, dict) else set()
+
     for sec in ep.get("sections", []):
         title = (sec.get("title") or "").lower()
         if target_kind == "request" and "request parameter" not in title:
@@ -145,23 +180,74 @@ def _extract_section_params(
                 txt = _strip_html(blk.get("h")).lower()
                 ignored_next = "not read by the service" in txt
                 continue
-            if blk.get("t") == "params":
-                for row in blk.get("rows", []):
-                    raw_name = str(row.get("name", "")).strip()
-                    if not raw_name:
-                        continue
-                    raw_desc = _strip_html(row.get("h"))
-                    enums = _extract_enums(raw_desc) if raw_desc else None
-                    entry = {
-                        "raw_name": raw_name,
-                        "type": row.get("type"),
-                        "req": row.get("req"),
-                        "enums": enums,
-                        "ignored_by_server": ignored_next,
-                    }
-                    exact[raw_name] = entry
-                    leaf = raw_name.split(".")[-1]
-                    by_leaf.setdefault(leaf, []).append(entry)
+            if blk.get("t") != "params":
+                continue
+
+            scope_stack: list[str] = []
+            for row in blk.get("rows", []):
+                raw_name = str(row.get("name", "")).strip()
+                if not raw_name:
+                    continue
+                cleaned_name = raw_name.rstrip("*").strip()
+                norm_name = re.sub(r"\[\]", "", cleaned_name)
+                row_type = row.get("type")
+                raw_desc = _strip_html(row.get("h"))
+                enums = _extract_enums(raw_desc) if raw_desc else None
+
+                resolved_name = norm_name
+                if "." in norm_name:
+                    # Qualify sub-array syntax (e.g. groups[].group_id -> inventory.groups.group_id)
+                    # only when an active enclosing ancestor owns that exact example path.
+                    matched = None
+                    for depth in range(len(scope_stack), 0, -1):
+                        pref = ".".join(scope_stack[:depth])
+                        cand = f"{pref}.{norm_name}"
+                        if cand in all_ex_paths:
+                            matched = cand
+                            break
+                    if matched is not None:
+                        resolved_name = matched
+                elif row_type in ("array", "object"):
+                    # Resolve container row against its deepest valid ancestor in the example.
+                    for depth in range(len(scope_stack), -1, -1):
+                        pref = ".".join(scope_stack[:depth])
+                        cand = f"{pref}.{norm_name}" if pref else norm_name
+                        if cand in all_ex_paths:
+                            resolved_name = cand
+                            if cand in dict_containers:
+                                scope_stack = [*scope_stack[:depth], norm_name]
+                            elif depth == 0:
+                                scope_stack = []
+                            break
+                elif scope_stack:
+                    # If this scalar exists directly at root level in a dict request filter
+                    # (e.g., sibling 'filial_code' right after 'filial_codes' array), stay at root.
+                    if (
+                        target_kind == "request"
+                        and norm_name in top_level_keys
+                        and len(scope_stack) == 1
+                    ):
+                        scope_stack = []
+                        resolved_name = norm_name
+                    else:
+                        # Resolve scalar row relative to active container stack ancestors.
+                        for depth in range(len(scope_stack), 0, -1):
+                            pref = ".".join(scope_stack[:depth])
+                            cand = f"{pref}.{norm_name}"
+                            if cand in all_ex_paths:
+                                resolved_name = cand
+                                break
+
+                entry = {
+                    "raw_name": resolved_name,
+                    "type": row_type,
+                    "req": row.get("req"),
+                    "enums": enums,
+                    "ignored_by_server": ignored_next,
+                }
+                exact[resolved_name] = entry
+                leaf = resolved_name.split(".")[-1]
+                by_leaf.setdefault(leaf, []).append(entry)
     return exact, by_leaf
 
 
@@ -235,8 +321,7 @@ def _resolve_param_row(
             )
             return None, "ambiguous_leaf_match_uncertain", "uncertain"
         unknown_notes.append(
-            f"{dotted}: nested field parent differs from table row '{raw_name}'; "
-            "marked uncertain"
+            f"{dotted}: nested field parent differs from table row '{raw_name}'; marked uncertain"
         )
         return None, "ambiguous_leaf_match_uncertain", "uncertain"
 
@@ -526,11 +611,11 @@ def _build_field_from_example(
 
 
 def _reconcile_operation(op: OperationSpec, ep: dict[str, Any]) -> OperationSpec:
-    req_exact, req_leaf = _extract_section_params(ep, "request")
-    resp_exact, resp_leaf = _extract_section_params(ep, "response")
-
     ex_req = json.loads(ep["examples"]["request"]["text"])
     ex_resp = json.loads(ep["examples"]["response"][0]["text"])
+
+    req_exact, req_leaf = _extract_section_params(ep, "request", ex_req)
+    resp_exact, resp_leaf = _extract_section_params(ep, "response", ex_resp)
 
     req_unknowns: list[str] = []
     resp_unknowns: list[str] = []
@@ -606,9 +691,7 @@ def _reconcile_operation(op: OperationSpec, ep: dict[str, Any]) -> OperationSpec
                 )
             )
             seen_names.add(p_name)
-        root_keys = (
-            [f.name for f in req_fields if not f.ignored_by_server] if req_fields else []
-        )
+        root_keys = [f.name for f in req_fields if not f.ignored_by_server] if req_fields else []
         # Keep top-level envelope strict on array-root imports
         if isinstance(ex_req, dict) and len(ex_req) <= 3:
             arr_roots = [k for k, v in ex_req.items() if isinstance(v, list)]
@@ -833,7 +916,7 @@ def main() -> int:
 
     updated_cat = catalog.model_copy(
         update={
-            "catalog_version": "0.3.0-alpha",
+            "catalog_version": "0.4.0-alpha",
             "official_docs_release": en_doc.get("release", "21.09.2026"),
             "operations": reconciled_ops,
         }
@@ -871,8 +954,7 @@ def main() -> int:
         live_sampled = ev.result_classification == "passed"
         has_model = bool(op.request_schema.fields or op.response_schema.fields)
         has_syn = bool(
-            op.synthetic_request_example is not None
-            and op.synthetic_response_example is not None
+            op.synthetic_request_example is not None and op.synthetic_response_example is not None
         )
         op_audits.append(
             {
@@ -901,7 +983,7 @@ def main() -> int:
     cov_payload = {
         **old_cov,
         "schema_version": 2,
-        "catalog_version": "0.3.0-alpha",
+        "catalog_version": "0.4.0-alpha",
         "audit_summary": {
             "total_operations": len(op_audits),
             "official_source_reconciled": sum(
@@ -910,12 +992,8 @@ def main() -> int:
             "synthetic_fixtures_validated": sum(
                 1 for a in op_audits if a["synthetic_fixture_validated"]
             ),
-            "live_responses_observed": sum(
-                1 for a in op_audits if a["live_response_observed"]
-            ),
-            "live_row_fields_sampled": sum(
-                1 for a in op_audits if a["live_row_fields_sampled"]
-            ),
+            "live_responses_observed": sum(1 for a in op_audits if a["live_response_observed"]),
+            "live_row_fields_sampled": sum(1 for a in op_audits if a["live_row_fields_sampled"]),
             "full_contract_verified": sum(1 for a in op_audits if a["full_contract_verified"]),
             "total_request_fields": sum(a["request_field_count"] for a in op_audits),
             "total_response_fields": sum(a["response_field_count"] for a in op_audits),

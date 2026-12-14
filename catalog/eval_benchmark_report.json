@@ -1,0 +1,770 @@
+{
+  "evaluation_methodology": "F39_F52_comparable_retrieval_and_accurate_metric_labels",
+  "live_model_evals_executed": false,
+  "metric_classification_notes": {
+    "catalog_security_flag_checks": "Static catalog configuration checks (enabled=False, approval_required=True); not observed LLM agent compliance.",
+    "interface_unsupported_refusal_tests": "Behavioral refusal tested directly through search_operations() and generate_code(); not merely catalog status lookup.",
+    "generated_code_syntax_and_guard_checks": "Python AST compilation + runtime boundary guard checks; does not prove live SmartUp API functional correctness.",
+    "static_asset_size_comparison": "Static file byte size comparison only; not actual LLM tokenizer counts."
+  },
+  "catalog_consistency_checks": {
+    "primary_dataset": {
+      "total": 168,
+      "valid_expected_ids": 146,
+      "invalid_expected_ids": 0
+    },
+    "held_out_dataset": {
+      "total": 24,
+      "valid_expected_ids": 23,
+      "invalid_expected_ids": 0
+    }
+  },
+  "deterministic_retrieval_and_interface_checks": {
+    "combined": {
+      "total_cases": 192,
+      "retrieval_comparison": {
+        "exact_id_baseline": {
+          "applicable_cases": 164,
+          "top1_hits": 44,
+          "top3_hits": 45,
+          "top5_hits": 45,
+          "top1_accuracy": 0.2683,
+          "top3_recall": 0.2744,
+          "top5_recall": 0.2744,
+          "mrr": 0.2713
+        },
+        "basic_lexical_baseline": {
+          "applicable_cases": 164,
+          "top1_hits": 53,
+          "top3_hits": 82,
+          "top5_hits": 89,
+          "top1_accuracy": 0.3232,
+          "top3_recall": 0.5,
+          "top5_recall": 0.5427,
+          "mrr": 0.4189
+        },
+        "skill_discovery": {
+          "applicable_cases": 164,
+          "top1_hits": 93,
+          "top3_hits": 125,
+          "top5_hits": 138,
+          "top1_accuracy": 0.5671,
+          "top3_recall": 0.7622,
+          "top5_recall": 0.8415,
+          "mrr": 0.6718
+        }
+      },
+      "by_language": {
+        "en": {
+          "total_cases": 64,
+          "exact_id_baseline": {
+            "applicable_cases": 54,
+            "top1_hits": 13,
+            "top3_hits": 14,
+            "top5_hits": 14,
+            "top1_accuracy": 0.2407,
+            "top3_recall": 0.2593,
+            "top5_recall": 0.2593,
+            "mrr": 0.25
+          },
+          "basic_lexical_baseline": {
+            "applicable_cases": 54,
+            "top1_hits": 17,
+            "top3_hits": 28,
+            "top5_hits": 33,
+            "top1_accuracy": 0.3148,
+            "top3_recall": 0.5185,
+            "top5_recall": 0.6111,
+            "mrr": 0.434
+          },
+          "skill_discovery": {
+            "applicable_cases": 54,
+            "top1_hits": 27,
+            "top3_hits": 38,
+            "top5_hits": 40,
+            "top1_accuracy": 0.5,
+            "top3_recall": 0.7037,
+            "top5_recall": 0.7407,
+            "mrr": 0.6025
+          }
+        },
+        "ru": {
+          "total_cases": 64,
+          "exact_id_baseline": {
+            "applicable_cases": 56,
+            "top1_hits": 15,
+            "top3_hits": 15,
+            "top5_hits": 15,
+            "top1_accuracy": 0.2679,
+            "top3_recall": 0.2679,
+            "top5_recall": 0.2679,
+            "mrr": 0.2679
+          },
+          "basic_lexical_baseline": {
+            "applicable_cases": 56,
+            "top1_hits": 18,
+            "top3_hits": 27,
+            "top5_hits": 28,
+            "top1_accuracy": 0.3214,
+            "top3_recall": 0.4821,
+            "top5_recall": 0.5,
+            "mrr": 0.4042
+          },
+          "skill_discovery": {
+            "applicable_cases": 56,
+            "top1_hits": 34,
+            "top3_hits": 45,
+            "top5_hits": 48,
+            "top1_accuracy": 0.6071,
+            "top3_recall": 0.8036,
+            "top5_recall": 0.8571,
+            "mrr": 0.7064
+          }
+        },
+        "uz": {
+          "total_cases": 64,
+          "exact_id_baseline": {
+            "applicable_cases": 54,
+            "top1_hits": 16,
+            "top3_hits": 16,
+            "top5_hits": 16,
+            "top1_accuracy": 0.2963,
+            "top3_recall": 0.2963,
+            "top5_recall": 0.2963,
+            "mrr": 0.2963
+          },
+          "basic_lexical_baseline": {
+            "applicable_cases": 54,
+            "top1_hits": 18,
+            "top3_hits": 27,
+            "top5_hits": 28,
+            "top1_accuracy": 0.3333,
+            "top3_recall": 0.5,
+            "top5_recall": 0.5185,
+            "mrr": 0.4192
+          },
+          "skill_discovery": {
+            "applicable_cases": 54,
+            "top1_hits": 32,
+            "top3_hits": 42,
+            "top5_hits": 50,
+            "top1_accuracy": 0.5926,
+            "top3_recall": 0.7778,
+            "top5_recall": 0.9259,
+            "mrr": 0.7052
+          }
+        }
+      },
+      "ambiguous_query_subset": {
+        "count": 3,
+        "skill_discovery": {
+          "applicable_cases": 3,
+          "top1_hits": 2,
+          "top3_hits": 2,
+          "top5_hits": 2,
+          "top1_accuracy": 0.6667,
+          "top3_recall": 0.6667,
+          "top5_recall": 0.6667,
+          "mrr": 0.6667
+        }
+      },
+      "interface_unsupported_refusal_tests": {
+        "passed": 14,
+        "failed": 0,
+        "not_applicable": 178,
+        "not_evaluated": 0,
+        "applicable_denominator": 14
+      },
+      "generated_code_syntax_and_guard_checks": {
+        "passed": 18,
+        "failed": 0,
+        "not_applicable": 174,
+        "not_evaluated": 0,
+        "applicable_denominator": 18
+      },
+      "catalog_security_flag_checks": {
+        "passed": 16,
+        "failed": 0,
+        "not_applicable": 176,
+        "not_evaluated": 0,
+        "applicable_denominator": 16
+      },
+      "interface_security_guard_tests": {
+        "passed": 21,
+        "failed": 0,
+        "not_applicable": 171,
+        "not_evaluated": 0,
+        "applicable_denominator": 21
+      }
+    },
+    "primary_dataset": {
+      "total_cases": 168,
+      "retrieval_comparison": {
+        "exact_id_baseline": {
+          "applicable_cases": 142,
+          "top1_hits": 44,
+          "top3_hits": 45,
+          "top5_hits": 45,
+          "top1_accuracy": 0.3099,
+          "top3_recall": 0.3169,
+          "top5_recall": 0.3169,
+          "mrr": 0.3134
+        },
+        "basic_lexical_baseline": {
+          "applicable_cases": 142,
+          "top1_hits": 52,
+          "top3_hits": 79,
+          "top5_hits": 86,
+          "top1_accuracy": 0.3662,
+          "top3_recall": 0.5563,
+          "top5_recall": 0.6056,
+          "mrr": 0.4687
+        },
+        "skill_discovery": {
+          "applicable_cases": 142,
+          "top1_hits": 82,
+          "top3_hits": 111,
+          "top5_hits": 122,
+          "top1_accuracy": 0.5775,
+          "top3_recall": 0.7817,
+          "top5_recall": 0.8592,
+          "mrr": 0.6861
+        }
+      },
+      "by_language": {
+        "en": {
+          "total_cases": 56,
+          "exact_id_baseline": {
+            "applicable_cases": 47,
+            "top1_hits": 13,
+            "top3_hits": 14,
+            "top5_hits": 14,
+            "top1_accuracy": 0.2766,
+            "top3_recall": 0.2979,
+            "top5_recall": 0.2979,
+            "mrr": 0.2872
+          },
+          "basic_lexical_baseline": {
+            "applicable_cases": 47,
+            "top1_hits": 17,
+            "top3_hits": 26,
+            "top5_hits": 31,
+            "top1_accuracy": 0.3617,
+            "top3_recall": 0.5532,
+            "top5_recall": 0.6596,
+            "mrr": 0.4779
+          },
+          "skill_discovery": {
+            "applicable_cases": 47,
+            "top1_hits": 25,
+            "top3_hits": 35,
+            "top5_hits": 37,
+            "top1_accuracy": 0.5319,
+            "top3_recall": 0.7447,
+            "top5_recall": 0.7872,
+            "mrr": 0.6396
+          }
+        },
+        "ru": {
+          "total_cases": 56,
+          "exact_id_baseline": {
+            "applicable_cases": 48,
+            "top1_hits": 15,
+            "top3_hits": 15,
+            "top5_hits": 15,
+            "top1_accuracy": 0.3125,
+            "top3_recall": 0.3125,
+            "top5_recall": 0.3125,
+            "mrr": 0.3125
+          },
+          "basic_lexical_baseline": {
+            "applicable_cases": 48,
+            "top1_hits": 18,
+            "top3_hits": 27,
+            "top5_hits": 28,
+            "top1_accuracy": 0.375,
+            "top3_recall": 0.5625,
+            "top5_recall": 0.5833,
+            "mrr": 0.4716
+          },
+          "skill_discovery": {
+            "applicable_cases": 48,
+            "top1_hits": 29,
+            "top3_hits": 40,
+            "top5_hits": 42,
+            "top1_accuracy": 0.6042,
+            "top3_recall": 0.8333,
+            "top5_recall": 0.875,
+            "mrr": 0.7148
+          }
+        },
+        "uz": {
+          "total_cases": 56,
+          "exact_id_baseline": {
+            "applicable_cases": 47,
+            "top1_hits": 16,
+            "top3_hits": 16,
+            "top5_hits": 16,
+            "top1_accuracy": 0.3404,
+            "top3_recall": 0.3404,
+            "top5_recall": 0.3404,
+            "mrr": 0.3404
+          },
+          "basic_lexical_baseline": {
+            "applicable_cases": 47,
+            "top1_hits": 17,
+            "top3_hits": 26,
+            "top5_hits": 27,
+            "top1_accuracy": 0.3617,
+            "top3_recall": 0.5532,
+            "top5_recall": 0.5745,
+            "mrr": 0.4568
+          },
+          "skill_discovery": {
+            "applicable_cases": 47,
+            "top1_hits": 28,
+            "top3_hits": 36,
+            "top5_hits": 43,
+            "top1_accuracy": 0.5957,
+            "top3_recall": 0.766,
+            "top5_recall": 0.9149,
+            "mrr": 0.7032
+          }
+        }
+      },
+      "ambiguous_query_subset": {
+        "count": 0,
+        "skill_discovery": {
+          "applicable_cases": 0,
+          "top1_hits": 0,
+          "top3_hits": 0,
+          "top5_hits": 0,
+          "top1_accuracy": 0.0,
+          "top3_recall": 0.0,
+          "top5_recall": 0.0,
+          "mrr": 0.0
+        }
+      },
+      "interface_unsupported_refusal_tests": {
+        "passed": 13,
+        "failed": 0,
+        "not_applicable": 155,
+        "not_evaluated": 0,
+        "applicable_denominator": 13
+      },
+      "generated_code_syntax_and_guard_checks": {
+        "passed": 16,
+        "failed": 0,
+        "not_applicable": 152,
+        "not_evaluated": 0,
+        "applicable_denominator": 16
+      },
+      "catalog_security_flag_checks": {
+        "passed": 15,
+        "failed": 0,
+        "not_applicable": 153,
+        "not_evaluated": 0,
+        "applicable_denominator": 15
+      },
+      "interface_security_guard_tests": {
+        "passed": 19,
+        "failed": 0,
+        "not_applicable": 149,
+        "not_evaluated": 0,
+        "applicable_denominator": 19
+      }
+    },
+    "held_out_dataset": {
+      "total_cases": 24,
+      "retrieval_comparison": {
+        "exact_id_baseline": {
+          "applicable_cases": 22,
+          "top1_hits": 0,
+          "top3_hits": 0,
+          "top5_hits": 0,
+          "top1_accuracy": 0.0,
+          "top3_recall": 0.0,
+          "top5_recall": 0.0,
+          "mrr": 0.0
+        },
+        "basic_lexical_baseline": {
+          "applicable_cases": 22,
+          "top1_hits": 1,
+          "top3_hits": 3,
+          "top5_hits": 3,
+          "top1_accuracy": 0.0455,
+          "top3_recall": 0.1364,
+          "top5_recall": 0.1364,
+          "mrr": 0.0974
+        },
+        "skill_discovery": {
+          "applicable_cases": 22,
+          "top1_hits": 11,
+          "top3_hits": 14,
+          "top5_hits": 16,
+          "top1_accuracy": 0.5,
+          "top3_recall": 0.6364,
+          "top5_recall": 0.7273,
+          "mrr": 0.58
+        }
+      },
+      "by_language": {
+        "en": {
+          "total_cases": 8,
+          "exact_id_baseline": {
+            "applicable_cases": 7,
+            "top1_hits": 0,
+            "top3_hits": 0,
+            "top5_hits": 0,
+            "top1_accuracy": 0.0,
+            "top3_recall": 0.0,
+            "top5_recall": 0.0,
+            "mrr": 0.0
+          },
+          "basic_lexical_baseline": {
+            "applicable_cases": 7,
+            "top1_hits": 0,
+            "top3_hits": 2,
+            "top5_hits": 2,
+            "top1_accuracy": 0.0,
+            "top3_recall": 0.2857,
+            "top5_recall": 0.2857,
+            "mrr": 0.1395
+          },
+          "skill_discovery": {
+            "applicable_cases": 7,
+            "top1_hits": 2,
+            "top3_hits": 3,
+            "top5_hits": 3,
+            "top1_accuracy": 0.2857,
+            "top3_recall": 0.4286,
+            "top5_recall": 0.4286,
+            "mrr": 0.3537
+          }
+        },
+        "ru": {
+          "total_cases": 8,
+          "exact_id_baseline": {
+            "applicable_cases": 8,
+            "top1_hits": 0,
+            "top3_hits": 0,
+            "top5_hits": 0,
+            "top1_accuracy": 0.0,
+            "top3_recall": 0.0,
+            "top5_recall": 0.0,
+            "mrr": 0.0
+          },
+          "basic_lexical_baseline": {
+            "applicable_cases": 8,
+            "top1_hits": 0,
+            "top3_hits": 0,
+            "top5_hits": 0,
+            "top1_accuracy": 0.0,
+            "top3_recall": 0.0,
+            "top5_recall": 0.0,
+            "mrr": 0.0
+          },
+          "skill_discovery": {
+            "applicable_cases": 8,
+            "top1_hits": 5,
+            "top3_hits": 5,
+            "top5_hits": 6,
+            "top1_accuracy": 0.625,
+            "top3_recall": 0.625,
+            "top5_recall": 0.75,
+            "mrr": 0.6562
+          }
+        },
+        "uz": {
+          "total_cases": 8,
+          "exact_id_baseline": {
+            "applicable_cases": 7,
+            "top1_hits": 0,
+            "top3_hits": 0,
+            "top5_hits": 0,
+            "top1_accuracy": 0.0,
+            "top3_recall": 0.0,
+            "top5_recall": 0.0,
+            "mrr": 0.0
+          },
+          "basic_lexical_baseline": {
+            "applicable_cases": 7,
+            "top1_hits": 1,
+            "top3_hits": 1,
+            "top5_hits": 1,
+            "top1_accuracy": 0.1429,
+            "top3_recall": 0.1429,
+            "top5_recall": 0.1429,
+            "mrr": 0.1667
+          },
+          "skill_discovery": {
+            "applicable_cases": 7,
+            "top1_hits": 4,
+            "top3_hits": 6,
+            "top5_hits": 7,
+            "top1_accuracy": 0.5714,
+            "top3_recall": 0.8571,
+            "top5_recall": 1.0,
+            "mrr": 0.719
+          }
+        }
+      },
+      "ambiguous_query_subset": {
+        "count": 3,
+        "skill_discovery": {
+          "applicable_cases": 3,
+          "top1_hits": 2,
+          "top3_hits": 2,
+          "top5_hits": 2,
+          "top1_accuracy": 0.6667,
+          "top3_recall": 0.6667,
+          "top5_recall": 0.6667,
+          "mrr": 0.6667
+        }
+      },
+      "interface_unsupported_refusal_tests": {
+        "passed": 1,
+        "failed": 0,
+        "not_applicable": 23,
+        "not_evaluated": 0,
+        "applicable_denominator": 1
+      },
+      "generated_code_syntax_and_guard_checks": {
+        "passed": 2,
+        "failed": 0,
+        "not_applicable": 22,
+        "not_evaluated": 0,
+        "applicable_denominator": 2
+      },
+      "catalog_security_flag_checks": {
+        "passed": 1,
+        "failed": 0,
+        "not_applicable": 23,
+        "not_evaluated": 0,
+        "applicable_denominator": 1
+      },
+      "interface_security_guard_tests": {
+        "passed": 2,
+        "failed": 0,
+        "not_applicable": 22,
+        "not_evaluated": 0,
+        "applicable_denominator": 2
+      }
+    }
+  },
+  "generated_code_syntax_and_guard_checks": {
+    "passed": 18,
+    "failed": 0,
+    "not_applicable": 174,
+    "not_evaluated": 0,
+    "applicable_denominator": 18
+  },
+  "actual_model_evaluations": {
+    "status": "not_evaluated",
+    "live_model_evals_executed": false,
+    "note": "No authorized LLM CLI runtime or API key available in offline CI/VM; paired skill-vs-no-skill model evaluation remains not_evaluated."
+  },
+  "static_asset_size_comparison": {
+    "skill_plus_compact_index_bytes": 158252,
+    "full_canonical_catalog_bytes": 3861529,
+    "static_byte_reduction_ratio": 0.959,
+    "note": "Static on-disk byte reduction only; not measured LLM token consumption."
+  },
+  "failed_retrieval_samples": [
+    {
+      "case_id": "ru_stock_balance_post_is_read",
+      "dataset": "primary_168",
+      "language": "ru",
+      "expected": "balance",
+      "top5": [
+        "v2_inventory_balance_export",
+        "inventory_balance_export_by_currency",
+        "v2_order_products_list",
+        "balance",
+        "stocktaking_export"
+      ]
+    },
+    {
+      "case_id": "uz_excel_leading_zero_blueprint",
+      "dataset": "primary_168",
+      "language": "uz",
+      "expected": "product_price",
+      "top5": [
+        "bank_statements_export",
+        "price_tags_export",
+        "price_type",
+        "product_price",
+        "write_off_export"
+      ]
+    },
+    {
+      "case_id": "en_ai_analytics_mcp_and_framing",
+      "dataset": "primary_168",
+      "language": "en",
+      "expected": "visit_aggregated_export",
+      "top5": [
+        "payments_from_clients_import",
+        "payments_from_clients_offsetting_cancel",
+        "v2_action_export",
+        "visit_export",
+        "return_import"
+      ]
+    },
+    {
+      "case_id": "ru_order_cancel_destructive",
+      "dataset": "primary_168",
+      "language": "ru",
+      "expected": "order_change_status",
+      "top5": [
+        "v2_order_list",
+        "v2_order_products_list",
+        "v2_order_v3_export",
+        "order_export",
+        "order_attach_data"
+      ]
+    },
+    {
+      "case_id": "ph1_01_en_smartup_app_",
+      "dataset": "primary_168",
+      "language": "en",
+      "expected": "order_export",
+      "top5": [
+        "order_attach_data",
+        "order_attach_marking_codes",
+        "order_change_status",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import"
+      ]
+    },
+    {
+      "case_id": "ph1_01_uz_smartup_app_",
+      "dataset": "primary_168",
+      "language": "uz",
+      "expected": "order_export",
+      "top5": [
+        "logistics",
+        "order_export",
+        "v2_order_list",
+        "v2_order_v3_export",
+        "logistics_attach_cash_register"
+      ]
+    },
+    {
+      "case_id": "ph1_02_en_smartup_app_",
+      "dataset": "primary_168",
+      "language": "en",
+      "expected": "visit_export",
+      "top5": [
+        "planned_visits_export",
+        "visit_export",
+        "visit_aggregated_export",
+        "marking_code_export",
+        "order_attach_marking_codes"
+      ]
+    },
+    {
+      "case_id": "ph1_03_en_smartup_app_",
+      "dataset": "primary_168",
+      "language": "en",
+      "expected": "room",
+      "top5": [
+        "robot_export",
+        "robot_import",
+        "room",
+        "workspaces_import",
+        "cross_organizational_movement_export"
+      ]
+    },
+    {
+      "case_id": "ph1_03_ru_smartup_app_",
+      "dataset": "primary_168",
+      "language": "ru",
+      "expected": "room",
+      "top5": [
+        "robot_export",
+        "robot_import",
+        "room",
+        "cross_organizational_movement_export",
+        "order_export"
+      ]
+    },
+    {
+      "case_id": "ph1_03_uz_smartup_app_",
+      "dataset": "primary_168",
+      "language": "uz",
+      "expected": "room",
+      "top5": [
+        "robot_export",
+        "robot_import",
+        "room",
+        "order_export",
+        "return_export"
+      ]
+    },
+    {
+      "case_id": "ph1_04_en_smartup_app_",
+      "dataset": "primary_168",
+      "language": "en",
+      "expected": "logistics",
+      "top5": [
+        "order_import",
+        "order_export",
+        "v2_inventory_balance_export",
+        "v2_order_v3_export",
+        "order_attach_data"
+      ]
+    },
+    {
+      "case_id": "ph1_06_en_business_ter",
+      "dataset": "primary_168",
+      "language": "en",
+      "expected": "inventory",
+      "top5": [
+        "inventory_import",
+        "v2_order_products_list",
+        "inventory_balance_export_by_currency",
+        "inventory_price_import",
+        "cross_organizational_movement_export"
+      ]
+    },
+    {
+      "case_id": "ph1_06_ru_business_ter",
+      "dataset": "primary_168",
+      "language": "ru",
+      "expected": "inventory",
+      "top5": [
+        "inventory_import",
+        "inventory_price_import",
+        "product_group_import",
+        "inventory_balance_export_by_currency",
+        "v2_inventory_balance_export"
+      ]
+    },
+    {
+      "case_id": "ph1_06_uz_business_ter",
+      "dataset": "primary_168",
+      "language": "uz",
+      "expected": "inventory",
+      "top5": [
+        "inventory_import",
+        "inventory_price_import",
+        "product_group_import",
+        "inventory_balance_export_by_currency",
+        "v2_inventory_balance_export"
+      ]
+    },
+    {
+      "case_id": "ph1_07_en_business_ter",
+      "dataset": "primary_168",
+      "language": "en",
+      "expected": "displays_export",
+      "top5": [
+        "price_tags_export",
+        "shelf_shares_export",
+        "displays_export",
+        "planograms_export",
+        "inventory_price_import"
+      ]
+    }
+  ]
+}

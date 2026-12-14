@@ -270,10 +270,7 @@ class TestSourceReconciledContracts:
         # Missing required field rejected
         assert any("missing required" in e for e in validate_request_contract(strict_op, {}))
         # Empty string rejected even when type is string(10)
-        assert any(
-            "empty string" in e
-            for e in validate_request_contract(strict_op, {"code": ""})
-        )
+        assert any("empty string" in e for e in validate_request_contract(strict_op, {"code": ""}))
         # Optional + nullable=False rejects null (do not equate optional with nullable!)
         assert any(
             "optional_non_null" in e
@@ -544,3 +541,75 @@ class TestBusinessSemantics:
             classify_org_scope_model(by_id["v2_order_list"])
             == OrgScopeModel.MULTI_FILIAL_COMPANY_STREAM
         )
+
+    def test_phase1_nested_contract_disambiguation_and_unknown_preservation(self) -> None:
+        catalog = load_catalog(CANONICAL_CATALOG)
+        by_id = {op.id: op for op in catalog.operations}
+        cov = json.loads(COVERAGE_PATH.read_text(encoding="utf-8"))
+        summary = cov["audit_summary"]
+
+        # Section 8: Preserve all 2,136 unknown response-presence fields strictly.
+        assert summary["total_response_unknown_presence_fields"] == 2136
+
+        # Prioritized master-data & order container fields resolve without leaf ambiguity.
+        for op_id in (
+            "inventory",
+            "product_group",
+            "legal_person",
+            "natural_person",
+            "contract",
+            "robot_export",
+        ):
+            op = by_id[op_id]
+            amb: list[str] = []
+
+            def _walk_amb(fields: list[FieldSummary], acc: list[str]) -> None:
+                for f in fields:
+                    if f.provenance == "ambiguous_leaf_match_uncertain":
+                        acc.append(f.name)
+                    if f.children:
+                        _walk_amb(f.children, acc)
+
+            _walk_amb(op.request_schema.fields, amb)
+            _walk_amb(op.response_schema.fields, amb)
+            assert amb == [], f"{op_id} still has ambiguous fields: {amb}"
+
+        # Order external_id vs order_products.external_id now disambiguates cleanly.
+        order_exp = by_id["order_export"]
+        order_root = _find_field(order_exp.response_schema.fields, "order")
+        assert order_root is not None and order_root.children
+        order_ext = next(f for f in order_root.children if f.name == "external_id")
+        order_prods = next(f for f in order_root.children if f.name == "order_products")
+        assert order_prods.children
+        prod_ext = next(f for f in order_prods.children if f.name == "external_id")
+        assert order_ext.verification_confidence == "source_verified"
+        assert prod_ext.verification_confidence == "source_verified"
+
+    def test_request_contract_change_ledger_f47(self) -> None:
+        ledger_path = ROOT / "catalog" / "request_contract_change_ledger.json"
+        ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+        assert ledger["old_total_request_fields"] == 1366
+        assert ledger["new_total_request_fields"] == 1224
+        assert ledger["total_field_changes"] == 142
+        assert ledger["classification_counts"] == {
+            "duplicate_removed": 140,
+            "renamed_to_match_official": 2,
+        }
+        assert ledger["operations_changed"] == 19
+
+        catalog = load_catalog(CANONICAL_CATALOG)
+        by_id = {op.id: op for op in catalog.operations}
+        # Verify critical nested required fields remain intact after flat-duplicate cleanup.
+        for op_id, nested_field in (
+            ("order_import", "inventory_kind"),
+            ("return_import", "product_code"),
+            ("purchase_import", "quantity"),
+            ("write_off_import", "marking_code"),
+            ("cross_organizational_movement_import", "from_inventory_kind"),
+            ("receipts_to_warehouse_import", "purchase_id"),
+            ("internal_movement_import", "inventory_kind"),
+        ):
+            found = _find_field(by_id[op_id].request_schema.fields, nested_field)
+            assert found is not None, f"Missing nested {nested_field} in {op_id}"
+            assert found.verification_confidence == "source_verified"
+

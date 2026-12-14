@@ -1,0 +1,1978 @@
+{
+  "id": "v2_order_v3_export",
+  "title": "Order v3 / Export",
+  "module": "sales_v2",
+  "official_group": "API v2 (Sale)",
+  "business_purpose": "SmartUp API v2 (Sale) endpoint 'Order v3 / Export' (v3, read).",
+  "method": "POST",
+  "path": "/b/trade/api/v3/tdeal/order$export",
+  "api_version": "v3",
+  "risk": "read",
+  "enabled": false,
+  "verification_status": "officially_documented",
+  "official_verified": true,
+  "live_verified": false,
+  "official_origin_badge": "code",
+  "required_headers": {
+    "Content-Type": "application/json",
+    "project_code": "trade",
+    "filial_id": ""
+  },
+  "auth_scheme": "HTTP Basic Auth over HTTPS (Authorization header) + required routing headers",
+  "required_permissions": "SmartUp user external API access flag + role/branch permissions in target organization/filial",
+  "required_parameters": [],
+  "optional_parameters": [
+    "filial_code",
+    "filial_codes",
+    "client_codes",
+    "external_id",
+    "deal_id",
+    "begin_deal_date",
+    "end_deal_date",
+    "delivery_date",
+    "begin_created_on",
+    "end_created_on",
+    "begin_modified_on",
+    "end_modified_on",
+    "statuses",
+    "modified_id",
+    "producer_code",
+    "producer_codes",
+    "subfilial_codes",
+    "page_number"
+  ],
+  "pagination": {
+    "mode": "page-number",
+    "details": "Request body 'page_number' (100 rows per page); stop when metadata.count < 100."
+  },
+  "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+  "rate_limits": "Company-configured daily quota & object_count/day_range_limit reported in response limits object.",
+  "error_codes": "HTTP 401/403 on auth/external-access failure; HTTP 4xx/5xx on whole-request parse errors.",
+  "application_errors": "Business errors may return with HTTP 200 (e.g., errors[] array on imports or error/error_code payloads).",
+  "organizational_scope": "Explicit filial_id header / filial_code context required; head vs branch session rules differ.",
+  "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+  "evidence_limitations": "All operations remain enabled=False; historical observations (if any) are unconfirmed for runtime activation pending org-isolation & F36 review.",
+  "request_fields": [
+    {
+      "path": "filial_code",
+      "type": "string",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "filial_codes",
+      "type": "array",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": false,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "filial_codes.filial_code",
+      "type": "string",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "client_codes",
+      "type": "array",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": false,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "external_id",
+      "type": "string",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "deal_id",
+      "type": "number",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "begin_deal_date",
+      "type": "date(dd.mm.yyyy hh24:mi:ss)",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "end_deal_date",
+      "type": "date(dd.mm.yyyy hh24:mi:ss)",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "delivery_date",
+      "type": "date(dd.mm.yyyy)",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "begin_created_on",
+      "type": "date(dd.mm.yyyy hh24:mi:ss)",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "end_created_on",
+      "type": "date(dd.mm.yyyy hh24:mi:ss)",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "begin_modified_on",
+      "type": "date(dd.mm.yyyy hh24:mi:ss)",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "end_modified_on",
+      "type": "date(dd.mm.yyyy hh24:mi:ss)",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "statuses",
+      "type": "array",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": false,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "modified_id",
+      "type": "number",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "producer_code",
+      "type": "string",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "producer_codes",
+      "type": "array",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": false,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "subfilial_codes",
+      "type": "array",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": false,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "page_number",
+      "type": "number",
+      "required": "optional",
+      "presence": "optional",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    }
+  ],
+  "response_fields": [
+    {
+      "path": "order",
+      "type": "array",
+      "required": "required",
+      "presence": "required",
+      "nullable": false,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.filial_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.filial_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.external_id",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.deal_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.invoice_external_id",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.subfilial_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.deal_time",
+      "type": "date(dd.mm.yyyy hh24:mi:ss)",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.delivery_number",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.delivery_date",
+      "type": "date(dd.mm.yyyy)",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.booked_date",
+      "type": "date(dd.mm.yyyy)",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.total_amount",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.room_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.room_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.room_name",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.robot_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.lap_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.sales_manager_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.sales_manager_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.sales_manager_name",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.expeditor_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.expeditor_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.expeditor_name",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.driver_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.driver_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.driver_name",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.person_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.person_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.person_name",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.person_local_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.person_latitude",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.person_longitude",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.person_tin",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.currency_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.owner_person_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.manager_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.van_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.contract_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.contract_number",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.invoice_number",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.payment_type_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.deal_margin_kind",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "enum": [
+        "P",
+        "A"
+      ],
+      "notes": "Documented enum codes: P, A."
+    },
+    {
+      "path": "order.deal_margin_value",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.visit_payment_type_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.note",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.deal_note",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.status",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.with_marking",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "enum": [
+        "Y",
+        "N"
+      ],
+      "notes": "Documented enum codes: Y, N."
+    },
+    {
+      "path": "order.self_shipment",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "enum": [
+        "Y",
+        "N"
+      ],
+      "notes": "Documented enum codes: Y, N."
+    },
+    {
+      "path": "order.delivery_address_short",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.delivery_address_full",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.marking_attaching_method",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.visit_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number",
+        "empty_string"
+      ]
+    },
+    {
+      "path": "order.modified_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.total_weight_netto",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.total_weight_brutto",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.total_litre",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products",
+      "type": "array",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.external_id",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.product_unit_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.product_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.product_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.product_article_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.product_barcode",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.product_local_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.product_name",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.unit_of_measure_name",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.serial_number",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.inventory_kind",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.on_balance",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "enum": [
+        "Y",
+        "N"
+      ],
+      "notes": "Documented enum codes: Y, N."
+    },
+    {
+      "path": "order.order_products.warehouse_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.order_quant",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.return_quant",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.product_price",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.margin_amount",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.margin_value",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.margin_kind",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "enum": [
+        "P",
+        "A"
+      ],
+      "notes": "Documented enum codes: P, A."
+    },
+    {
+      "path": "order.order_products.vat_amount",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.vat_percent",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.price_type_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.price_type_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.expiry_date",
+      "type": "date(dd.mm.yyyy)",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.card_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.batch_number",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.sold_quant",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.sold_amount",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.details",
+      "type": "array",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.details.expiry_date",
+      "type": "date(dd.mm.yyyy)",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.details.card_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.details.batch_number",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.details.sold_quant",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.action_margins",
+      "type": "array",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.action_margins.bonus_calc_level",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.action_margins.bonus_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.action_margins.margin_value",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.action_margins.margin_amount",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_products.action_margins.margin_kind",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_products.action_margins.action_name",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_gifts",
+      "type": "array",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_actions",
+      "type": "array",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_actions.external_id",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.product_unit_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ],
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.product_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ],
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.product_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.product_article_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.product_barcode",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.product_local_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.product_name",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.unit_of_measure_name",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.serial_number",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.inventory_kind",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.on_balance",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.warehouse_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.order_quant",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ],
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.return_quant",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ],
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.product_price",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ],
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.margin_amount",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ],
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.margin_value",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ],
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.margin_kind",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.vat_amount",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ],
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.vat_percent",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ],
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.price_type_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.price_type_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ],
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.expiry_date",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.card_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.batch_number",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.sold_quant",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ],
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.sold_amount",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ],
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.details",
+      "type": "array",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.details.expiry_date",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.details.card_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.details.batch_number",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.details.sold_quant",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ],
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.action_margins",
+      "type": "array",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "ambiguous_leaf_match_uncertain",
+      "confidence": "uncertain",
+      "notes": "Ambiguous parameter-table match; semantics marked uncertain."
+    },
+    {
+      "path": "order.order_actions.bonus_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_actions.action_name",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_consignments",
+      "type": "array",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_consignments.external_id",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_consignments.consignment_unit_id",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.order_consignments.consignment_date",
+      "type": "date(dd.mm.yyyy)",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "order.order_consignments.consignment_amount",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "order.return_reason_code",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "metadata",
+      "type": "object",
+      "required": "required",
+      "presence": "required",
+      "nullable": false,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "metadata.count",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "metadata.page_number",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number",
+      "wire_variants": [
+        "number"
+      ]
+    },
+    {
+      "path": "limits",
+      "type": "object",
+      "required": "required",
+      "presence": "required",
+      "nullable": false,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified"
+    },
+    {
+      "path": "limits.has_limit",
+      "type": "string",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": null,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "enum": [
+        "Y",
+        "N"
+      ],
+      "notes": "Documented enum codes: Y, N."
+    },
+    {
+      "path": "limits.limit_quant",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": false,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number/string",
+      "observed_wire_type": "numeric_string_or_empty_string",
+      "wire_variants": [
+        "number",
+        "numeric_string",
+        "empty_string"
+      ]
+    },
+    {
+      "path": "limits.object_count",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": false,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number/string",
+      "observed_wire_type": "numeric_string_or_empty_string",
+      "wire_variants": [
+        "number",
+        "numeric_string",
+        "empty_string"
+      ]
+    },
+    {
+      "path": "limits.day_range_limit",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": false,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number/string",
+      "observed_wire_type": "numeric_string_or_empty_string",
+      "wire_variants": [
+        "number",
+        "numeric_string",
+        "empty_string"
+      ]
+    },
+    {
+      "path": "limits.request_quant",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": false,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number/string",
+      "observed_wire_type": "numeric_string_or_empty_string",
+      "wire_variants": [
+        "number",
+        "numeric_string",
+        "empty_string"
+      ]
+    },
+    {
+      "path": "limits.left_limit_quant",
+      "type": "number",
+      "required": "unknown",
+      "presence": "unknown",
+      "nullable": false,
+      "provenance": "official_table_and_example",
+      "confidence": "source_verified",
+      "documented_wire_type": "number/string",
+      "observed_wire_type": "numeric_string_or_empty_string",
+      "wire_variants": [
+        "number",
+        "numeric_string",
+        "empty_string"
+      ]
+    }
+  ],
+  "response_envelope_keys": [
+    "order",
+    "metadata",
+    "limits"
+  ],
+  "primary_collection_key": "order",
+  "has_limits_object": true,
+  "unresolved_ambiguities": [
+    "order.order_actions.external_id: ambiguous leaf 'external_id' matches rows ['order.external_id', 'order.order_products.external_id', 'order.order_consignments.external_id']; marked uncertain",
+    "order.order_actions.product_unit_id: nested field parent differs from table row 'order.order_products.product_unit_id'; marked uncertain",
+    "order.order_actions.product_id: nested field parent differs from table row 'order.order_products.product_id'; marked uncertain",
+    "order.order_actions.product_code: nested field parent differs from table row 'order.order_products.product_code'; marked uncertain",
+    "order.order_actions.product_article_code: nested field parent differs from table row 'order.order_products.product_article_code'; marked uncertain",
+    "order.order_actions.product_barcode: nested field parent differs from table row 'order.order_products.product_barcode'; marked uncertain",
+    "order.order_actions.product_local_code: nested field parent differs from table row 'order.order_products.product_local_code'; marked uncertain",
+    "order.order_actions.product_name: nested field parent differs from table row 'order.order_products.product_name'; marked uncertain",
+    "order.order_actions.unit_of_measure_name: nested field parent differs from table row 'order.order_products.unit_of_measure_name'; marked uncertain",
+    "order.order_actions.serial_number: nested field parent differs from table row 'order.order_products.serial_number'; marked uncertain",
+    "order.order_actions.inventory_kind: nested field parent differs from table row 'order.order_products.inventory_kind'; marked uncertain",
+    "order.order_actions.on_balance: nested field parent differs from table row 'order.order_products.on_balance'; marked uncertain",
+    "order.order_actions.warehouse_code: nested field parent differs from table row 'order.order_products.warehouse_code'; marked uncertain",
+    "order.order_actions.order_quant: nested field parent differs from table row 'order.order_products.order_quant'; marked uncertain",
+    "order.order_actions.return_quant: nested field parent differs from table row 'order.order_products.return_quant'; marked uncertain",
+    "order.order_actions.product_price: nested field parent differs from table row 'order.order_products.product_price'; marked uncertain",
+    "order.order_actions.margin_amount: ambiguous leaf 'margin_amount' matches rows ['order.order_products.margin_amount', 'order.order_products.action_margins.margin_amount']; marked uncertain",
+    "order.order_actions.margin_value: ambiguous leaf 'margin_value' matches rows ['order.order_products.margin_value', 'order.order_products.action_margins.margin_value']; marked uncertain",
+    "order.order_actions.margin_kind: ambiguous leaf 'margin_kind' matches rows ['order.order_products.margin_kind', 'order.order_products.action_margins.margin_kind']; marked uncertain",
+    "order.order_actions.vat_amount: nested field parent differs from table row 'order.order_products.vat_amount'; marked uncertain",
+    "order.order_actions.vat_percent: nested field parent differs from table row 'order.order_products.vat_percent'; marked uncertain",
+    "order.order_actions.price_type_code: nested field parent differs from table row 'order.order_products.price_type_code'; marked uncertain",
+    "order.order_actions.price_type_id: nested field parent differs from table row 'order.order_products.price_type_id'; marked uncertain",
+    "order.order_actions.expiry_date: ambiguous leaf 'expiry_date' matches rows ['order.order_products.expiry_date', 'order.order_products.details.expiry_date']; marked uncertain",
+    "order.order_actions.card_code: ambiguous leaf 'card_code' matches rows ['order.order_products.card_code', 'order.order_products.details.card_code']; marked uncertain"
+  ],
+  "latest_verification_evidence": null,
+  "coverage": {
+    "operation_id": "v2_order_v3_export",
+    "path": "/b/trade/api/v3/tdeal/order$export",
+    "risk": "read",
+    "api_version": "v3",
+    "official_origin_badge": "code",
+    "org_scope_model": "org_scoped_echoed",
+    "documentation_discovered": true,
+    "hierarchical_model_available": true,
+    "field_level_source_reconciliation_complete": true,
+    "synthetic_fixture_available": true,
+    "synthetic_fixture_validated": true,
+    "live_response_observed": false,
+    "live_row_fields_sampled": false,
+    "full_contract_verified": false,
+    "request_field_count": 19,
+    "response_field_count": 152,
+    "response_unknown_presence_fields": 149,
+    "unresolved_ambiguities_count": 25,
+    "unresolved_ambiguities": [
+      "order.order_actions.external_id: ambiguous leaf 'external_id' matches rows ['order.external_id', 'order.order_products.external_id', 'order.order_consignments.external_id']; marked uncertain",
+      "order.order_actions.product_unit_id: nested field parent differs from table row 'order.order_products.product_unit_id'; marked uncertain",
+      "order.order_actions.product_id: nested field parent differs from table row 'order.order_products.product_id'; marked uncertain",
+      "order.order_actions.product_code: nested field parent differs from table row 'order.order_products.product_code'; marked uncertain",
+      "order.order_actions.product_article_code: nested field parent differs from table row 'order.order_products.product_article_code'; marked uncertain",
+      "order.order_actions.product_barcode: nested field parent differs from table row 'order.order_products.product_barcode'; marked uncertain",
+      "order.order_actions.product_local_code: nested field parent differs from table row 'order.order_products.product_local_code'; marked uncertain",
+      "order.order_actions.product_name: nested field parent differs from table row 'order.order_products.product_name'; marked uncertain",
+      "order.order_actions.unit_of_measure_name: nested field parent differs from table row 'order.order_products.unit_of_measure_name'; marked uncertain",
+      "order.order_actions.serial_number: nested field parent differs from table row 'order.order_products.serial_number'; marked uncertain"
+    ]
+  },
+  "related_operations": [
+    "v2_action_export",
+    "v2_inventory_balance_export",
+    "v2_reconciliation_act_export"
+  ]
+}
