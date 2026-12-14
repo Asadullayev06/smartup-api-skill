@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning prerelease tags.
 
+## [0.4.0-alpha] - Phase 1 (Knowledge Intelligence & Developer Experience)
+
+### Added & Improved
+- **SmartUp Application Knowledge Base (`docs/en/user-guide/`, `skills/smartup-api/references/business-workflows.md`):** Added source-attributed guides across `SFA`, `DMS`, `FIN`, `B2B Marketplace`, `POS`, organizations/branches/rooms/warehouses, products/UOM/categories, orders/O2C lifecycle, procurement, movements/stocktaking/write-offs, pricing/promos, customers, contracts, finance/debt, returns, logistics, merchandising, roles/security, mobile offline sync (`REJECT -> OWNER -> FIX -> REPLAY`), reporting, and common errors.
+- **Offline Multilingual API Discovery (`src/smartup/discovery.py`, `skills/smartup-api/scripts/search_api.py`, `skills/smartup-api/assets/operation_index.json`, `skills/smartup-api/references/modules/`):** Added stdlib-only offline discovery supporting EN/RU/UZ synonyms, filtering by module/risk/generation, related-op lookup, and generated progressive-disclosure module summaries without duplicating field trees.
+- **Offline Multi-Language Codegen (`src/smartup/codegen.py`, `tools/generate_snippet.py`):** Added generators for `Python`, `JavaScript`, `TypeScript`, and `cURL` enforcing HTTPS, TLS, no redirects, timeouts, `project_code` headers, `HTTP 200` app-error checks, pagination, quota stops, `Decimal` handling, credential redaction, and disabled write execution.
+- **Integration Recipes & Live Clearance Architecture (`docs/en/recipes/`, `docs/en/live-verification-architecture.md`):** Authored `14` engineering recipes strictly bound to canonical catalog IDs and documented post-suspension operational clearance architecture + `v2_order_list` multi-filial isolation taxonomy.
+- **Three Mock-Backed Reference Applications (`src/smartup/apps/`):** Built and tested `ApiExplorerApp`, `PriceMonitorApp` (SQLite + `Decimal` delta alerts), and `PostgresSyncSimulator` (PostgreSQL DDL + transactional staging/idempotent upserts/checkpoints/reconciliation + fail-closed branch isolation).
+- **Contract Disambiguation (`tools/reconcile_catalog.py`, `catalog/catalog.json`):** Normalized `[]` array notation and added example-grounded container scoping, reducing `ambiguous_leaf_match_uncertain` fields from `258` -> `149` (zero ambiguities across prioritized master-data operations) while strictly preserving all `2,136` `unknown` response-presence fields.
+- **Multilingual AI Evaluation Benchmark (`tests/evaluations/eval_cases.yaml`, `src/smartup/evals.py`, `tools/run_eval_benchmark.py`):** Expanded benchmark to `168` balanced EN/RU/UZ cases (`56`/`56`/`56`) across `10` categories (`live_model_evals_executed: false` transparently preserved).
+- **Onboarding, Website Structure & Indexing (`docs/en/platforms.md`, `docs/en/developer-quickstart.md`, `docs/en/api-index.md`, `docs/ru/`, `docs/uz/`, `mkdocs.yml`):** Added verified platform install guidance, `5` persona quickstarts, `98`-row searchable index, and static-site EN/RU/UZ structure aligned to `v0.4.0-alpha` (`0.4.0a1`).
+
 ## [0.3.0-alpha] - Phase 0.3 (Final Foundation Acceptance & Public Alpha Preparation)
 
 ### Added, Hardened & Fixed

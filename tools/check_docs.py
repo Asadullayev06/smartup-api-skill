@@ -30,6 +30,21 @@ REQUIRED_DOCS = [
     ROOT / "docs" / "en" / "release-v0.3.0-alpha.md",
     ROOT / "docs" / "en" / "security-model.md",
     ROOT / "docs" / "en" / "verification-lifecycle.md",
+    ROOT / "docs" / "en" / "user-guide" / "README.md",
+    ROOT / "docs" / "en" / "user-guide" / "org-products-pricing.md",
+    ROOT / "docs" / "en" / "user-guide" / "orders-warehouse-logistics.md",
+    ROOT / "docs" / "en" / "user-guide" / "finance-mobile-errors.md",
+    ROOT / "docs" / "en" / "recipes" / "README.md",
+    ROOT / "docs" / "en" / "recipes" / "core-sync-recipes.md",
+    ROOT / "docs" / "en" / "recipes" / "workflow-and-platform-recipes.md",
+    ROOT / "docs" / "en" / "api-index.md",
+    ROOT / "docs" / "en" / "platforms.md",
+    ROOT / "docs" / "en" / "developer-quickstart.md",
+    ROOT / "docs" / "en" / "evaluation-benchmark.md",
+    ROOT / "docs" / "en" / "live-verification-architecture.md",
+    ROOT / "docs" / "ru" / "README.md",
+    ROOT / "docs" / "uz" / "README.md",
+    ROOT / "mkdocs.yml",
 ]
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)")
 

@@ -1,0 +1,5 @@
+# Code Generation & Transactional Sync Patterns
+
+- **Offline code generation (`src/smartup/codegen.py`, `tools/generate_snippet.py`):** Generates bounded read clients (`Python`, `JavaScript`, `TypeScript`, `cURL`) with `follow_redirects=False`, TLS verification, timeouts, `HTTP 200` `APP_ERROR_JSON` detection, `Decimal` numeric-string parsing, quota stop checks, and credential redaction (`Basic [REDACTED]`). Write/destructive templates leave `WRITE_EXECUTION_ENABLED = False` (validation/preparation only).
+- **Offline multilingual discovery (`skills/smartup-api/scripts/search_api.py`):** Zero-dependency stdlib CLI searching compact `assets/operation_index.json` across English, Russian (`заказ`, `остаток`, `склад`), and Uzbek (`buyurtma`, `qoldiq`, `ombor`, `narx`).
+- **Transactional PostgreSQL sync pattern (`src/smartup/apps/postgres_sync.py`):** Stages raw JSON into `raw_staging`, performs idempotent `INSERT ... ON CONFLICT (filial_id, deal_id) DO UPDATE` into normalized tables, and commits `sync_checkpoints` atomically after strict `filial_id` isolation checks.
