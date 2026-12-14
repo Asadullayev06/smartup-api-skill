@@ -24,7 +24,8 @@ Source: [api.greenwhite.uz](https://api.greenwhite.uz/) (Documentation release `
 3. **API v2 Export (`:export`, `price_type$export`, `product_price$export`):** `price_type$export` returns `{count, data}`; `product_price$export` returns `{inventory}` despite its `/api/v2/` path.
 4. **API v3 (`order$export`):** Uses `page_number` in the JSON body (`100` orders/page) and returns `{order[], metadata, limits}`.
 5. **Known pitfalls:**
-   - **External access flag exemptions:** 13 endpoints skip the external-access check; `mr/inventory` and `mkf/product_price` block a fixed list of logins even when flagged.
+   - **External access flag exemptions:** 13 endpoints skip the external-access check; `mr/inventory` and `mkf/product_price` block fixed login lists even when flagged (`API-D07`). Role-level `403`s also occur on specific endpoints (e.g., `return_reason$export`, `v3/tdeal/order$export`).
    - **Duplicate detection:** Without `external_id` or internal ID, company mode (`Error`/`Skip`/`Update`) applies; `Skip` omits duplicates from both `successes[]` and `errors[]`.
    - **All-or-nothing imports:** `logistics$attach_cash_register`, `logistics$detach_cash_register`, `cashin$offsetting_cancel`, and `order$import_order_marking_codes` roll back as a single transaction; most other imports commit row by row.
-   - **`project_code` discrepancy:** Guide rules say `project_code` must match `/b/<project>/...`, yet 73 endpoint doc headers list `project_code=trade` on `/b/anor/...` routes — verify live in Phase 0.2.
+   - **`project_code` behavior (`API-D01`):** Live probes confirmed Trade accounts require `project_code=trade` even on `/b/anor/...` routes; sending `project_code=anor` returned `401`.
+   - **Numeric-string serialization (`API-D11`):** Live probes confirmed `count`, `limits.*`, and `$list` `*_id` fields return as JSON strings (and `""` when `has_limit="N"`).

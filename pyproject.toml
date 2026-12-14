@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "smartup-api-skill"
-version = "0.2.0a1"
+version = "0.3.0a1"
 description = "Open-source SmartUp API knowledge base, Agent Skill, SDK and MCP toolkit for reliable AI-powered business integrations."
 readme = "README.md"
 license = { text = "MIT" }
@@ -27,6 +27,7 @@ dependencies = [
   "jsonschema>=4.23.0",
   "pydantic>=2.10.0",
   "pyyaml>=6.0.2",
+  "tzdata>=2024.1",
 ]
 
 [project.optional-dependencies]
@@ -49,7 +50,7 @@ packages = ["src/smartup"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = "-q"
+addopts = "-q -m 'not integration'"
 markers = [
   "integration: opt-in live or sandbox tests requiring explicit authorization",
 ]

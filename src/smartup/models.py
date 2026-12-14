@@ -74,19 +74,73 @@ class VerificationRecord(BaseModel):
     date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     environment: str = Field(pattern=r"^(offline-mock|sandbox|production)$")
     actor: str = Field(min_length=1)
-    outcome: str = Field(pattern=r"^(passed|failed|partial)$")
+    outcome: str = Field(pattern=r"^(passed|failed|partial|inconclusive|blocked|skipped)$")
     summary: str = Field(min_length=1)
     fixture_hash: str | None = None
+    contract_hash: str | None = None
+    evidence_hash: str | None = None
+    base_url: str | None = None
+    operation_id: str | None = None
+    api_origin: str | None = None
+    http_method: str | None = None
+    path: str | None = None
+    api_generation: str | None = None
+    request_contract_hash: str | None = None
+    response_contract_hash: str | None = None
+    source_doc_revision: str | None = None
+    test_run_id: str | None = None
+    timestamp: str | None = None
+    auth_outcome: str | None = None
+    org_scope_confidence: str | None = None
+    sample_coverage: str | None = None
+    pagination_confidence: str | None = None
+    result_classification: str | None = None
+    sanitized_artifact_digest: str | None = None
+    authenticity_status: str | None = None
+    review_status: str | None = None
+    reviewed_by: str | None = None
+    reviewed_at: str | None = None
+    approval_issuer: str | None = None
+    approval_signature: str | None = None
+
+
+class WireTypeSpec(BaseModel):
+    """Endpoint-specific wire serialization metadata (F24)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    documented_type: str = Field(min_length=1)
+    observed_wire_type: str | None = None
+    supported_wire_variants: list[str] = Field(default_factory=list)
+    normalized_business_type: str = Field(min_length=1)
+    precision: str | None = None
+    evidence_source: str = Field(min_length=1)
 
 
 class FieldSummary(BaseModel):
-    """Compact schema summary for a request or response parameter."""
+    """Hierarchical schema summary with source provenance and wire semantics (F07/F23-F25)."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1)
     type: str = Field(min_length=1)
     required: str = Field(pattern=r"^(required|optional|conditional|unknown)$")
+    nullable: bool | None = None
+    presence: str | None = Field(
+        default=None, pattern=r"^(required|optional|conditional|unknown)$"
+    )
+    empty_string_accepted: bool | str | None = None
+    missing_field_behavior: str | None = None
+    provenance: str | None = None
+    verification_confidence: str | None = None
+    ignored_by_server: bool | None = None
+    wire_spec: WireTypeSpec | None = None
+    enum: list[str] | None = None
+    format: str | None = None
+    precision: str | None = None
+    constraints: str | None = None
+    children: list[FieldSummary] | None = None
+    items: FieldSummary | None = None
     notes: str | None = None
 
 
@@ -108,6 +162,7 @@ class RequestSchemaSummary(BaseModel):
     root_keys: list[str]
     fields: list[FieldSummary]
     notes: str | None = None
+    unknown_semantics_notes: list[str] | None = None
 
 
 class ResponseSchemaSummary(BaseModel):
@@ -120,6 +175,7 @@ class ResponseSchemaSummary(BaseModel):
     has_limits_object: bool | None = None
     fields: list[FieldSummary]
     notes: str | None = None
+    unknown_semantics_notes: list[str] | None = None
 
 
 class PaginationSummary(BaseModel):
@@ -165,7 +221,7 @@ class OperationSpec(BaseModel):
     idempotency_behavior: str | None = None
     retry_safety: str | None = None
     reversibility_and_cancellation: str | None = None
-    synthetic_request_example: dict[str, Any] | None = None
+    synthetic_request_example: dict[str, Any] | list[Any] | None = None
     synthetic_response_example: dict[str, Any] | None = None
     evidence_sources: list[EvidenceSource] = Field(min_length=1)
     verification_evidence: list[VerificationRecord]
@@ -178,6 +234,7 @@ class OperationSpec(BaseModel):
     readback_verified: bool
     enabled: bool
     limitations: str = Field(min_length=1)
+    official_origin_badge: str | None = None
 
 
 class CatalogDocument(BaseModel):
