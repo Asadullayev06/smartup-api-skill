@@ -40,6 +40,8 @@ REQUIRED_DOCS = [
     ROOT / "docs" / "en" / "api-index.md",
     ROOT / "docs" / "en" / "platforms.md",
     ROOT / "docs" / "en" / "developer-quickstart.md",
+    ROOT / "docs" / "en" / "sdk-quickstart.md",
+    ROOT / "docs" / "en" / "sdk-reference.md",
     ROOT / "docs" / "en" / "evaluation-benchmark.md",
     ROOT / "docs" / "en" / "live-verification-architecture.md",
     ROOT / "docs" / "en" / "reference-apps.md",

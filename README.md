@@ -10,7 +10,7 @@ Open-source **SmartUp** ecosystem knowledge base, portable [Agent Skills](https:
 > **Independence Disclaimer:** This is an independent, community-maintained open-source project. It is **not** officially affiliated with, endorsed by, or maintained by SmartUp, Smartup Holding Limited, or Green White Solutions. The MIT License applies strictly to original code, schemas, synthetic fixtures, and original technical documentation authored in this repository; official SmartUp documentation and trademarks remain the property of their respective owners.
 
 > [!WARNING]
-> **Development Status (`v0.4.0-alpha` — Phase 1 Knowledge Intelligence & Developer Experience):** All `97` official endpoints have source-reconciled hierarchical schemas (`1,224` request fields, `2,381` response fields, `2,136` explicit `unknown` response-presence fields preserved, and nested field ambiguities reduced from `258` -> `149` across prioritized master-data & order schemas) plus valid synthetic fixtures. **Live SmartUp execution and write transport remain disabled by default (`F32`/`F34`/`F36`)** and authenticated probing remains **suspended** under `F21` (`ORG-INC-FD98750B16B3`).
+> **Development Status (`v0.5.0-alpha` — Phase 2 Core SDK & Integration Engine):** Reusable synchronous & asynchronous Python SDK (`SmartUpClient`, `AsyncSmartUpClient`), 18-stage pipeline, typed module wrappers, all `54` read mocks + `43` local write preparations, lossless `Decimal`/ID normalization, shared `QuotaManager`, and transactional `SynchronizationEngine` (`InMemory`/`SQLite`/`PostgreSQL`). All `97` official endpoints remain `enabled: false`, **live SmartUp execution and write transport remain disabled (`F32`/`F34`/`F36`)**, and `ORG-INC-FD98750B16B3` remains **suspended**.
 
 ---
 
@@ -18,37 +18,45 @@ Open-source **SmartUp** ecosystem knowledge base, portable [Agent Skills](https:
 
 1. **SmartUp application usage assistance** — full product suite (`SFA`, `DMS`, `FIN`, `B2B Marketplace`, `POS`), O2C/P2P lifecycles, mobile offline queue (`REJECT -> OWNER -> FIX -> REPLAY`), and troubleshooting ([Application Knowledge Base](docs/en/user-guide/README.md) & [business-workflows.md](skills/smartup-api/references/business-workflows.md)).
 2. **SmartUp business terminology & workflows** — EN/RU/UZ offline glossary, filials, rooms, robots, price types, contracts, and returns usable **without credentials, Python, or MCP** ([quickstart.md](skills/smartup-api/references/quickstart.md)).
-3. **Existing application integration** — offline multilingual API search (`search_api.py`), safe code generation (`Python`, `JavaScript`, `TypeScript`, `cURL`), `14` [Integration Recipes](docs/en/recipes/README.md), and host migration (`2026-12-19` cutover).
-4. **New application development** — `3` mock-backed tested reference applications (**SmartUp API Explorer**, **Product & Price Monitor**, **PostgreSQL Sync Simulator**) paired with `14` recipes mapped to canonical catalog IDs ([integration-blueprints.md](skills/smartup-api/references/integration-blueprints.md)).
+3. **Existing application integration** — reusable Python SDK ([sdk-quickstart.md](docs/en/sdk-quickstart.md)), offline multilingual API search (`search_api.py`), safe code generation (`Python`, `JavaScript`, `TypeScript`, `cURL`), `14` [Integration Recipes](docs/en/recipes/README.md), and host migration (`2026-12-19` cutover).
+4. **New application development** — shared `smartup.sdk` execution & `SynchronizationEngine` powering `3` mock-backed reference applications (**SmartUp API Explorer**, **Product & Price Monitor**, **PostgreSQL Sync Simulator**) paired with `14` recipes ([integration-blueprints.md](skills/smartup-api/references/integration-blueprints.md)).
 5. **AI-powered business analysis** — guidance for [Official SmartUp MCP](skills/smartup-api/references/official-mcp.md) (`https://mcp.greenwhite.uz/`) and prompt-injection-safe REST framing.
 6. **Authorized operational automation** — read-only defaults, bounded probes, cross-platform SQLite `F21` lock (`F31`), signed `LiveAuthorizationBoundary` (`F32`), full-context `TrustedApprovalBoundary` (`F27`/`F34`), and alpha runtime activation disablement (`F36`).
 7. **Troubleshooting & migration assistance** — semantic capture comparison (`compare_captures_semantic` / `compare_shapes.py`) and `API-D01`–`API-D11` quirk diagnostics.
 
-## Capability Matrix (`v0.4.0-alpha`)
+## Capability Matrix (`v0.5.0-alpha`)
 
 | Capability | Status | Details & Entry Point |
 | --- | --- | --- |
+| Reusable Python SDK (`smartup.sdk`) | **Available (Mock/Offline Only)** | Sync/Async clients, 18-stage pipeline, all `54` reads mocked, `43` local write preps, lossless `Decimal`/IDs ([SDK Reference](docs/en/sdk-reference.md)) |
+| Transactional Synchronization Engine | **Available (Mock + PG16 CI)** | `SynchronizationEngine` with `InMemorySyncStorage`, `SqliteSyncStorage`, and `PostgresSyncStorage` (`--extra postgres`) |
 | SmartUp Application Knowledge Base | **Available** | `17` modules across `SFA`/`DMS`/`FIN`/`Marketplace`/`POS` ([docs/en/user-guide/](docs/en/user-guide/README.md)) |
 | Offline Multilingual API Discovery | **Available** | EN/RU/UZ search, filtering, related ops & contracts via `src/smartup/discovery.py` + standalone [search_api.py](skills/smartup-api/scripts/search_api.py) + [API Index](docs/en/api-index.md) |
-| Offline Code Generation Toolkit | **Available (Writes Disabled)** | `Python`, `JavaScript`, `TypeScript`, `cURL` via `src/smartup/codegen.py` & [generate_snippet.py](tools/generate_snippet.py) |
-| Integration Recipes (`14`) | **Available (Documented Design)** | Sync, prices, stock, sales, CRM/ERP, Postgres, Excel, multi-branch, migration & recovery ([docs/en/recipes/](docs/en/recipes/README.md)) |
-| Reference Applications (`3`, Mock-Backed) | **Available & Tested** | `ApiExplorerApp`, `PriceMonitorApp`, `PostgresSyncSimulator` under `src/smartup/apps/` |
+| Offline Code Generation Toolkit | **Available (Writes Disabled)** | SDK-backed `Python` plus isolated `JavaScript`, `TypeScript`, `cURL` via `src/smartup/codegen.py` & [generate_snippet.py](tools/generate_snippet.py) |
+| Integration Recipes (`14`) & Reference Apps (`3`) | **Available & Tested** | `ApiExplorerApp`, `PriceMonitorApp`, `PostgresSyncSimulator` consolidated on `smartup.sdk` ([docs/en/recipes/](docs/en/recipes/README.md)) |
 | Portable Agent Skill (`skills/smartup-api/`) | **Available** | Progressive disclosure (`SKILL.md`), module indexes ([modules/](skills/smartup-api/references/modules/README.md)), `operation_index.json` |
-| Evaluation Benchmark (`192` Cases) | **Available (Offline Deterministic)** | `168` EN/RU/UZ + `24` held-out; `56.7%` Top-1 / `84.2%` Top-5 / `0.672` MRR ([evaluation-benchmark.md](docs/en/evaluation-benchmark.md); LLM evals `not_evaluated`) |
-| Contract & Wire Governance (`src/smartup/`) | **Available** | `97` official contracts (`149` remaining uncertain shared-table sub-fields), `2,136` unknown response flags, `Decimal`, `F01`–`F37` safety controls |
+| Evaluation & SDK Performance Benchmarks | **Available (Offline Deterministic)** | `192`-case retrieval benchmark (`56.7%` Top-1 / `84.2%` Top-5 / `0.672` MRR; LLM evals `not_evaluated`) + synthetic SDK timing/memory benchmarks |
 | Live API Verification & Write Execution | **Suspended / Disabled** | `ORG-INC-FD98750B16B3` active lock ([live-verification-architecture.md](docs/en/live-verification-architecture.md)); writes & runtime activation disabled |
 
 ## Installation & Quick-Start
 
-Start with [docs/en/developer-quickstart.md](docs/en/developer-quickstart.md) (`5` persona workflows) or [skills/smartup-api/references/quickstart.md](skills/smartup-api/references/quickstart.md).
+Start with [docs/en/sdk-quickstart.md](docs/en/sdk-quickstart.md), [docs/en/developer-quickstart.md](docs/en/developer-quickstart.md), or [skills/smartup-api/references/quickstart.md](skills/smartup-api/references/quickstart.md).
 
-### Python Environment (`uv` + Python 3.12+)
+### Python Environment & SDK (`uv` + Python 3.12+)
 
 ```bash
 git clone https://github.com/Asadullayev06/smartup-api-skill.git
 cd smartup-api-skill
 uv sync --extra dev
 uv run pytest
+```
+
+```python
+from smartup import SmartUpClient
+
+with SmartUpClient.from_fixture("demo") as client:
+    result = client.execute_read("v2_inventory_list", payload={"product_ids": [3001, 3002]})
+    print(len(result.rows), result.completed, result.verification.evidence_classification)
 ```
 
 ### Offline Discovery & Codegen Examples

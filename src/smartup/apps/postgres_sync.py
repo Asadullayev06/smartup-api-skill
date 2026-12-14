@@ -9,7 +9,6 @@ POSTGRES_DDL & SQL templates are validated separately when PostgreSQL CI runs.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import sqlite3
 from dataclasses import dataclass
@@ -19,72 +18,27 @@ from pathlib import Path
 import httpx
 
 from smartup.catalog import load_catalog
-from smartup.contracts import normalize_decimal_value, validate_response_contract
+from smartup.contracts import normalize_decimal_value
 from smartup.models import CatalogDocument
-from smartup.security import DEFAULT_BASE_URL
-
-POSTGRES_DDL = """
-CREATE TABLE IF NOT EXISTS sync_checkpoints (
-    tenant_id TEXT NOT NULL,
-    filial_id TEXT NOT NULL,
-    stream_name TEXT NOT NULL,
-    next_cursor TEXT NOT NULL,
-    extraction_completed BOOLEAN NOT NULL DEFAULT FALSE,
-    sync_generation INTEGER NOT NULL DEFAULT 1,
-    authorized_filials_digest TEXT NOT NULL DEFAULT '',
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    PRIMARY KEY (tenant_id, filial_id, stream_name)
-);
-
-CREATE TABLE IF NOT EXISTS source_manifest (
-    tenant_id TEXT NOT NULL,
-    filial_id TEXT NOT NULL,
-    stream_name TEXT NOT NULL,
-    sync_generation INTEGER NOT NULL,
-    row_filial_id TEXT NOT NULL,
-    deal_id TEXT NOT NULL,
-    total_amount NUMERIC(18, 4) NOT NULL,
-    PRIMARY KEY (tenant_id, filial_id, stream_name, sync_generation, row_filial_id, deal_id)
-);
-
-CREATE TABLE IF NOT EXISTS raw_staging (
-    id BIGSERIAL PRIMARY KEY,
-    run_id TEXT NOT NULL,
-    tenant_id TEXT NOT NULL,
-    filial_id TEXT NOT NULL,
-    stream_name TEXT NOT NULL,
-    entity_id TEXT NOT NULL,
-    payload JSONB NOT NULL,
-    ingested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (run_id, tenant_id, filial_id, stream_name, entity_id)
-);
-
-CREATE TABLE IF NOT EXISTS fact_orders (
-    tenant_id TEXT NOT NULL,
-    filial_id TEXT NOT NULL,
-    deal_id TEXT NOT NULL,
-    external_id TEXT,
-    deal_time TEXT,
-    status TEXT,
-    total_amount NUMERIC(18, 4) NOT NULL,
-    PRIMARY KEY (tenant_id, filial_id, deal_id)
-);
-""".strip()
-
-POSTGRES_UPSERT_ORDER_SQL = """
-INSERT INTO fact_orders (
-    tenant_id, filial_id, deal_id, external_id, deal_time, status, total_amount
+from smartup.sdk.client import SmartUpClient
+from smartup.sdk.config import SmartUpConfig
+from smartup.sdk.errors import (
+    OrganizationScopeError,
+    PaginationError,
+    ResponseValidationError,
+    SmartUpError,
 )
-VALUES (
-    %(tenant_id)s, %(filial_id)s, %(deal_id)s, %(external_id)s,
-    %(deal_time)s, %(status)s, %(total_amount)s
+from smartup.sdk.policy import ExecutionPolicyEngine
+from smartup.sdk.registry import OperationRegistry
+from smartup.sdk.sync_engine import (
+    POSTGRES_DDL as POSTGRES_DDL,
 )
-ON CONFLICT (tenant_id, filial_id, deal_id) DO UPDATE SET
-    external_id = EXCLUDED.external_id,
-    deal_time = EXCLUDED.deal_time,
-    status = EXCLUDED.status,
-    total_amount = EXCLUDED.total_amount;
-""".strip()
+from smartup.sdk.sync_engine import (
+    POSTGRES_UPSERT_ORDER_SQL as POSTGRES_UPSERT_ORDER_SQL,
+)
+from smartup.sdk.sync_engine import (
+    compute_scope_digest,
+)
 
 
 @dataclass(frozen=True)
@@ -159,8 +113,15 @@ class PostgresSyncSimulator:
         self._init_db()
 
     def _scope_digest(self) -> str:
-        raw = f"strict={self.strict_single_branch}|{','.join(sorted(self.allowed_filial_ids))}"
-        return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+        from smartup.sdk.config import OrganizationContext
+
+        ctx = OrganizationContext(
+            tenant_id=self.tenant_id,
+            filial_id=sorted(self.allowed_filial_ids)[0],
+            allowed_filial_ids=self.allowed_filial_ids,
+            strict_single_branch=self.strict_single_branch,
+        )
+        return compute_scope_digest(ctx)
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path, timeout=5.0, isolation_level=None)
@@ -314,49 +275,53 @@ class PostgresSyncSimulator:
         duplicate_ids: list[str] = []
         source_records: dict[tuple[str, str], Decimal] = {}
 
-        with httpx.Client(
-            base_url=DEFAULT_BASE_URL,
-            transport=self.transport,
-            follow_redirects=False,
-            timeout=10.0,
-        ) as client:
+        sdk_cfg = SmartUpConfig.for_mock(
+            tenant_id=self.tenant_id,
+            filial_id=filial_id,
+            allowed_filial_ids=self.allowed_filial_ids,
+            strict_single_branch=self.strict_single_branch,
+            require_known_quota=False,
+            max_requests=max_pages + 5,
+        )
+        sdk_reg = OperationRegistry(self.catalog)
+        sdk_policy = ExecutionPolicyEngine(sdk_cfg)
+        with SmartUpClient.from_mock(
+            self.transport, config=sdk_cfg, registry=sdk_reg
+        ) as sdk_client:
             for _page_idx in range(max_pages):
                 if cursor in seen_cursors:
                     raise RuntimeError(f"Cursor cycle detected at cursor='{cursor}'")
                 seen_cursors.add(cursor)
 
-                resp = client.post(
-                    op.path,
-                    headers={
-                        "Content-Type": "application/json",
-                        "filial_id": filial_id,
-                        "project_code": "trade",
-                        "cursor": cursor,
-                        "limit": str(page_limit),
-                    },
-                    json={},
-                )
-                if resp.status_code != 200:
-                    raise RuntimeError(f"v2_order_list HTTP {resp.status_code}")
-                body = resp.json()
-                report_c = validate_response_contract(op, body)
-                if not report_c.envelope_valid:
-                    raise ValueError(f"Invalid response envelope: {report_c.errors}")
+                try:
+                    page_res = sdk_client.execute_read(
+                        op.id,
+                        payload={},
+                        max_pages=1,
+                        page_size=page_limit,
+                        start_cursor=cursor,
+                    )
+                except OrganizationScopeError as exc:
+                    raise PermissionError(
+                        "Organization isolation / sibling branch violation detected in "
+                        "v2_order_list stream"
+                    ) from exc
+                except PaginationError as exc:
+                    raise RuntimeError(
+                        f"Cursor cycle / pagination integrity failure: {exc.message}"
+                    ) from exc
+                except ResponseValidationError as exc:
+                    raise ValueError(f"Invalid response envelope: {exc.message}") from exc
+                except SmartUpError as exc:
+                    if exc.http_status is not None and exc.http_status != 200:
+                        raise RuntimeError(f"v2_order_list HTTP {exc.http_status}") from exc
+                    raise RuntimeError(exc.message) from exc
+
                 pages += 1
+                data_rows = list(page_res.raw_rows)
+                sdk_policy.evaluate_response_org_scope(op, data_rows)
 
-                data_rows = body.get("data", [])
-                for item in data_rows:
-                    row_filial = str(item.get("filial_id", ""))
-                    if row_filial not in self.allowed_filial_ids:
-                        raise PermissionError(
-                            "Organization isolation violation detected in v2_order_list stream"
-                        )
-                    if self.strict_single_branch and row_filial != filial_id:
-                        raise PermissionError(
-                            "v2_order_list returned a sibling branch row under strict single-branch"
-                        )
-
-                next_cursor = str((body.get("meta") or {}).get("next_cursor", "-1"))
+                next_cursor = str(page_res.pagination.next_cursor or "-1")
                 if next_cursor not in ("", "-1") and next_cursor in seen_cursors:
                     raise RuntimeError(f"Cursor cycle detected pointing back to '{next_cursor}'")
                 is_last_page = next_cursor in ("", "-1")

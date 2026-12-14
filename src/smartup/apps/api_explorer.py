@@ -21,6 +21,7 @@ from smartup.discovery import (
     search_operations,
 )
 from smartup.models import CatalogDocument
+from smartup.sdk.registry import OperationRegistry
 
 
 class ApiExplorerApp:
@@ -32,6 +33,7 @@ class ApiExplorerApp:
         coverage_by_id: dict[str, dict[str, Any]] | None = None,
     ) -> None:
         self.catalog = catalog or load_catalog()
+        self.registry = OperationRegistry(self.catalog)
         self._ops = {op.id: op for op in self.catalog.operations}
         self._coverage = coverage_by_id or {}
 
@@ -84,6 +86,12 @@ class ApiExplorerApp:
     def inspect(self, operation_id: str) -> dict[str, Any]:
         cov = self._coverage.get(operation_id)
         detail = format_operation_contract(self.catalog, operation_id, coverage_entry=cov)
+        lifecycle = self.registry.get_lifecycle_summary(operation_id)
+        detail["contract_hashes"] = {
+            "request": lifecycle.request_contract_hash,
+            "response": lifecycle.response_contract_hash,
+            "operation": lifecycle.operation_contract_hash,
+        }
         detail["related_details"] = [
             {
                 "id": rel.id,
@@ -96,9 +104,7 @@ class ApiExplorerApp:
         return detail
 
     def generate_synthetic_request(self, operation_id: str) -> dict[str, Any]:
-        op = self._ops.get(operation_id)
-        if op is None:
-            raise KeyError(f"Unknown SmartUp operation: {operation_id}")
+        op = self.registry.get(operation_id, allow_unsupported=True)
         if op.verification_status.value == "unsupported":
             raise ValueError(f"Operation '{operation_id}' is unsupported")
         example = op.synthetic_request_example

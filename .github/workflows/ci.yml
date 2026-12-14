@@ -42,6 +42,7 @@ jobs:
       - name: Validate catalogs & skill synchronization
         run: |
           uv run python tools/sync_skill_assets.py --check
+          uv run python tools/generate_typed_models.py --check
           uv run python skills/smartup-api/scripts/validate_catalog.py skills/smartup-api/assets/catalog.json
 
       - name: Validate documentation & SKILL.md
@@ -96,7 +97,7 @@ jobs:
           python-version: "3.12"
           enable-cache: true
 
-      - name: Install dependencies & run PostgreSQL DDL/UPSERT exact reconciliation check (F42, F43)
+      - name: Install dependencies & run PostgreSQL DDL/UPSERT and PostgresSyncStorage SDK check (F42, F43, Phase 2)
         env:
           PGHOST: localhost
           PGPORT: "5432"
@@ -105,7 +106,7 @@ jobs:
           PGPASSWORD: smartup_ci_postgres_pw
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql-client
-          uv sync --extra dev
+          uv sync --extra dev --extra postgres
           uv run python -c "from smartup.apps.postgres_sync import POSTGRES_DDL; print(POSTGRES_DDL)" | psql -v ON_ERROR_STOP=1
           psql -v ON_ERROR_STOP=1 -c "
             INSERT INTO fact_orders(tenant_id, filial_id, deal_id, external_id, deal_time, status, total_amount)
@@ -126,6 +127,44 @@ jobs:
                 RAISE EXCEPTION 'Exact PostgreSQL reconciliation failed: sum=% cnt=%', t_a_sum, t_b_cnt;
               END IF;
             END \$\$;
+          "
+          uv run python -c "
+          from decimal import Decimal
+          import httpx, psycopg
+          from smartup.sdk import PostgresSyncStorage, SmartUpClient, SmartUpConfig, SynchronizationEngine
+
+          dsn = 'postgresql://postgres:smartup_ci_postgres_pw@localhost:5432/smartup_test'
+          storage = PostgresSyncStorage(dsn)
+
+          def handler(request: httpx.Request) -> httpx.Response:
+              cur = request.headers.get('cursor', '0')
+              if cur == '0':
+                  return httpx.Response(200, json={'data': [{'filial_id': '201', 'deal_id': 'PG-1', 'total_amount': '100.25'}], 'meta': {'next_cursor': '1'}})
+              return httpx.Response(200, json={'data': [{'filial_id': '201', 'deal_id': 'PG-2', 'total_amount': '49.75'}], 'meta': {'next_cursor': '-1'}})
+
+          cfg = SmartUpConfig.for_mock(tenant_id='pg_ci_tenant', filial_id='201')
+          with SmartUpClient.from_mock(handler, config=cfg) as client:
+              eng = SynchronizationEngine(client=client, storage=storage)
+              p1 = eng.sync_stream('v2_order_list', max_pages=1, snapshot_mode='incremental', run_id='pg-1')
+              assert p1.extraction_completed is False
+              p2 = eng.sync_stream('v2_order_list', max_pages=5, snapshot_mode='incremental', run_id='pg-2')
+              assert p2.extraction_completed is True
+              assert p2.reconciliation.reconciled is True
+              assert p2.reconciliation.actual_total_amount == Decimal('150.00')
+              noop = eng.sync_stream('v2_order_list', run_id='pg-3')
+              assert noop.run_outcome == 'no_op_resume'
+              assert noop.reconciliation.reconciled is True
+
+          # Simulate target corruption after completion and verify manifest detects it
+          with psycopg.connect(dsn) as conn:
+              conn.execute(\"UPDATE fact_orders SET total_amount = 999.0000 WHERE tenant_id = 'pg_ci_tenant' AND deal_id = 'PG-1'\")
+              conn.commit()
+          with SmartUpClient.from_mock(handler, config=cfg) as client:
+              eng = SynchronizationEngine(client=client, storage=storage)
+              corrupted = eng.sync_stream('v2_order_list', run_id='pg-4')
+              assert corrupted.reconciliation.reconciled is False
+              assert corrupted.run_outcome == 'stale_or_corrupted_target'
+          print('POSTGRES_SDK_STORAGE_CI_VERIFIED')
           "
 
 
@@ -174,10 +213,13 @@ jobs:
           "$WHEEL_PY" -c "
           import os, pathlib, tempfile, smartup
           assert 'site-packages' in smartup.__file__, smartup.__file__
-          assert smartup.__version__ == '0.4.0a1'
+          assert smartup.__version__ == '0.5.0a1'
           doc = smartup.load_catalog()
           assert len(doc.operations) == 98
           assert all(not op.enabled for op in doc.operations)
+          with smartup.SmartUpClient.from_fixture('demo') as sdk_client:
+              res = sdk_client.execute_read('v2_inventory_list', payload={'product_ids': [3001, 3002]})
+              assert res.completed is True
           with tempfile.TemporaryDirectory() as tmp:
               inc = pathlib.Path(tmp) / 'inc.json'
               smartup.read_verifier.record_org_scope_incident(

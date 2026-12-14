@@ -19,6 +19,8 @@ nav:
       - Searchable API Operation Index: en/api-index.md
       - AI Platforms & Installation: en/platforms.md
       - 5-Persona Developer Quick-Start: en/developer-quickstart.md
+      - SDK Quick-Start (v0.5.0-alpha): en/sdk-quickstart.md
+      - SDK Architecture & API Reference: en/sdk-reference.md
       - Reference Applications (Mock-Backed): en/reference-apps.md
       - Multilingual Benchmark (192 Cases): en/evaluation-benchmark.md
       - Request Contract Ledger: en/request-contract-ledger.md

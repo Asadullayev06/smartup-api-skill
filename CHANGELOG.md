@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning prerelease tags.
 
+## [0.5.0-alpha] - Phase 2 (Core SDK and Integration Engine)
+
+### Added & Consolidated
+- **Core Python SDK (`src/smartup/sdk/`):** Added synchronous `SmartUpClient` and parity `AsyncSmartUpClient` with context managers, `from_fixture("demo")` / `from_mock(...)`, zero silent live transport defaults, typed domain wrappers (`.products`, `.prices`, `.warehouses`, `.customers`, `.sales`, `.finance`, `.logistics`, `.references`, `.merchandising`), streaming page/row iteration (`iter_read_pages` / `iter_read_rows`), and full mock/preparation coverage across all `54` documented reads and all `43` documented mutations (live & write execution remain disabled).
+- **Unified Auth, Transport & 18-Stage Pipeline (`config.py`, `transport.py`, `pipeline.py`):** Implemented origin-bound `CredentialProvider` abstraction (`MockCredentialProvider`, `BasicAuthProvider` preserving password whitespace, `AntigravityProxyAuthProvider`), shared httpx sync/async transport enforcing HTTPS, no redirects, bounded response bytes, risk-aware read retries, and a single 18-stage request/response pipeline.
+- **Registry & Deterministic Typed Contracts (`registry.py`, `contracts_typed.py`, `generated_contracts.py`, `tools/generate_typed_models.py`):** Added catalog-backed `OperationRegistry` (lookup by ID/path, lifecycle stage separation, SHA-256 contract hashes) and deterministic Pydantic v2 model generation preserving all `2,136` `unknown` response-presence fields verbatim with `PERMISSIVE_OBSERVATION` vs `STRICT_VERIFIED` modes.
+- **Pagination, Shared Quotas, Normalization, Policy & Errors (`pagination.py`, `quota.py`, `normalization.py`, `policy.py`, `errors.py`, `observability.py`):** Implemented all `5` pagination modes with cursor-cycle/duplicate-page detection, concurrency-safe `QuotaManager` with injectable clock, lossless `Decimal` & leading-zero ID normalization, `OrganizationContext` (`filial_id` vs `filial_code`) & `SharedIncidentStateStore` enforcement, `19` structured sanitized `SmartUpError` classes, and `MockEvidenceRecorder` (`evidence_classification="mock_observation"`).
+- **Reusable Synchronization Engine (`sync_engine.py`):** Added `SynchronizationEngine` with `InMemorySyncStorage`, `SqliteSyncStorage`, and `PostgresSyncStorage` (`--extra postgres`, tested against live PostgreSQL `16` in CI), supporting transactional staging, `source_manifest`, `authorized_filials_digest`, scope-change & corruption detection, and exact `Decimal` reconciliation.
+- **Consolidation, Benchmarks & Docs:** Consolidated `ApiExplorerApp`, `PriceMonitorApp`, `PostgresSyncSimulator`, and Python templates in `codegen.py` onto `smartup.sdk`; added reproducible synthetic benchmarks (`src/smartup/sdk/benchmarks.py`, `tools/run_sdk_benchmark.py`) and [docs/en/sdk-quickstart.md](docs/en/sdk-quickstart.md) / [docs/en/sdk-reference.md](docs/en/sdk-reference.md).
+
 ## [0.4.0-alpha] - Phase 1, 1.1 & 1.2 (Knowledge Intelligence, Developer Experience & Acceptance)
 
 ### Phase 1.2 Final Acceptance Fixes (`F48`–`F52`)
