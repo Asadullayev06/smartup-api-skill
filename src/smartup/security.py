@@ -655,14 +655,11 @@ class ApprovalRegistry:
         now: datetime | None = None,
     ) -> None:
         """Validate issuer boundary, signature, actor, revocation, expiry, bindings, and replay."""
-        effective_authority = authority
-        if trusted_boundary is not None:
-            if effective_authority is None:
-                effective_authority = trusted_boundary._authority
-            else:
-                trusted_boundary.verify_token_authority(effective_authority)
-        if effective_authority is None:
-            raise SecurityError("Trusted ApprovalAuthority or TrustedApprovalBoundary is required")
+        if trusted_boundary is None:
+            raise SecurityError("TrustedApprovalBoundary is required (F34)")
+        effective_authority = trusted_boundary._authority
+        if authority is not None:
+            trusted_boundary.verify_token_authority(authority)
         effective_authority.verify_signature(token)
 
         current = (now or datetime.now(UTC)).astimezone(UTC)
@@ -672,10 +669,9 @@ class ApprovalRegistry:
             raise SecurityError("Approval token actor mismatch")
         if self._is_revoked_durable(token.token_id):
             raise SecurityError("Approval token has been revoked")
-        resolved_nonce = token.nonce or token.token_id
-        if not resolved_nonce:
+        if not token.nonce or not token.nonce.strip():
             raise SecurityError("Approval token requires a non-empty unique nonce")
-        if self._is_consumed_durable(token.token_id, resolved_nonce):
+        if self._is_consumed_durable(token.token_id, token.nonce):
             raise SecurityError("Approval token has already been used (replay rejected)")
         if token.issued_at is None or token.issued_at.tzinfo is None:
             raise SecurityError("Approval token issued_at must be timezone-aware")
@@ -693,26 +689,18 @@ class ApprovalRegistry:
             raise SecurityError("Approval token tenant or branch mismatch")
         if token.environment != environment:
             raise SecurityError("Approval token environment mismatch")
-        if api_origin is not None and token.api_origin != api_origin:
-            raise SecurityError("Approval token api_origin mismatch")
-        if project_code is not None and token.project_code and token.project_code != project_code:
-            raise SecurityError("Approval token project_code mismatch")
-        if project_code is not None and not token.project_code:
-            raise SecurityError("Approval token missing bound project_code")
-        if filial_id is not None and token.filial_id and token.filial_id != filial_id:
-            raise SecurityError("Approval token filial_id mismatch")
-        if filial_id is not None and not token.filial_id:
-            raise SecurityError("Approval token missing bound filial_id")
-        if contract_hash is not None and token.contract_hash != contract_hash:
-            raise SecurityError("Approval token contract_hash mismatch")
-        if http_method is not None and token.http_method and token.http_method != http_method:
-            raise SecurityError("Approval token http_method mismatch")
-        if http_method is not None and not token.http_method:
-            raise SecurityError("Approval token missing bound http_method")
-        if path is not None and token.path and token.path != path:
-            raise SecurityError("Approval token path mismatch")
-        if path is not None and not token.path:
-            raise SecurityError("Approval token missing bound path")
+        if not api_origin or not token.api_origin or token.api_origin != api_origin:
+            raise SecurityError("Approval token api_origin missing or mismatch")
+        if not project_code or not token.project_code or token.project_code != project_code:
+            raise SecurityError("Approval token project_code missing or mismatch")
+        if not filial_id or not token.filial_id or token.filial_id != filial_id:
+            raise SecurityError("Approval token filial_id missing or mismatch")
+        if not contract_hash or not token.contract_hash or token.contract_hash != contract_hash:
+            raise SecurityError("Approval token contract_hash missing or mismatch")
+        if not http_method or not token.http_method or token.http_method != http_method:
+            raise SecurityError("Approval token http_method missing or mismatch")
+        if not path or not token.path or token.path != path:
+            raise SecurityError("Approval token path missing or mismatch")
         if token.payload_hash != canonical_payload_hash(payload):
             raise SecurityError("Approval token payload hash mismatch (payload modified)")
         self._mark_consumed_durable(token, current)
@@ -723,11 +711,13 @@ def assert_operation_allowed(
     *,
     allow_writes: bool = False,
     write_transport_enabled: bool = False,
+    allow_runtime_activation: bool = False,
     environment: str = "read-only",
     approval_token: WriteApprovalToken | None = None,
     approval_registry: ApprovalRegistry | None = None,
     approval_authority: ApprovalAuthority | None = None,
     trusted_boundary: TrustedApprovalBoundary | None = None,
+    evidence_authority: Any = None,
     payload: dict[str, Any] | None = None,
     tenant: str | None = None,
     filial_id: str | None = None,
@@ -737,7 +727,7 @@ def assert_operation_allowed(
     actor: str | None = None,
     now: datetime | None = None,
 ) -> None:
-    """Enforce F28 runtime evidence validation, read-only defaults, and F27 approval bindings."""
+    """Enforce F28/F34/F36 runtime evidence validation, alpha disablement, and approval controls."""
     from smartup.catalog import compute_operation_contract_hash, validate_operation_activation
 
     validate_api_url(api_origin)
@@ -745,47 +735,60 @@ def assert_operation_allowed(
         operation,
         environment=environment if environment in ("sandbox", "production") else None,
         require_enabled=True,
+        evidence_authority=evidence_authority,
+        require_signed_evidence=True,
+        allow_runtime_activation=allow_runtime_activation,
     )
     if activation_errors:
         raise SecurityError(
             f"Operation '{operation.id}' failed runtime activation enforcement: "
             + "; ".join(activation_errors)
         )
-    if not tenant or not filial_code:
+    if not tenant or not tenant.strip() or not filial_code or not filial_code.strip():
         raise SecurityError("Explicit tenant and filial_code context are required")
 
     if operation.risk in (OperationRisk.WRITE, OperationRisk.DESTRUCTIVE):
-        if not (allow_writes or write_transport_enabled):
+        if not allow_writes:
             raise SecurityError("Write operations are disabled by read-only default")
+        if not write_transport_enabled:
+            raise SecurityError(
+                "Write transport is explicitly disabled (write_transport_enabled=False) (F34)"
+            )
         if environment not in ("sandbox", "production"):
             raise SecurityError(f"Invalid write environment '{environment}'")
         if (
             approval_token is None
             or approval_registry is None
-            or (approval_authority is None and trusted_boundary is None)
+            or trusted_boundary is None
+            or evidence_authority is None
             or payload is None
             or not actor
+            or not actor.strip()
+            or not project_code
+            or not project_code.strip()
+            or not filial_id
+            or not filial_id.strip()
         ):
             raise SecurityError(
-                "Write operation requires a signed approval token, trusted boundary/authority, "
-                "registry, actor, and payload"
+                "Write operation requires signed approval_token, trusted_boundary, "
+                "evidence_authority, approval_registry, actor, project_code, filial_id, and payload"
             )
         expected_contract_hash = compute_operation_contract_hash(operation)
         approval_registry.verify_and_consume(
             approval_token,
             operation_id=operation.id,
             payload=payload,
-            tenant=tenant,
-            filial_code=filial_code,
+            tenant=tenant.strip(),
+            filial_code=filial_code.strip(),
             environment=environment,
-            actor=actor,
+            actor=actor.strip(),
             authority=approval_authority,
             trusted_boundary=trusted_boundary,
             api_origin=api_origin,
-            project_code=project_code,
-            filial_id=filial_id,
-            contract_hash=expected_contract_hash if approval_token.contract_hash else None,
-            http_method=operation.http_method if project_code is not None else None,
-            path=operation.path if project_code is not None else None,
+            project_code=project_code.strip(),
+            filial_id=filial_id.strip(),
+            contract_hash=expected_contract_hash,
+            http_method=operation.http_method,
+            path=operation.path,
             now=now,
         )

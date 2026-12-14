@@ -322,9 +322,18 @@ class TestSourceReconciledContracts:
 
 
 class TestRecordedLiveObservations:
-    """4. Recorded live observation evidence integrity vs authenticity tests (F26)."""
+    """4. Recorded live observation evidence integrity, F33 binding, F36 signing, and F37 audit."""
 
-    def test_canonical_evidence_bundle_reconciled_without_fabrication_f26(self) -> None:
+    def test_canonical_evidence_bundle_reconciled_without_fabrication_f26(
+        self, tmp_path: Path
+    ) -> None:
+        from smartup.catalog import compute_operation_contract_hash
+        from smartup.evidence import (
+            TrustedEvidenceAuthority,
+            compute_schema_component_hash,
+            ingest_captures_evidence,
+        )
+
         catalog = load_catalog(CANONICAL_CATALOG)
         by_id = {op.id: op for op in catalog.operations}
         raw = json.loads(EVIDENCE_PATH.read_text(encoding="utf-8"))
@@ -333,61 +342,169 @@ class TestRecordedLiveObservations:
         assert bundle.summary["total_operations"] == 98
         assert bundle.summary["artifacts_ingested"] == 54
         assert bundle.summary["artifacts_unavailable"] == 44
+        # F33: Phase 0.2.1 captures lacked execution hashes -> preserved historical_unbound
+        assert bundle.summary["runtime_bound"] == 0
+        assert bundle.summary["historical_unbound"] == 54
         # Every catalog operation remains disabled pending org-isolation & activation review
         assert all(op.enabled is False for op in catalog.operations)
 
         captures_dir = ROOT / "captures"
         ev_by_op = {rec.operation_id: rec for rec in bundle.records}
         pt_ev = ev_by_op["price_type"]
+        assert pt_ev.contract_binding_status == "historical_unbound"
+        assert pt_ev.executed_at == "unrecorded_historical"
+        assert pt_ev.operation_contract_hash is None
+        assert pt_ev.revalidated_catalog_operation_hash == compute_operation_contract_hash(
+            by_id["price_type"]
+        )
+
+        # F33: historical_unbound cannot verify as execution-bound activation evidence
         ok, reasons = verify_evidence_integrity(
             pt_ev,
             by_id["price_type"],
             captures_dir=captures_dir if captures_dir.exists() else None,
         )
-        assert ok, reasons
+        assert ok is False and any("historical_unbound" in r for r in reasons)
 
         # Integrity != authenticity: local capture pending review is NOT yet operator-approved
         assert pt_ev.review_status == "pending_operator_review"
-        assert "unattested" in pt_ev.authenticity_status
+        assert "historical_unbound" in pt_ev.authenticity_status
 
-        # Stale contract hash detected on tampered operation
-        tampered = by_id["price_type"].model_copy(
-            update={"path": "/b/anor/api/v2/mkr/other$export"}
+        authority = TrustedEvidenceAuthority.from_bootstrap_secret(
+            issuer_id="trusted-evidence-qa",
+            signing_key=b"evidence-signing-secret-32-bytes!",
+            authorized_reviewers={"sec-1"},
         )
-        ok_tampered, tamper_reasons = verify_evidence_integrity(pt_ev, tampered)
+
+        # F33: historical_unbound cannot be approved even with trusted authority
+        with pytest.raises(ValueError, match="execution-time contract binding"):
+            approve_evidence_record(
+                pt_ev,
+                reviewer_id="sec-1",
+                review_note="Attempt approve historical unbound",
+                attestation_confirmed=True,
+                authority=authority,
+            )
+
+        # Build a synthetic runtime_bound capture recording execution-time contract hashes
+        pt_op = by_id["price_type"]
+        cap_file = tmp_path / "runtime_bound_pt.json"
+        cap_file.write_text(
+            json.dumps(
+                {
+                    "executed_at_utc": "2026-12-14T08:00:00+00:00",
+                    "api_origin": "https://app-api.smartup.online",
+                    "source_doc_revision": "21.09.2026",
+                    "environment": "sandbox",
+                    "results": [
+                        {
+                            "operation_id": "price_type",
+                            "path": pt_op.path,
+                            "outcome": "passed",
+                            "row_count": 1,
+                            "auth_outcome": "authenticated",
+                            "org_scope_confidence": "header_only_unverified",
+                            "auth_transport_mode": "live_proxy",
+                            "executed_at_utc": "2026-12-14T08:00:00+00:00",
+                            "request_contract_hash": compute_schema_component_hash(
+                                pt_op.request_schema
+                            ),
+                            "response_contract_hash": compute_schema_component_hash(
+                                pt_op.response_schema
+                            ),
+                            "operation_contract_hash": compute_operation_contract_hash(pt_op),
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        rt_bundle = ingest_captures_evidence(catalog, tmp_path)
+        rt_pt = {r.operation_id: r for r in rt_bundle.records}["price_type"]
+        assert rt_pt.contract_binding_status == "runtime_bound"
+        assert rt_pt.executed_at == "2026-12-14T08:00:00+00:00"
+        ok_rt, reasons_rt = verify_evidence_integrity(rt_pt, pt_op, captures_dir=tmp_path)
+        assert ok_rt, reasons_rt
+
+        # Mutating operation contract invalidates runtime-bound evidence (no silent rebinding)
+        tampered = pt_op.model_copy(update={"path": "/b/anor/api/v2/mkr/other$export"})
+        ok_tampered, tamper_reasons = verify_evidence_integrity(rt_pt, tampered)
         assert ok_tampered is False and any("contract_hash" in r for r in tamper_reasons)
 
-        # v2_order_list failed org_mismatch evidence cannot be approved (rejected before review)
+        # F36: Missing TrustedEvidenceAuthority rejected even on valid runtime_bound evidence
+        with pytest.raises(ValueError, match="TrustedEvidenceAuthority"):
+            approve_evidence_record(
+                rt_pt,
+                reviewer_id="sec-1",
+                review_note="Attempt without authority",
+                attestation_confirmed=True,
+                authority=None,
+            )
+
+        # F36: Valid approval with TrustedEvidenceAuthority signs and verifies artifact+contract
+        approved = approve_evidence_record(
+            rt_pt,
+            reviewer_id="sec-1",
+            review_note="Verified synthetic runtime-bound global reference capture",
+            attestation_confirmed=True,
+            authority=authority,
+        )
+        assert approved.review_status == "approved_by_reviewer"
+        assert authority.verify_canonical_approval(approved) == []
+
+        # F36: Non-passing or org-mismatched runtime-bound evidence rejected
         with pytest.raises(ValueError, match="non-passing"):
             approve_evidence_record(
-                ev_by_op["v2_order_list"],
+                rt_pt.model_copy(update={"result_classification": "failed"}),
                 reviewer_id="sec-1",
                 review_note="Attempt bypass",
                 attestation_confirmed=True,
+                authority=authority,
             )
-
-        # Even if result_classification were passed, org_mismatch must fail approval
-        with pytest.raises(ValueError, match="mismatch"):
+        with pytest.raises(ValueError, match="confirmed_single_org"):
             approve_evidence_record(
-                ev_by_op["v2_order_list"].model_copy(update={"result_classification": "passed"}),
-                reviewer_id="sec-1",
-                review_note="Attempt bypass",
-                attestation_confirmed=True,
-            )
-
-        # Header-only branch-scoped endpoint cannot be approved blindly even if passing
-        with pytest.raises(ValueError, match="Header-only"):
-            approve_evidence_record(
-                ev_by_op["equipment_balance_export"].model_copy(
+                rt_pt.model_copy(
                     update={
-                        "result_classification": "passed",
+                        "operation_id": "equipment_balance_export",
+                        "org_scope_model": "org_scoped_header_only",
                         "org_scope_confidence": "header_only_unverified",
                     }
                 ),
                 reviewer_id="sec-1",
                 review_note="Attempt approve header-only branch",
                 attestation_confirmed=True,
+                authority=authority,
             )
+
+    def test_vendor_prose_removed_and_ambiguous_leaf_marked_uncertain_f37(self) -> None:
+        catalog = load_catalog(CANONICAL_CATALOG)
+        notes_seen: set[str] = set()
+        ambig_fields = 0
+
+        def walk(fields: list) -> None:
+            nonlocal ambig_fields
+            for f in fields:
+                if f.notes:
+                    notes_seen.add(f.notes)
+                if f.provenance == "ambiguous_leaf_match_uncertain":
+                    ambig_fields += 1
+                    assert f.verification_confidence == "uncertain"
+                if f.children:
+                    walk(f.children)
+                if f.items:
+                    walk([f.items])
+
+        for op in catalog.operations:
+            walk(op.request_schema.fields)
+            walk(op.response_schema.fields)
+
+        assert ambig_fields > 0
+        for note in notes_seen:
+            assert (
+                note.startswith("Documented enum codes:")
+                or note.startswith("Documented as ignored by server")
+                or note.startswith("Ambiguous parameter-table match")
+            ), f"Unexpected vendor prose or unnormalized note: {note}"
 
 
 class TestAuthorizedLiveIntegrationBoundaries:

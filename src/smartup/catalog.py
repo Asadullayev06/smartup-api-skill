@@ -22,13 +22,15 @@ from smartup.models import (
 from smartup.resources import get_packaged_resource_path
 from smartup.security import DEFAULT_BASE_URL, RETIRED_HOSTS, SecurityError, validate_api_url
 
+ALPHA_RUNTIME_ACTIVATION_ENABLED = False
+
 _LIVE_ENABLED_STATUSES = {
     VerificationStatus.LIVE_READ_TESTED,
     VerificationStatus.SANDBOX_WRITE_TESTED,
     VerificationStatus.PRODUCTION_OBSERVED,
 }
 _LIVE_EVIDENCE_KINDS = {"live-read-test", "sandbox-write-test", "production-observed"}
-_WRITE_EVIDENCE_KINDS = {"sandbox-write-test", "production-observed"}
+_WRITE_EVIDENCE_KINDS = {"sandbox-write-test"}
 
 
 def compute_operation_contract_hash(operation: OperationSpec | dict[str, Any]) -> str:
@@ -70,6 +72,11 @@ def compute_verification_evidence_hash(record: VerificationRecord | dict[str, An
         "fixture_hash": rec_dict.get("fixture_hash"),
         "contract_hash": rec_dict.get("contract_hash"),
         "base_url": rec_dict.get("base_url"),
+        "operation_id": rec_dict.get("operation_id"),
+        "api_origin": rec_dict.get("api_origin"),
+        "sanitized_artifact_digest": rec_dict.get("sanitized_artifact_digest"),
+        "org_scope_confidence": rec_dict.get("org_scope_confidence"),
+        "review_status": rec_dict.get("review_status"),
     }
     serialized = json.dumps(material, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return "sha256:" + hashlib.sha256(serialized.encode("utf-8")).hexdigest()
@@ -91,8 +98,13 @@ def validate_operation_activation(
     prefix: str = "",
     environment: str | None = None,
     require_enabled: bool = False,
+    evidence_authority: Any = None,
+    require_signed_evidence: bool = False,
+    allow_runtime_activation: bool = True,
 ) -> list[str]:
-    """Validate single-operation provenance, contract binding, and activation evidence (F05/F28)."""
+    """Validate provenance, contract binding, org scope, and F36 trusted evidence."""
+    from smartup.read_verifier import OrgScopeModel, classify_org_scope_model
+
     errors: list[str] = []
     source_kinds = {src.source_kind for src in op.evidence_sources}
     if SourceKind.OFFICIAL_DOCUMENTATION in source_kinds and not op.official_verified:
@@ -117,6 +129,8 @@ def validate_operation_activation(
         )
 
     expected_contract_hash = compute_operation_contract_hash(op)
+    scope_model = classify_org_scope_model(op)
+
     for rec in op.verification_evidence:
         if rec.contract_hash is not None and rec.contract_hash != expected_contract_hash:
             errors.append(
@@ -130,17 +144,37 @@ def validate_operation_activation(
             errors.append(
                 prefix + "verification_evidence evidence_hash mismatch (tampered record)"
             )
+        if rec.operation_id is not None and rec.operation_id != op.id:
+            errors.append(
+                prefix + "verification_evidence operation_id mismatch (cross-operation reuse)"
+            )
 
     def _is_bound_passing_live(
         rec: VerificationRecord,
         kinds: set[str],
         contract_hash: str = expected_contract_hash,
     ) -> bool:
-        if rec.environment == "offline-mock":
+        if rec.environment not in ("sandbox", "production"):
             return False
         if environment == "production" and rec.environment != "production":
             return False
-        if rec.review_status is not None and rec.review_status != "approved_by_reviewer":
+        if rec.review_status != "approved_by_reviewer":
+            return False
+        if rec.operation_id != op.id:
+            return False
+        if not rec.api_origin or rec.api_origin.rstrip("/") != DEFAULT_BASE_URL.rstrip("/"):
+            return False
+        if not rec.sanitized_artifact_digest:
+            return False
+        if (
+            scope_model != OrgScopeModel.COMPANY_GLOBAL_REFERENCE
+            and rec.org_scope_confidence != "confirmed_single_org"
+        ):
+            return False
+        if evidence_authority is not None:
+            if evidence_authority.verify_verification_record(rec, operation=op):
+                return False
+        elif require_signed_evidence:
             return False
         return (
             rec.kind in kinds
@@ -152,6 +186,12 @@ def validate_operation_activation(
 
     check_activation = op.enabled or require_enabled
     if check_activation:
+        if not allow_runtime_activation:
+            errors.append(
+                prefix
+                + "runtime operation activation is disabled in v0.3.0-alpha pending trusted "
+                "activation infrastructure (F36)"
+            )
         if op.risk == OperationRisk.UNKNOWN:
             errors.append(prefix + "unknown risk operation cannot be enabled")
         if not op.enabled:
@@ -175,8 +215,8 @@ def validate_operation_activation(
         if not live_records:
             errors.append(
                 prefix
-                + "enabled operation requires passing contract-bound live/sandbox "
-                "verification_evidence record"
+                + "enabled operation requires approved, contract-bound, scope-verified "
+                "live/sandbox verification_evidence record"
             )
         if op.risk in (OperationRisk.WRITE, OperationRisk.DESTRUCTIVE):
             if not (op.approval_required and op.sandbox_verified and op.readback_verified):
@@ -193,8 +233,8 @@ def validate_operation_activation(
             if not write_records:
                 errors.append(
                     prefix
-                    + "write/destructive enabled operation requires passing contract-bound "
-                    "sandbox-write-test or production-observed evidence"
+                    + "write/destructive enabled operation requires approved, contract-bound "
+                    "sandbox-write-test evidence (production-observed cannot substitute)"
                 )
 
     if op.verification_status in _LIVE_ENABLED_STATUSES:
@@ -206,7 +246,7 @@ def validate_operation_activation(
             errors.append(
                 prefix
                 + f"verification_status '{op.verification_status.value}' requires "
-                "passing contract-bound live/sandbox evidence in verification_evidence"
+                "approved contract-bound live/sandbox evidence in verification_evidence"
             )
 
     return errors

@@ -213,10 +213,10 @@
     "live_responses_observed": 42,
     "live_row_fields_sampled": 8,
     "full_contract_verified": 0,
-    "total_request_fields": 1413,
+    "total_request_fields": 1366,
     "total_response_fields": 2381,
     "total_response_unknown_presence_fields": 2136,
-    "operations_with_ambiguities": 11
+    "operations_with_ambiguities": 43
   },
   "operations": [
     {
@@ -237,8 +237,16 @@
       "request_field_count": 98,
       "response_field_count": 14,
       "response_unknown_presence_fields": 11,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 7,
+      "unresolved_ambiguities": [
+        "order.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "order.order_products.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "order.order_gifts.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "order.order_actions.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "order.order_consignments.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "successes.code: ambiguous leaf 'code' matches multiple table rows ['code', 'code']; marked uncertain",
+        "errors.code: ambiguous leaf 'code' matches multiple table rows ['code', 'code']; marked uncertain"
+      ]
     },
     {
       "operation_id": "order_export",
@@ -258,10 +266,18 @@
       "request_field_count": 21,
       "response_field_count": 157,
       "response_unknown_presence_fields": 155,
-      "unresolved_ambiguities_count": 2,
+      "unresolved_ambiguities_count": 21,
       "unresolved_ambiguities": [
         "begin_modified_on: present in official example without parameter-table row",
-        "end_modified_on: present in official example without parameter-table row"
+        "end_modified_on: present in official example without parameter-table row",
+        "order.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "order.order_products.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "order.order_products.batch_number: ambiguous leaf 'batch_number' matches multiple table rows ['batch_number', 'batch_number']; marked uncertain",
+        "order.order_products.sold_quant: ambiguous leaf 'sold_quant' matches multiple table rows ['sold_quant', 'sold_quant']; marked uncertain",
+        "order.order_products.margin_amount: ambiguous leaf 'margin_amount' matches multiple table rows ['margin_amount', 'margin_amount']; marked uncertain",
+        "order.order_products.margin_value: ambiguous leaf 'margin_value' matches multiple table rows ['margin_value', 'margin_value']; marked uncertain",
+        "order.order_products.margin_kind: ambiguous leaf 'margin_kind' matches multiple table rows ['margin_kind', 'margin_kind']; marked uncertain",
+        "order.order_products.details.batch_number: ambiguous leaf 'batch_number' matches multiple table rows ['batch_number', 'batch_number']; marked uncertain"
       ]
     },
     {
@@ -366,8 +382,11 @@
       "request_field_count": 62,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 2,
+      "unresolved_ambiguities": [
+        "return.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "return.return_products.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain"
+      ]
     },
     {
       "operation_id": "return_export",
@@ -387,8 +406,13 @@
       "request_field_count": 13,
       "response_field_count": 71,
       "response_unknown_presence_fields": 69,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 4,
+      "unresolved_ambiguities": [
+        "return.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "return.return_products.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "return.return_products.margin_kind: ambiguous leaf 'margin_kind' matches multiple table rows ['margin_kind', 'margin_kind']; marked uncertain",
+        "return.return_products.action_margins.margin_kind: ambiguous leaf 'margin_kind' matches multiple table rows ['margin_kind', 'margin_kind']; marked uncertain"
+      ]
     },
     {
       "operation_id": "visit_export",
@@ -452,8 +476,11 @@
       "request_field_count": 61,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 2,
+      "unresolved_ambiguities": [
+        "movement.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "movement.movement_items.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain"
+      ]
     },
     {
       "operation_id": "cross_organizational_movement_export",
@@ -473,7 +500,7 @@
       "request_field_count": 15,
       "response_field_count": 55,
       "response_unknown_presence_fields": 53,
-      "unresolved_ambiguities_count": 8,
+      "unresolved_ambiguities_count": 14,
       "unresolved_ambiguities": [
         "begin_from_date: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "end_from_date: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
@@ -482,7 +509,9 @@
         "begin_created_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "end_created_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "begin_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
-        "end_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)"
+        "end_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
+        "movement.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "movement.amount: ambiguous leaf 'amount' matches multiple table rows ['amount', 'amount']; marked uncertain"
       ]
     },
     {
@@ -524,8 +553,11 @@
       "request_field_count": 39,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 2,
+      "unresolved_ambiguities": [
+        "movement.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "movement.movement_items.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain"
+      ]
     },
     {
       "operation_id": "internal_movement_export",
@@ -545,7 +577,7 @@
       "request_field_count": 13,
       "response_field_count": 34,
       "response_unknown_presence_fields": 32,
-      "unresolved_ambiguities_count": 8,
+      "unresolved_ambiguities_count": 10,
       "unresolved_ambiguities": [
         "begin_from_movement_date: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "end_from_movement_date: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
@@ -554,7 +586,9 @@
         "begin_created_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "end_created_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "begin_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
-        "end_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)"
+        "end_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
+        "movement.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "movement.movement_items.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain"
       ]
     },
     {
@@ -575,8 +609,11 @@
       "request_field_count": 32,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 2,
+      "unresolved_ambiguities": [
+        "stocktaking.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "stocktaking.stocktaking_items.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain"
+      ]
     },
     {
       "operation_id": "stocktaking_export",
@@ -596,14 +633,16 @@
       "request_field_count": 11,
       "response_field_count": 38,
       "response_unknown_presence_fields": 36,
-      "unresolved_ambiguities_count": 6,
+      "unresolved_ambiguities_count": 8,
       "unresolved_ambiguities": [
         "begin_stocktaking_date: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "end_stocktaking_date: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "begin_created_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "end_created_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "begin_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
-        "end_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)"
+        "end_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
+        "stocktaking.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "stocktaking.stocktaking_items.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain"
       ]
     },
     {
@@ -624,8 +663,11 @@
       "request_field_count": 33,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 2,
+      "unresolved_ambiguities": [
+        "writeoff.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "writeoff.writeoff_items.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain"
+      ]
     },
     {
       "operation_id": "write_off_export",
@@ -645,14 +687,16 @@
       "request_field_count": 11,
       "response_field_count": 32,
       "response_unknown_presence_fields": 30,
-      "unresolved_ambiguities_count": 6,
+      "unresolved_ambiguities_count": 8,
       "unresolved_ambiguities": [
         "begin_writeoff_date: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "end_writeoff_date: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "begin_created_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "end_created_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "begin_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
-        "end_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)"
+        "end_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
+        "writeoff.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "writeoff.writeoff_items.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain"
       ]
     },
     {
@@ -673,8 +717,11 @@
       "request_field_count": 51,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 2,
+      "unresolved_ambiguities": [
+        "return.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "return.return_items.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain"
+      ]
     },
     {
       "operation_id": "return_to_suppliers_export",
@@ -694,8 +741,11 @@
       "request_field_count": 11,
       "response_field_count": 44,
       "response_unknown_presence_fields": 42,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 2,
+      "unresolved_ambiguities": [
+        "return.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "return.return_items.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain"
+      ]
     },
     {
       "operation_id": "receipts_to_warehouse_import",
@@ -715,8 +765,11 @@
       "request_field_count": 23,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 2,
+      "unresolved_ambiguities": [
+        "input.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "input.input_items.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain"
+      ]
     },
     {
       "operation_id": "receipts_to_warehouse_export",
@@ -736,14 +789,16 @@
       "request_field_count": 13,
       "response_field_count": 35,
       "response_unknown_presence_fields": 33,
-      "unresolved_ambiguities_count": 6,
+      "unresolved_ambiguities_count": 8,
       "unresolved_ambiguities": [
         "begin_input_date: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "end_input_date: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "begin_created_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "end_created_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "begin_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
-        "end_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)"
+        "end_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
+        "input.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "input.input_items.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain"
       ]
     },
     {
@@ -764,8 +819,11 @@
       "request_field_count": 49,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 2,
+      "unresolved_ambiguities": [
+        "purchase.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "purchase.purchase_items.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain"
+      ]
     },
     {
       "operation_id": "purchase_export",
@@ -785,14 +843,16 @@
       "request_field_count": 11,
       "response_field_count": 48,
       "response_unknown_presence_fields": 46,
-      "unresolved_ambiguities_count": 6,
+      "unresolved_ambiguities_count": 8,
       "unresolved_ambiguities": [
         "begin_purchase_date: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "end_purchase_date: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "begin_created_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "end_created_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "begin_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
-        "end_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)"
+        "end_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
+        "purchase.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "purchase.purchase_items.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain"
       ]
     },
     {
@@ -813,8 +873,15 @@
       "request_field_count": 31,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 6,
+      "unresolved_ambiguities": [
+        "extra_cost.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "extra_cost.amount: ambiguous leaf 'amount' matches multiple table rows ['amount', 'amount']; marked uncertain",
+        "extra_cost.vat_amount: ambiguous leaf 'vat_amount' matches multiple table rows ['vat_amount', 'vat_amount']; marked uncertain",
+        "extra_cost.extra_cost_items.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "extra_cost.extra_cost_items.amount: ambiguous leaf 'amount' matches multiple table rows ['amount', 'amount']; marked uncertain",
+        "extra_cost.extra_cost_items.vat_amount: ambiguous leaf 'vat_amount' matches multiple table rows ['vat_amount', 'vat_amount']; marked uncertain"
+      ]
     },
     {
       "operation_id": "extra_cost_export",
@@ -834,14 +901,18 @@
       "request_field_count": 9,
       "response_field_count": 32,
       "response_unknown_presence_fields": 30,
-      "unresolved_ambiguities_count": 6,
+      "unresolved_ambiguities_count": 12,
       "unresolved_ambiguities": [
         "extra_cost_begin_date: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "extra_cost_end_date: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "begin_created_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "end_created_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
         "begin_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
-        "end_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)"
+        "end_modified_on: param table says date(dd.mm.yyyy hh24:mi:ss) while example uses date(dd.mm.yyyy)",
+        "extra_cost.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "extra_cost.amount: ambiguous leaf 'amount' matches multiple table rows ['amount', 'amount']; marked uncertain",
+        "extra_cost.vat_amount: ambiguous leaf 'vat_amount' matches multiple table rows ['vat_amount', 'vat_amount']; marked uncertain",
+        "extra_cost.extra_cost_items.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain"
       ]
     },
     {
@@ -859,7 +930,7 @@
       "live_response_observed": false,
       "live_row_fields_sampled": false,
       "full_contract_verified": false,
-      "request_field_count": 38,
+      "request_field_count": 26,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
       "unresolved_ambiguities_count": 0,
@@ -1240,8 +1311,11 @@
       "request_field_count": 9,
       "response_field_count": 24,
       "response_unknown_presence_fields": 22,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 2,
+      "unresolved_ambiguities": [
+        "logistics.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain",
+        "logistics.deals.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id']; marked uncertain"
+      ]
     },
     {
       "operation_id": "logistics_attach_cash_register",
@@ -1324,8 +1398,11 @@
       "request_field_count": 15,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 2,
+      "unresolved_ambiguities": [
+        "book.note: ambiguous leaf 'note' matches multiple table rows ['note', 'note']; marked uncertain",
+        "book.items.note: ambiguous leaf 'note' matches multiple table rows ['note', 'note']; marked uncertain"
+      ]
     },
     {
       "operation_id": "inventory_import",
@@ -1342,11 +1419,16 @@
       "live_response_observed": false,
       "live_row_fields_sampled": false,
       "full_contract_verified": false,
-      "request_field_count": 32,
+      "request_field_count": 28,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 4,
+      "unresolved_ambiguities": [
+        "inventory.groups.group_code: nested field differs in parent path from table row 'groups[].group_code'; marked uncertain",
+        "inventory.groups.type_code: nested field differs in parent path from table row 'groups[].type_code'; marked uncertain",
+        "inventory.inventory_kinds.inventory_kind: nested field differs in parent path from table row 'inventory_kinds[].inventory_kind'; marked uncertain",
+        "inventory.sector_codes.sector_code: nested field differs in parent path from table row 'sector_codes[].sector_code'; marked uncertain"
+      ]
     },
     {
       "operation_id": "inventory",
@@ -1366,8 +1448,15 @@
       "request_field_count": 5,
       "response_field_count": 36,
       "response_unknown_presence_fields": 34,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 6,
+      "unresolved_ambiguities": [
+        "inventory.groups.group_id: nested field differs in parent path from table row 'groups[].group_id'; marked uncertain",
+        "inventory.groups.group_code: nested field differs in parent path from table row 'groups[].group_code'; marked uncertain",
+        "inventory.groups.type_id: nested field differs in parent path from table row 'groups[].type_id'; marked uncertain",
+        "inventory.groups.type_code: nested field differs in parent path from table row 'groups[].type_code'; marked uncertain",
+        "inventory.inventory_kinds.inventory_kind: nested field differs in parent path from table row 'inventory_kinds[].inventory_kind'; marked uncertain",
+        "inventory.sector_codes.sector_code: nested field differs in parent path from table row 'sector_codes[].sector_code'; marked uncertain"
+      ]
     },
     {
       "operation_id": "inventory_price_import",
@@ -1468,11 +1557,14 @@
       "live_response_observed": false,
       "live_row_fields_sampled": false,
       "full_contract_verified": false,
-      "request_field_count": 13,
+      "request_field_count": 11,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 2,
+      "unresolved_ambiguities": [
+        "service.groups.group_code: nested field differs in parent path from table row 'groups[].group_code'; marked uncertain",
+        "service.groups.type_code: nested field differs in parent path from table row 'groups[].type_code'; marked uncertain"
+      ]
     },
     {
       "operation_id": "service_export",
@@ -1492,8 +1584,13 @@
       "request_field_count": 5,
       "response_field_count": 20,
       "response_unknown_presence_fields": 18,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 4,
+      "unresolved_ambiguities": [
+        "service.groups.group_id: nested field differs in parent path from table row 'groups[].group_id'; marked uncertain",
+        "service.groups.group_code: nested field differs in parent path from table row 'groups[].group_code'; marked uncertain",
+        "service.groups.type_id: nested field differs in parent path from table row 'groups[].type_id'; marked uncertain",
+        "service.groups.type_code: nested field differs in parent path from table row 'groups[].type_code'; marked uncertain"
+      ]
     },
     {
       "operation_id": "product_group_import",
@@ -1510,11 +1607,20 @@
       "live_response_observed": false,
       "live_row_fields_sampled": false,
       "full_contract_verified": false,
-      "request_field_count": 14,
+      "request_field_count": 12,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 8,
+      "unresolved_ambiguities": [
+        "product_group.code: ambiguous leaf 'code' matches multiple table rows ['code', 'product_group_types[].code']; marked uncertain",
+        "product_group.name: ambiguous leaf 'name' matches multiple table rows ['name', 'product_group_types[].name']; marked uncertain",
+        "product_group.state: ambiguous leaf 'state' matches multiple table rows ['state', 'product_group_types[].state']; marked uncertain",
+        "product_group.product_group_types.product_type_id: nested field differs in parent path from table row 'product_group_types[].product_type_id'; marked uncertain",
+        "product_group.product_group_types.code: ambiguous leaf 'code' matches multiple table rows ['code', 'product_group_types[].code']; marked uncertain",
+        "product_group.product_group_types.name: ambiguous leaf 'name' matches multiple table rows ['name', 'product_group_types[].name']; marked uncertain",
+        "product_group.product_group_types.state: ambiguous leaf 'state' matches multiple table rows ['state', 'product_group_types[].state']; marked uncertain",
+        "product_group.product_group_types.order_no: nested field differs in parent path from table row 'product_group_types[].order_no'; marked uncertain"
+      ]
     },
     {
       "operation_id": "product_group",
@@ -1534,8 +1640,17 @@
       "request_field_count": 5,
       "response_field_count": 19,
       "response_unknown_presence_fields": 17,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 8,
+      "unresolved_ambiguities": [
+        "product_group.code: ambiguous leaf 'code' matches multiple table rows ['code', 'product_group_types[].code']; marked uncertain",
+        "product_group.name: ambiguous leaf 'name' matches multiple table rows ['name', 'product_group_types[].name']; marked uncertain",
+        "product_group.state: ambiguous leaf 'state' matches multiple table rows ['state', 'product_group_types[].state']; marked uncertain",
+        "product_group.product_group_types.product_type_id: nested field differs in parent path from table row 'product_group_types[].product_type_id'; marked uncertain",
+        "product_group.product_group_types.code: ambiguous leaf 'code' matches multiple table rows ['code', 'product_group_types[].code']; marked uncertain",
+        "product_group.product_group_types.name: ambiguous leaf 'name' matches multiple table rows ['name', 'product_group_types[].name']; marked uncertain",
+        "product_group.product_group_types.state: ambiguous leaf 'state' matches multiple table rows ['state', 'product_group_types[].state']; marked uncertain",
+        "product_group.product_group_types.order_no: nested field differs in parent path from table row 'product_group_types[].order_no'; marked uncertain"
+      ]
     },
     {
       "operation_id": "producers_import",
@@ -1615,11 +1730,22 @@
       "live_response_observed": false,
       "live_row_fields_sampled": false,
       "full_contract_verified": false,
-      "request_field_count": 63,
+      "request_field_count": 50,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 20,
+      "unresolved_ambiguities": [
+        "legal_person.code: ambiguous leaf 'code' matches multiple table rows ['code', 'delivery_addresses[].code']; marked uncertain",
+        "legal_person.state: ambiguous leaf 'state' matches multiple table rows ['state', 'bank_accounts[].state', 'delivery_addresses[].state']; marked uncertain",
+        "legal_person.latlng: ambiguous leaf 'latlng' matches multiple table rows ['latlng', 'delivery_addresses[].latlng']; marked uncertain",
+        "legal_person.groups.group_code: nested field differs in parent path from table row 'groups[].group_code'; marked uncertain",
+        "legal_person.groups.type_code: nested field differs in parent path from table row 'groups[].type_code'; marked uncertain",
+        "legal_person.bank_accounts.bank_account_id: nested field differs in parent path from table row 'bank_accounts[].bank_account_id'; marked uncertain",
+        "legal_person.bank_accounts.bank_account_code: nested field differs in parent path from table row 'bank_accounts[].bank_account_code'; marked uncertain",
+        "legal_person.bank_accounts.bank_account_name: nested field differs in parent path from table row 'bank_accounts[].bank_account_name'; marked uncertain",
+        "legal_person.bank_accounts.is_main: nested field differs in parent path from table row 'bank_accounts[].is_main'; marked uncertain",
+        "legal_person.bank_accounts.currency_code: nested field differs in parent path from table row 'bank_accounts[].currency_code'; marked uncertain"
+      ]
     },
     {
       "operation_id": "legal_person",
@@ -1639,8 +1765,19 @@
       "request_field_count": 9,
       "response_field_count": 64,
       "response_unknown_presence_fields": 62,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 26,
+      "unresolved_ambiguities": [
+        "rooms.room_code: nested field differs in parent path from table row 'rooms[].room_code'; marked uncertain",
+        "legal_person.code: ambiguous leaf 'code' matches multiple table rows ['code', 'delivery_addresses[].code']; marked uncertain",
+        "legal_person.state: ambiguous leaf 'state' matches multiple table rows ['state', 'bank_accounts[].state', 'delivery_addresses[].state']; marked uncertain",
+        "legal_person.latlng: ambiguous leaf 'latlng' matches multiple table rows ['latlng', 'delivery_addresses[].latlng']; marked uncertain",
+        "legal_person.groups.group_id: nested field differs in parent path from table row 'groups[].group_id'; marked uncertain",
+        "legal_person.groups.group_code: nested field differs in parent path from table row 'groups[].group_code'; marked uncertain",
+        "legal_person.groups.type_id: nested field differs in parent path from table row 'groups[].type_id'; marked uncertain",
+        "legal_person.groups.type_code: nested field differs in parent path from table row 'groups[].type_code'; marked uncertain",
+        "legal_person.bank_accounts.bank_account_id: nested field differs in parent path from table row 'bank_accounts[].bank_account_id'; marked uncertain",
+        "legal_person.bank_accounts.bank_account_code: nested field differs in parent path from table row 'bank_accounts[].bank_account_code'; marked uncertain"
+      ]
     },
     {
       "operation_id": "natural_persons_import",
@@ -1657,11 +1794,22 @@
       "live_response_observed": false,
       "live_row_fields_sampled": false,
       "full_contract_verified": false,
-      "request_field_count": 44,
+      "request_field_count": 38,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 11,
+      "unresolved_ambiguities": [
+        "natural_person.code: ambiguous leaf 'code' matches multiple table rows ['code', 'delivery_addresses[].code']; marked uncertain",
+        "natural_person.state: ambiguous leaf 'state' matches multiple table rows ['state', 'delivery_addresses[].state']; marked uncertain",
+        "natural_person.groups.group_code: nested field differs in parent path from table row 'groups[].group_code'; marked uncertain",
+        "natural_person.groups.type_code: nested field differs in parent path from table row 'groups[].type_code'; marked uncertain",
+        "natural_person.delivery_addresses.code: ambiguous leaf 'code' matches multiple table rows ['code', 'delivery_addresses[].code']; marked uncertain",
+        "natural_person.delivery_addresses.address_short: nested field differs in parent path from table row 'delivery_addresses[].address_short'; marked uncertain",
+        "natural_person.delivery_addresses.address_full: nested field differs in parent path from table row 'delivery_addresses[].address_full'; marked uncertain",
+        "natural_person.delivery_addresses.latlng: ambiguous leaf 'latlng' matches multiple table rows ['latlng', 'delivery_addresses[].latlng']; marked uncertain",
+        "natural_person.delivery_addresses.state: ambiguous leaf 'state' matches multiple table rows ['state', 'delivery_addresses[].state']; marked uncertain",
+        "natural_person.delivery_addresses.default_delivery_address: nested field differs in parent path from table row 'delivery_addresses[].default_delivery_address'; marked uncertain"
+      ]
     },
     {
       "operation_id": "natural_person",
@@ -1681,8 +1829,19 @@
       "request_field_count": 7,
       "response_field_count": 49,
       "response_unknown_presence_fields": 47,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 15,
+      "unresolved_ambiguities": [
+        "rooms.room_code: nested field differs in parent path from table row 'rooms[].room_code'; marked uncertain",
+        "natural_person.code: ambiguous leaf 'code' matches multiple table rows ['code', 'delivery_addresses[].code']; marked uncertain",
+        "natural_person.latlng: ambiguous leaf 'latlng' matches multiple table rows ['latlng', 'delivery_addresses[].latlng']; marked uncertain",
+        "natural_person.state: ambiguous leaf 'state' matches multiple table rows ['state', 'delivery_addresses[].state']; marked uncertain",
+        "natural_person.groups.group_code: nested field differs in parent path from table row 'groups[].group_code'; marked uncertain",
+        "natural_person.groups.type_code: nested field differs in parent path from table row 'groups[].type_code'; marked uncertain",
+        "natural_person.delivery_addresses.code: ambiguous leaf 'code' matches multiple table rows ['code', 'delivery_addresses[].code']; marked uncertain",
+        "natural_person.delivery_addresses.address_short: nested field differs in parent path from table row 'delivery_addresses[].address_short'; marked uncertain",
+        "natural_person.delivery_addresses.address_full: nested field differs in parent path from table row 'delivery_addresses[].address_full'; marked uncertain",
+        "natural_person.delivery_addresses.latlng: ambiguous leaf 'latlng' matches multiple table rows ['latlng', 'delivery_addresses[].latlng']; marked uncertain"
+      ]
     },
     {
       "operation_id": "persons_group_import",
@@ -1699,11 +1858,20 @@
       "live_response_observed": false,
       "live_row_fields_sampled": false,
       "full_contract_verified": false,
-      "request_field_count": 14,
+      "request_field_count": 12,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 8,
+      "unresolved_ambiguities": [
+        "person_group.code: ambiguous leaf 'code' matches multiple table rows ['code', 'person_group_types[].code']; marked uncertain",
+        "person_group.name: ambiguous leaf 'name' matches multiple table rows ['name', 'person_group_types[].name']; marked uncertain",
+        "person_group.state: ambiguous leaf 'state' matches multiple table rows ['state', 'person_group_types[].state']; marked uncertain",
+        "person_group.person_group_types.person_type_id: nested field differs in parent path from table row 'person_group_types[].person_type_id'; marked uncertain",
+        "person_group.person_group_types.code: ambiguous leaf 'code' matches multiple table rows ['code', 'person_group_types[].code']; marked uncertain",
+        "person_group.person_group_types.name: ambiguous leaf 'name' matches multiple table rows ['name', 'person_group_types[].name']; marked uncertain",
+        "person_group.person_group_types.state: ambiguous leaf 'state' matches multiple table rows ['state', 'person_group_types[].state']; marked uncertain",
+        "person_group.person_group_types.order_no: nested field differs in parent path from table row 'person_group_types[].order_no'; marked uncertain"
+      ]
     },
     {
       "operation_id": "persons_group_export",
@@ -1723,8 +1891,17 @@
       "request_field_count": 5,
       "response_field_count": 19,
       "response_unknown_presence_fields": 17,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 8,
+      "unresolved_ambiguities": [
+        "person_group.code: ambiguous leaf 'code' matches multiple table rows ['code', 'person_group_types[].code']; marked uncertain",
+        "person_group.name: ambiguous leaf 'name' matches multiple table rows ['name', 'person_group_types[].name']; marked uncertain",
+        "person_group.state: ambiguous leaf 'state' matches multiple table rows ['state', 'person_group_types[].state']; marked uncertain",
+        "person_group.person_group_types.person_type_id: nested field differs in parent path from table row 'person_group_types[].person_type_id'; marked uncertain",
+        "person_group.person_group_types.code: ambiguous leaf 'code' matches multiple table rows ['code', 'person_group_types[].code']; marked uncertain",
+        "person_group.person_group_types.name: ambiguous leaf 'name' matches multiple table rows ['name', 'person_group_types[].name']; marked uncertain",
+        "person_group.person_group_types.state: ambiguous leaf 'state' matches multiple table rows ['state', 'person_group_types[].state']; marked uncertain",
+        "person_group.person_group_types.order_no: nested field differs in parent path from table row 'person_group_types[].order_no'; marked uncertain"
+      ]
     },
     {
       "operation_id": "workspaces_import",
@@ -1783,11 +1960,14 @@
       "live_response_observed": false,
       "live_row_fields_sampled": false,
       "full_contract_verified": false,
-      "request_field_count": 14,
+      "request_field_count": 12,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 2,
+      "unresolved_ambiguities": [
+        "robot.rooms.room_code: nested field differs in parent path from table row 'rooms[].room_code'; marked uncertain",
+        "robot.roles.role_id: nested field differs in parent path from table row 'roles[].role_id'; marked uncertain"
+      ]
     },
     {
       "operation_id": "robot_export",
@@ -1807,8 +1987,15 @@
       "request_field_count": 6,
       "response_field_count": 23,
       "response_unknown_presence_fields": 21,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 6,
+      "unresolved_ambiguities": [
+        "robot.rooms.room_id: nested field differs in parent path from table row 'rooms[].room_id'; marked uncertain",
+        "robot.rooms.room_name: nested field differs in parent path from table row 'rooms[].room_name'; marked uncertain",
+        "robot.rooms.room_code: nested field differs in parent path from table row 'rooms[].room_code'; marked uncertain",
+        "robot.rooms.room_type_code: nested field differs in parent path from table row 'rooms[].room_type_code'; marked uncertain",
+        "robot.roles.role_id: nested field differs in parent path from table row 'roles[].role_id'; marked uncertain",
+        "robot.roles.role_name: nested field differs in parent path from table row 'roles[].role_name'; marked uncertain"
+      ]
     },
     {
       "operation_id": "contract_import",
@@ -1825,11 +2012,20 @@
       "live_response_observed": false,
       "live_row_fields_sampled": false,
       "full_contract_verified": false,
-      "request_field_count": 40,
+      "request_field_count": 36,
       "response_field_count": 12,
       "response_unknown_presence_fields": 9,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 8,
+      "unresolved_ambiguities": [
+        "contract.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'sub_contracts[].external_id']; marked uncertain",
+        "contract.expiry_date: ambiguous leaf 'expiry_date' matches multiple table rows ['expiry_date', 'sub_contracts[].expiry_date']; marked uncertain",
+        "contract.sub_contracts.sub_contract_id: nested field differs in parent path from table row 'sub_contracts[].sub_contract_id'; marked uncertain",
+        "contract.sub_contracts.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'sub_contracts[].external_id']; marked uncertain",
+        "contract.sub_contracts.sub_contract_date: nested field differs in parent path from table row 'sub_contracts[].sub_contract_date'; marked uncertain",
+        "contract.sub_contracts.sub_contract_number: nested field differs in parent path from table row 'sub_contracts[].sub_contract_number'; marked uncertain",
+        "contract.sub_contracts.amount: nested field differs in parent path from table row 'sub_contracts[].amount'; marked uncertain",
+        "contract.sub_contracts.expiry_date: ambiguous leaf 'expiry_date' matches multiple table rows ['expiry_date', 'sub_contracts[].expiry_date']; marked uncertain"
+      ]
     },
     {
       "operation_id": "contract",
@@ -1849,8 +2045,16 @@
       "request_field_count": 12,
       "response_field_count": 44,
       "response_unknown_presence_fields": 42,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 7,
+      "unresolved_ambiguities": [
+        "filial_codes.filial_code: ambiguous leaf 'filial_code' matches multiple table rows ['filial_codes[].filial_code', 'filial_code']; marked uncertain",
+        "contract.expiry_date: ambiguous leaf 'expiry_date' matches multiple table rows ['expiry_date', 'sub_contracts[].expiry_date']; marked uncertain",
+        "contract.sub_contracts.sub_contract_id: nested field differs in parent path from table row 'sub_contracts[].sub_contract_id'; marked uncertain",
+        "contract.sub_contracts.sub_contract_date: nested field differs in parent path from table row 'sub_contracts[].sub_contract_date'; marked uncertain",
+        "contract.sub_contracts.sub_contract_number: nested field differs in parent path from table row 'sub_contracts[].sub_contract_number'; marked uncertain",
+        "contract.sub_contracts.amount: nested field differs in parent path from table row 'sub_contracts[].amount'; marked uncertain",
+        "contract.sub_contracts.expiry_date: ambiguous leaf 'expiry_date' matches multiple table rows ['expiry_date', 'sub_contracts[].expiry_date']; marked uncertain"
+      ]
     },
     {
       "operation_id": "return_reason_import",
@@ -2254,8 +2458,11 @@
       "request_field_count": 2,
       "response_field_count": 51,
       "response_unknown_presence_fields": 49,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 2,
+      "unresolved_ambiguities": [
+        "actions.calc_kind: ambiguous leaf 'calc_kind' matches multiple table rows ['calc_kind', 'calc_kind']; marked uncertain",
+        "actions.conditions.rules.calc_kind: ambiguous leaf 'calc_kind' matches multiple table rows ['calc_kind', 'calc_kind']; marked uncertain"
+      ]
     },
     {
       "operation_id": "v2_reconciliation_act_export",
@@ -2317,8 +2524,19 @@
       "request_field_count": 19,
       "response_field_count": 152,
       "response_unknown_presence_fields": 149,
-      "unresolved_ambiguities_count": 0,
-      "unresolved_ambiguities": []
+      "unresolved_ambiguities_count": 25,
+      "unresolved_ambiguities": [
+        "order.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id', 'external_id']; marked uncertain",
+        "order.order_products.external_id: ambiguous leaf 'external_id' matches multiple table rows ['external_id', 'external_id', 'external_id']; marked uncertain",
+        "order.order_products.margin_amount: ambiguous leaf 'margin_amount' matches multiple table rows ['margin_amount', 'margin_amount']; marked uncertain",
+        "order.order_products.margin_value: ambiguous leaf 'margin_value' matches multiple table rows ['margin_value', 'margin_value']; marked uncertain",
+        "order.order_products.margin_kind: ambiguous leaf 'margin_kind' matches multiple table rows ['margin_kind', 'margin_kind']; marked uncertain",
+        "order.order_products.expiry_date: ambiguous leaf 'expiry_date' matches multiple table rows ['expiry_date', 'expiry_date']; marked uncertain",
+        "order.order_products.card_code: ambiguous leaf 'card_code' matches multiple table rows ['card_code', 'card_code']; marked uncertain",
+        "order.order_products.batch_number: ambiguous leaf 'batch_number' matches multiple table rows ['batch_number', 'batch_number']; marked uncertain",
+        "order.order_products.sold_quant: ambiguous leaf 'sold_quant' matches multiple table rows ['sold_quant', 'sold_quant']; marked uncertain",
+        "order.order_products.details.expiry_date: ambiguous leaf 'expiry_date' matches multiple table rows ['expiry_date', 'expiry_date']; marked uncertain"
+      ]
     },
     {
       "operation_id": "staff_export",

@@ -168,3 +168,110 @@ def test_inspect_environment_never_exposes_secret_values() -> None:
     assert "syn_secret_user" not in str(diag)
     assert "99999" not in str(diag)
     assert "SYN-CODE-77" not in str(diag)
+
+
+def test_inspect_environment_sanitizes_diagnostic_url_pr1_t0() -> None:
+    diag = inspect_environment(
+        {
+            "SMARTUP_BASE_URL": "https://syn_user:syn_pass@app-api.smartup.online/b/x?token=sec",
+        }
+    )
+    assert diag["base_url"] == "<redacted_invalid_or_disallowed_url>"
+    assert "syn_user" not in str(diag)
+    assert "syn_pass" not in str(diag)
+    assert "token=sec" not in str(diag)
+
+    ok_diag = inspect_environment({"SMARTUP_BASE_URL": "https://app-api.smartup.online"})
+    assert ok_diag["base_url"] == "https://app-api.smartup.online"
+
+
+def test_basic_auth_preserves_password_whitespace_pr1_t1() -> None:
+    env = {
+        "SMARTUP_USERNAME": "syn_user",
+        "SMARTUP_PASSWORD": " syn_password ",
+        "SMARTUP_FILIAL_ID": "SYN-F1",
+        "SMARTUP_LIVE_TESTS": "1",
+        "SMARTUP_AUTH_MODE": "basic",
+    }
+    cfg = load_runtime_config(env)
+    expected = base64.b64encode(b"syn_user: syn_password ").decode("ascii")
+    assert cfg.build_headers(project_code="trade")["Authorization"] == f"Basic {expected}"
+
+
+def test_live_authorization_boundary_enforces_scope_expiry_and_revocation_f32() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from smartup.auth import LiveAuthorizationBoundary
+
+    now = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
+    boundary = LiveAuthorizationBoundary.from_bootstrap_secret(
+        issuer_id="ops-auth-boundary",
+        signing_key=b"live-boundary-secret-32-bytes!!",
+        authorized_operators={"admin-sec"},
+    )
+    with pytest.raises(SecurityError, match="not authorized"):
+        boundary.issue_authorization(
+            authorization_id="auth-0",
+            nonce="n-0",
+            operator_id="arbitrary-agent",
+            environment="sandbox",
+            api_origin="https://app-api.smartup.online",
+            filial_id="101",
+            isolation_confirmed=True,
+            now=now,
+        )
+    with pytest.raises(SecurityError, match="isolation_confirmed"):
+        boundary.issue_authorization(
+            authorization_id="auth-0",
+            nonce="n-0",
+            operator_id="admin-sec",
+            environment="sandbox",
+            api_origin="https://app-api.smartup.online",
+            filial_id="101",
+            isolation_confirmed=False,
+            now=now,
+        )
+
+    auth = boundary.issue_authorization(
+        authorization_id="auth-1",
+        nonce="n-1",
+        operator_id="admin-sec",
+        environment="sandbox",
+        api_origin="https://app-api.smartup.online",
+        filial_id="101",
+        isolation_confirmed=True,
+        ttl_seconds=300,
+        now=now,
+    )
+    boundary.verify_authorization(
+        auth,
+        environment="sandbox",
+        api_origin="https://app-api.smartup.online",
+        filial_id="101",
+        now=now + timedelta(seconds=60),
+    )
+    with pytest.raises(SecurityError, match="organization scope mismatch"):
+        boundary.verify_authorization(
+            auth,
+            environment="sandbox",
+            api_origin="https://app-api.smartup.online",
+            filial_id="999",
+            now=now,
+        )
+    with pytest.raises(SecurityError, match="expired"):
+        boundary.verify_authorization(
+            auth,
+            environment="sandbox",
+            api_origin="https://app-api.smartup.online",
+            filial_id="101",
+            now=now + timedelta(minutes=10),
+        )
+    boundary.revoke_authorization("auth-1")
+    with pytest.raises(SecurityError, match="revoked"):
+        boundary.verify_authorization(
+            auth,
+            environment="sandbox",
+            api_origin="https://app-api.smartup.online",
+            filial_id="101",
+            now=now,
+        )

@@ -23,9 +23,7 @@ from smartup.auth import AuthConfigurationError, inspect_environment, load_runti
 from smartup.catalog import load_catalog
 from smartup.read_verifier import (
     EndpointCheckResult,
-    OrgScopeSuspensionError,
     VerificationOutcome,
-    clear_org_scope_suspension,
     load_org_scope_incident,
     run_read_verification,
 )
@@ -84,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--ops",
-        nargs="*",
+        nargs="+",
         default=None,
         help="Optional subset of read operation IDs to check (e.g., price_type room)",
     )
@@ -132,17 +130,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if not (incident and incident.get("suspended")) else 2
 
     if args.clear_incident:
-        try:
-            updated = clear_org_scope_suspension(
-                operator_id=args.operator_id,
-                review_note=args.review_note,
-                isolation_confirmed=bool(args.confirm_isolation),
-            )
-            print(json.dumps(updated, indent=2))
-            return 0
-        except OrgScopeSuspensionError as exc:
-            print(f"Blocked: {exc}", file=sys.stderr)
-            return 2
+        print(
+            "Blocked: F21 incident suspension cannot be cleared via CLI boolean/operator flags "
+            "without trusted LiveAuthorizationBoundary clearance infrastructure (F32).",
+            file=sys.stderr,
+        )
+        return 2
 
     if args.check_env or not args.run:
         diag = inspect_environment()
@@ -175,16 +168,39 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Blocked: {exc}", file=sys.stderr)
         return 2
 
+    from datetime import UTC, datetime
+
+    from smartup.catalog import compute_operation_contract_hash
+    from smartup.evidence import compute_schema_component_hash
+
+    exec_ts = datetime.now(UTC).isoformat()
+    ops_by_id = {op.id: op for op in catalog.operations}
+    serialized_results = []
+    for r in results:
+        entry = r.to_dict()
+        op_spec = ops_by_id.get(r.operation_id)
+        if op_spec is not None:
+            entry["executed_at_utc"] = exec_ts
+            entry["request_contract_hash"] = compute_schema_component_hash(op_spec.request_schema)
+            entry["response_contract_hash"] = compute_schema_component_hash(
+                op_spec.response_schema
+            )
+            entry["operation_contract_hash"] = compute_operation_contract_hash(op_spec)
+        serialized_results.append(entry)
+
     summary = {
         outcome.value: sum(r.outcome == outcome for r in results)
         for outcome in VerificationOutcome
     }
     report = {
+        "executed_at_utc": exec_ts,
+        "api_origin": config.base_url,
+        "source_doc_revision": catalog.official_docs_release,
         "environment": config.environment,
         "auth_mode": config.auth_mode.value,
         "project_code_strategy": args.project_code_strategy,
         "summary": summary,
-        "results": [r.to_dict() for r in results],
+        "results": serialized_results,
     }
 
     if args.output is not None:

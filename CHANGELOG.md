@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning prerelease tags.
 
+## [0.3.0-alpha] - Phase 0.3 (Final Foundation Acceptance & Public Alpha Preparation)
+
+### Added, Hardened & Fixed
+- **F31 (`src/smartup/read_verifier.py`, `.github/workflows/ci.yml`):** Replaced Unix-only `fcntl` with cross-platform stdlib SQLite `BEGIN IMMEDIATE` incident locking, enforced `0o600` POSIX permissions and corrupt-state fail-closed loading, and added an OS CI matrix (`ubuntu-latest`, `windows-latest`, `macos-latest`) testing both source checkouts and clean installed wheels.
+- **F32 (`src/smartup/auth.py`, `src/smartup/read_verifier.py`, `tools/verify_reads.py`):** Separated local incident state from `LiveAuthorizationBoundary` / signed `LiveVerificationAuthorization` bound to environment, API origin, and `filial_id`, added `SharedIncidentStateStore`, prevented path-override bypasses and CLI boolean clearing, and disabled default live execution in `v0.3.0-alpha`.
+- **F33 (`src/smartup/evidence.py`, `catalog/verification_evidence.json`, `tools/verify_reads.py`):** Separated execution-time contract hashes from subsequent offline catalog revalidation, stopped using file `mtime` as authoritative execution time, preserved all `54` Phase 0.2.1 captures as `historical_unbound` (`executed_at="unrecorded_historical"`), and blocked unbound observations from enabling execution.
+- **F34 (`src/smartup/security.py`):** Fixed `assert_operation_allowed()` to require `allow_writes AND write_transport_enabled`, `TrustedApprovalBoundary`, `TrustedEvidenceAuthority`, and every bound field (`project_code`, `filial_id`, `contract_hash`, `http_method`, `path`, `nonce`) without optional bypasses; write transport remains disabled.
+- **F35 (`src/smartup/auth.py`, `src/smartup/contracts.py`, `src/smartup/read_verifier.py`, `tools/verify_reads.py`):** Verified and resolved all `11` PR `#1` CodeRabbit threads (URL credential stripping, Basic Auth password preservation, float quota extraction, non-fabricated HTTP `429` quota, scalar/required `limits` envelope checks, `--ops nargs='+'`) with dedicated regression tests.
+- **F36 (`src/smartup/evidence.py`, `src/smartup/catalog.py`, `src/smartup/security.py`):** Added HMAC-signed `TrustedEvidenceAuthority`, failed closed on missing `review_status`, cross-operation IDs, unknown org scope on org-sensitive ops, and `production-observed` replacing `sandbox-write-test`, and disabled runtime activation (`ALPHA_RUNTIME_ACTIVATION_ENABLED = False`).
+- **F37 (`tools/reconcile_catalog.py`, `catalog/catalog.json`, `NOTICE`, `docs/en/licensing-and-provenance.md`):** Removed verbatim HTML-stripped vendor prose from `FieldSummary.notes`, marked `258` ambiguous-leaf/parent-mismatched fields as `uncertain` instead of guessing wrong table rows, and added explicit licensing attribution boundaries.
+- **Usability (`skills/smartup-api/references/quickstart.md`, `README.md`):** Added a 7-step offline quick-start guide and conservative AI platform compatibility matrix.
+
 ## [0.3.0-alpha] - Phase 0.2.2 (Organization Isolation, Contract Accuracy & Hardening)
 
 ### Added & Changed

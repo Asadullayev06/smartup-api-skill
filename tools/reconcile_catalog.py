@@ -127,9 +127,12 @@ def _extract_enums(desc: str) -> list[str] | None:
     return codes if len(codes) >= 2 else None
 
 
-def _extract_section_params(ep: dict[str, Any], target_kind: str) -> dict[str, dict[str, Any]]:
-    """Extract parameter table rows keyed by leaf/qualified name plus ignored-by-server flag."""
-    result: dict[str, dict[str, Any]] = {}
+def _extract_section_params(
+    ep: dict[str, Any], target_kind: str
+) -> tuple[dict[str, dict[str, Any]], dict[str, list[dict[str, Any]]]]:
+    """Extract parameter table rows keyed by exact path plus leaf-collision index (F37)."""
+    exact: dict[str, dict[str, Any]] = {}
+    by_leaf: dict[str, list[dict[str, Any]]] = {}
     for sec in ep.get("sections", []):
         title = (sec.get("title") or "").lower()
         if target_kind == "request" and "request parameter" not in title:
@@ -147,18 +150,38 @@ def _extract_section_params(ep: dict[str, Any], target_kind: str) -> dict[str, d
                     raw_name = str(row.get("name", "")).strip()
                     if not raw_name:
                         continue
+                    raw_desc = _strip_html(row.get("h"))
+                    enums = _extract_enums(raw_desc) if raw_desc else None
                     entry = {
                         "raw_name": raw_name,
                         "type": row.get("type"),
                         "req": row.get("req"),
-                        "desc": _strip_html(row.get("h")),
+                        "enums": enums,
                         "ignored_by_server": ignored_next,
                     }
-                    result[raw_name] = entry
-                    if "." in raw_name:
-                        leaf = raw_name.split(".")[-1]
-                        result.setdefault(leaf, entry)
-    return result
+                    exact[raw_name] = entry
+                    leaf = raw_name.split(".")[-1]
+                    by_leaf.setdefault(leaf, []).append(entry)
+    return exact, by_leaf
+
+
+def _original_technical_note(
+    param_info: dict[str, Any] | None,
+    *,
+    is_request: bool,
+    provenance: str,
+) -> str | None:
+    """Build original technical contract note without redistributing vendor prose (F37)."""
+    parts: list[str] = []
+    if provenance == "ambiguous_leaf_match_uncertain":
+        parts.append("Ambiguous parameter-table match; semantics marked uncertain.")
+    if param_info:
+        if is_request and param_info.get("ignored_by_server"):
+            parts.append("Documented as ignored by server in request body.")
+        enums = param_info.get("enums")
+        if enums:
+            parts.append("Documented enum codes: " + ", ".join(enums) + ".")
+    return " ".join(parts) if parts else None
 
 
 def _req_str(
@@ -187,10 +210,53 @@ def _req_str(
     return "unknown"
 
 
+def _resolve_param_row(
+    name: str,
+    dotted: str,
+    exact_map: dict[str, dict[str, Any]],
+    leaf_index: dict[str, list[dict[str, Any]]],
+    unknown_notes: list[str],
+) -> tuple[dict[str, Any] | None, str, str]:
+    """Resolve parameter metadata unambiguously without leaf collision false positives (F37)."""
+    if dotted in exact_map:
+        return exact_map[dotted], "official_table_and_example", "source_verified"
+
+    cands = leaf_index.get(name, [])
+    if len(cands) == 1:
+        only = cands[0]
+        raw_name = only["raw_name"]
+        if raw_name == dotted or dotted.endswith(f".{raw_name}"):
+            return only, "official_table_and_example", "source_verified"
+        if "." not in raw_name and "." in dotted:
+            # Flat table row matching a nested field without explicit parent path -> uncertain
+            unknown_notes.append(
+                f"{dotted}: nested field matches unprefixed table row '{raw_name}' "
+                "by leaf only; marked uncertain"
+            )
+            return None, "ambiguous_leaf_match_uncertain", "uncertain"
+        unknown_notes.append(
+            f"{dotted}: nested field parent differs from table row '{raw_name}'; "
+            "marked uncertain"
+        )
+        return None, "ambiguous_leaf_match_uncertain", "uncertain"
+
+    if len(cands) > 1:
+        cand_names = [c["raw_name"] for c in cands]
+        unknown_notes.append(
+            f"{dotted}: ambiguous leaf '{name}' matches rows {cand_names}; marked uncertain"
+        )
+        return None, "ambiguous_leaf_match_uncertain", "uncertain"
+
+    if name not in ("limits", "successes", "errors", "(root)"):
+        unknown_notes.append(f"{dotted}: present in official example without parameter-table row")
+    return None, "official_example_only", "example_verified"
+
+
 def _build_field_from_example(
     name: str,
     val: Any,
-    param_map: dict[str, dict[str, Any]],
+    exact_map: dict[str, dict[str, Any]],
+    leaf_index: dict[str, list[dict[str, Any]]],
     *,
     op: OperationSpec,
     is_request: bool,
@@ -199,23 +265,22 @@ def _build_field_from_example(
     is_top_level: bool = False,
 ) -> FieldSummary:
     dotted = f"{path_prefix}.{name}" if path_prefix else name
-    param_info = param_map.get(dotted) or param_map.get(name)
-    provenance = "official_table_and_example" if param_info else "official_example_only"
-    confidence = "source_verified" if param_info else "example_verified"
-    if not param_info and name not in ("limits", "successes", "errors", "(root)"):
-        unknown_notes.append(f"{dotted}: present in official example without parameter-table row")
+    param_info, provenance, confidence = _resolve_param_row(
+        name, dotted, exact_map, leaf_index, unknown_notes
+    )
 
     raw_type = param_info["type"] if param_info else None
-    desc = param_info["desc"] if param_info else None
     raw_req = param_info.get("req") if param_info else None
     ignored = bool(param_info.get("ignored_by_server")) if param_info else None
+    note_txt = _original_technical_note(param_info, is_request=is_request, provenance=provenance)
 
     if isinstance(val, dict):
         children = [
             _build_field_from_example(
                 k,
                 v,
-                param_map,
+                exact_map,
+                leaf_index,
                 op=op,
                 is_request=is_request,
                 path_prefix="" if name == "(root)" else dotted,
@@ -243,7 +308,7 @@ def _build_field_from_example(
             verification_confidence=confidence,
             ignored_by_server=ignored if is_request and ignored else None,
             children=children,
-            notes=desc or None,
+            notes=note_txt,
         )
 
     if isinstance(val, list):
@@ -270,7 +335,8 @@ def _build_field_from_example(
                 child_fs = _build_field_from_example(
                     ek,
                     ev,
-                    param_map,
+                    exact_map,
+                    leaf_index,
                     op=op,
                     is_request=is_request,
                     path_prefix="" if name == "(root)" else dotted,
@@ -340,7 +406,7 @@ def _build_field_from_example(
             ignored_by_server=ignored if is_request and ignored else None,
             children=children_list,
             items=items_spec,
-            notes=desc or None,
+            notes=note_txt,
         )
 
     # Scalar field
@@ -439,7 +505,7 @@ def _build_field_from_example(
     nullable_val: bool | None
     nullable_val = False if req == "required" or is_limits_counter else None
 
-    enums = _extract_enums(desc) if desc else None
+    enums = param_info.get("enums") if param_info else None
 
     return FieldSummary(
         name=name,
@@ -455,13 +521,13 @@ def _build_field_from_example(
         wire_spec=wire_spec,
         enum=enums,
         precision="decimal" if biz_type == "decimal" else None,
-        notes=desc or None,
+        notes=note_txt,
     )
 
 
 def _reconcile_operation(op: OperationSpec, ep: dict[str, Any]) -> OperationSpec:
-    req_param_map = _extract_section_params(ep, "request")
-    resp_param_map = _extract_section_params(ep, "response")
+    req_exact, req_leaf = _extract_section_params(ep, "request")
+    resp_exact, resp_leaf = _extract_section_params(ep, "response")
 
     ex_req = json.loads(ep["examples"]["request"]["text"])
     ex_resp = json.loads(ep["examples"]["response"][0]["text"])
@@ -474,7 +540,8 @@ def _reconcile_operation(op: OperationSpec, ep: dict[str, Any]) -> OperationSpec
             _build_field_from_example(
                 "(root)",
                 ex_req,
-                req_param_map,
+                req_exact,
+                req_leaf,
                 op=op,
                 is_request=True,
                 path_prefix="",
@@ -488,7 +555,8 @@ def _reconcile_operation(op: OperationSpec, ep: dict[str, Any]) -> OperationSpec
             _build_field_from_example(
                 k,
                 v,
-                req_param_map,
+                req_exact,
+                req_leaf,
                 op=op,
                 is_request=True,
                 path_prefix="",
@@ -497,14 +565,13 @@ def _reconcile_operation(op: OperationSpec, ep: dict[str, Any]) -> OperationSpec
             )
             for k, v in ex_req.items()
         ]
-        # Append documented request params missing from official example
+        # Append documented top-level request params missing from official example
         seen_names = {f.name for f in req_fields}
-        # Only add top-level / un-prefixed table rows not already present anywhere in ex_req
         ex_req_flat = set(seen_names)
         for f in req_fields:
             if f.children:
                 ex_req_flat.update(c.name for c in f.children)
-        for p_name, p_info in req_param_map.items():
+        for p_name, p_info in req_exact.items():
             if "." in p_name or p_name in ex_req_flat or p_name in seen_names:
                 continue
             doc_t = _normalize_doc_type(p_info["type"])
@@ -532,8 +599,10 @@ def _reconcile_operation(op: OperationSpec, ep: dict[str, Any]) -> OperationSpec
                     provenance="official_table_only",
                     verification_confidence="source_verified",
                     ignored_by_server=True if p_info.get("ignored_by_server") else None,
-                    enum=_extract_enums(p_info["desc"]) if p_info.get("desc") else None,
-                    notes=p_info["desc"] or None,
+                    enum=p_info.get("enums"),
+                    notes=_original_technical_note(
+                        p_info, is_request=True, provenance="official_table_only"
+                    ),
                 )
             )
             seen_names.add(p_name)
@@ -550,7 +619,8 @@ def _reconcile_operation(op: OperationSpec, ep: dict[str, Any]) -> OperationSpec
         _build_field_from_example(
             k,
             v,
-            resp_param_map,
+            resp_exact,
+            resp_leaf,
             op=op,
             is_request=False,
             path_prefix="",

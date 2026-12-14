@@ -356,10 +356,15 @@ def validate_response_contract(
             strict_nullability=strict_nullability,
         )
 
-    if operation.response_schema.has_limits_object is True and "limits" in payload:
-        limits = payload["limits"]
-        if not isinstance(limits, dict):
-            errors.append(f"limits: expected object, got {type(limits).__name__}")
+    if operation.response_schema.has_limits_object is True:
+        if "limits" not in payload:
+            msg = "limits: missing required limits object"
+            if not any(e.startswith("limits:") for e in errors):
+                errors.append(msg)
+        else:
+            limits = payload["limits"]
+            if not isinstance(limits, dict):
+                errors.append(f"limits: expected object, got {type(limits).__name__}")
 
     envelope_valid = len(errors) == 0
 

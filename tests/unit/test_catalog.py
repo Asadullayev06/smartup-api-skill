@@ -36,6 +36,11 @@ def _passing_read_evidence(op: dict) -> dict:
         "fixture_hash": "sha256:synthetic",
         "contract_hash": compute_operation_contract_hash(op),
         "base_url": "https://app-api.smartup.online",
+        "operation_id": op["id"],
+        "api_origin": "https://app-api.smartup.online",
+        "sanitized_artifact_digest": "a" * 64,
+        "org_scope_confidence": "confirmed_single_org",
+        "review_status": "approved_by_reviewer",
     }
     rec["evidence_hash"] = compute_verification_evidence_hash(rec)
     return rec
@@ -52,15 +57,24 @@ def _passing_write_evidence(op: dict) -> dict:
         "fixture_hash": "sha256:synthetic",
         "contract_hash": compute_operation_contract_hash(op),
         "base_url": "https://app-api.smartup.online",
+        "operation_id": op["id"],
+        "api_origin": "https://app-api.smartup.online",
+        "sanitized_artifact_digest": "b" * 64,
+        "org_scope_confidence": "confirmed_single_org",
+        "review_status": "approved_by_reviewer",
     }
     rec["evidence_hash"] = compute_verification_evidence_hash(rec)
     return rec
 
 
 def test_canonical_catalog_valid() -> None:
+    from smartup.catalog import ALPHA_RUNTIME_ACTIVATION_ENABLED
+
+    assert ALPHA_RUNTIME_ACTIVATION_ENABLED is False
     assert validate_catalog_file(CANONICAL_CATALOG) == []
     doc = load_catalog(CANONICAL_CATALOG)
     assert len(doc.operations) == 98
+    assert all(not op.enabled for op in doc.operations)
 
 
 def test_packaged_catalog_loading_without_path_f06() -> None:
@@ -112,7 +126,28 @@ def test_enabled_read_requires_contract_bound_live_evidence_f05() -> None:
     read_op["verification_evidence"] = [unbound]
     assert validate_catalog_data(cat)
 
-    # Properly bound evidence passes
+    # F36: Missing review_status (None) must fail closed
+    missing_review = _passing_read_evidence(read_op)
+    missing_review.pop("review_status")
+    missing_review["evidence_hash"] = compute_verification_evidence_hash(missing_review)
+    read_op["verification_evidence"] = [missing_review]
+    assert validate_catalog_data(cat)
+
+    # F36: Cross-operation evidence reuse must fail
+    wrong_op = _passing_read_evidence(read_op)
+    wrong_op["operation_id"] = "price_type" if read_op["id"] != "price_type" else "room"
+    wrong_op["evidence_hash"] = compute_verification_evidence_hash(wrong_op)
+    read_op["verification_evidence"] = [wrong_op]
+    assert any("cross-operation" in e for e in validate_catalog_data(cat))
+
+    # F36: Unknown org scope on org-sensitive read must fail
+    unknown_scope = _passing_read_evidence(read_op)
+    unknown_scope["org_scope_confidence"] = "header_only_unverified"
+    unknown_scope["evidence_hash"] = compute_verification_evidence_hash(unknown_scope)
+    read_op["verification_evidence"] = [unknown_scope]
+    assert validate_catalog_data(cat)
+
+    # Properly bound, approved, scope-verified evidence passes catalog governance
     read_op["verification_evidence"] = [_passing_read_evidence(read_op)]
     assert validate_catalog_data(cat) == []
 
@@ -132,6 +167,16 @@ def test_enabled_write_requires_controls_and_sandbox_evidence() -> None:
 
     write_op["sandbox_verified"] = True
     write_op["readback_verified"] = True
+
+    # F36: production-observed cannot substitute for mandatory sandbox-write-test
+    prod_only = _passing_write_evidence(write_op)
+    prod_only["kind"] = "production-observed"
+    prod_only["environment"] = "production"
+    prod_only["evidence_hash"] = compute_verification_evidence_hash(prod_only)
+    write_op["verification_evidence"] = [prod_only]
+    assert any("sandbox-write-test" in e for e in validate_catalog_data(cat))
+
+    write_op["verification_evidence"] = [_passing_write_evidence(write_op)]
     assert validate_catalog_data(cat) == []
 
 

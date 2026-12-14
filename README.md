@@ -10,33 +10,33 @@ Open-source **SmartUp** ecosystem knowledge base, portable [Agent Skills](https:
 > **Independence Disclaimer:** This is an independent, community-maintained open-source project. It is **not** officially affiliated with, endorsed by, or maintained by SmartUp, Smartup Holding Limited, or Green White Solutions. The MIT License applies strictly to original code, schemas, synthetic fixtures, and original technical documentation authored in this repository; official SmartUp documentation and trademarks remain the property of their respective owners.
 
 > [!WARNING]
-> **Development Status (`v0.3.0-alpha` — Phase 0.2.2 Organization Isolation, Contract Accuracy & Hardening):** All `97` official endpoints have source-verified hierarchical schemas (`1,413` request fields, `2,381` response fields) and schema-valid examples (including `product_photo_import` top-level arrays). **Authenticated live SmartUp testing is currently SUSPENDED** under the fail-closed `F21` organization-scope incident lock triggered by `v2_order_list` (`org_mismatch`) pending administrator isolation confirmation. All catalog operations remain `enabled: false` and writes remain disabled.
+> **Development Status (`v0.3.0-alpha` — Phase 0.3 Knowledge-Only & Offline Verification Alpha):** All `97` official endpoints have source-reconciled hierarchical schemas (`1,366` request fields, `2,381` response fields, `258` explicit uncertain leaf-collision fields across `43` operations) and schema-valid synthetic examples. **Live SmartUp execution and write transport remain disabled by default (`F32`/`F34`/`F36`)** and authenticated probing remains **suspended** under `F21` (`ORG-INC-FD98750B16B3`).
 
 ---
 
 ## Ecosystem Mission (7 Supported Capabilities)
 
 1. **SmartUp application usage assistance** — modules, O2C/P2P lifecycles, permissions, and troubleshooting ([business-workflows.md](skills/smartup-api/references/business-workflows.md)).
-2. **SmartUp business terminology & workflows** — filials, rooms, robots, price types, contracts, and returns usable **without credentials, Python, or MCP**.
+2. **SmartUp business terminology & workflows** — filials, rooms, robots, price types, contracts, and returns usable **without credentials, Python, or MCP** ([quickstart.md](skills/smartup-api/references/quickstart.md)).
 3. **Existing application integration** — host migration (`2026-12-19` cutover), error-envelope handling, branch isolation, and `Decimal` + leading-zero parsing.
 4. **New application development** — `8` architecture blueprints mapped to documented operation IDs and capability gaps: **PostgreSQL sync**, **price monitoring bots**, **inventory dashboards**, **sales analytics**, **customer debt reporting**, **order management**, **Excel export**, and **multi-branch reporting** ([integration-blueprints.md](skills/smartup-api/references/integration-blueprints.md)).
 5. **AI-powered business analysis** — guidance for [Official SmartUp MCP](skills/smartup-api/references/official-mcp.md) (`https://mcp.greenwhite.uz/`) and prompt-injection-safe REST framing.
-6. **Authorized operational automation** — read-only defaults, bounded probes, fail-closed `F21` suspension lock, full-context `TrustedApprovalBoundary`, and runtime evidence enforcement (`F28`).
+6. **Authorized operational automation** — read-only defaults, bounded probes, cross-platform SQLite `F21` lock (`F31`), signed `LiveAuthorizationBoundary` (`F32`), full-context `TrustedApprovalBoundary` (`F27`/`F34`), and alpha runtime activation disablement (`F36`).
 7. **Troubleshooting & migration assistance** — semantic capture comparison (`compare_captures_semantic` / `compare_shapes.py`) and `API-D01`–`API-D11` quirk diagnostics.
 
 ## Implemented Components (`v0.3.0-alpha`)
 
 | Capability | Status | Notes |
 | --- | --- | --- |
-| Portable Agent Skill (`skills/smartup-api/`) | **Available** | Agent Skills spec compliant (`0.3.0-alpha`), progressive disclosure, offline knowledge & stdlib tools |
-| Source-reconciled API catalog (`catalog/catalog.json`) | **Available** | `97` official endpoints (`1,413` req / `2,381` resp fields with provenance, `WireTypeSpec`, & explicit `unknown`s) + `1` unsupported (`staff_export`) |
-| Canonical evidence store (`src/smartup/evidence.py`) | **Available** | Reconciles `54` sanitized captures + `44` unavailable entries into `catalog/verification_evidence.json`; separates integrity from authenticity (`F26`) |
+| Portable Agent Skill (`skills/smartup-api/`) | **Available** | Agent Skills spec compliant (`0.3.0-alpha`), [7-step quickstart](skills/smartup-api/references/quickstart.md), progressive disclosure, stdlib validators |
+| Source-reconciled API catalog (`catalog/catalog.json`) | **Available** | `97` official endpoints (`1,366` req / `2,381` resp fields; verbatim vendor prose removed and ambiguous matches marked `uncertain` per `F37`) + `1` unsupported (`staff_export`) |
+| Canonical evidence store (`src/smartup/evidence.py`) | **Available** | Preserves `54` Phase 0.2.1 captures as `historical_unbound` (`executed_at="unrecorded_historical"`) + `44` `unavailable`, requires `TrustedEvidenceAuthority` HMAC review (`F33`/`F36`) |
 | Packaged wheel resource loader (`src/smartup/resources.py`) | **Available** | `importlib.resources` loader over `src/smartup/_data/`, verified in clean wheel installs |
-| Contract & wire validator (`src/smartup/contracts.py`) | **Available** | Validates nested trees, independent presence/nullability/empty strings (`F25`), endpoint wire variants, `Decimal`, & top-level array requests (`F24`/`F29`) |
-| Security & approval engine (`src/smartup/security.py`) | **Available** | `prepare_write_approval` -> `TrustedApprovalBoundary` (`F27`), SQLite replay/revocation, & `validate_operation_activation` runtime enforcement (`F28`) |
-| Bounded read verifier & F21 lock (`src/smartup/read_verifier.py`) | **Available (Live Suspended)** | Persistent file-locked org-mismatch suspension (`F21`), `10` independent verification dimensions (`F22`), global vs org-scoped taxonomy |
+| Contract & wire validator (`src/smartup/contracts.py`) | **Available** | Validates nested trees, independent presence/nullability/empty strings (`F25`), required `limits`, `Decimal`, & top-level array requests (`F24`/`F29`) |
+| Security & approval engine (`src/smartup/security.py`) | **Available (Writes Disabled)** | `prepare_write_approval` -> `TrustedApprovalBoundary` (`F27`), all-controls-required `assert_operation_allowed` (`F34`), runtime activation disabled in alpha (`F36`) |
+| Cross-platform verifier & F21 lock (`src/smartup/read_verifier.py`) | **Available (Live Disabled)** | SQLite `BEGIN IMMEDIATE` coordination (`F31`), signed `LiveAuthorizationBoundary` (`F32`), `10` independent verification dimensions (`F22`) |
 | Semantic migration comparator (`src/smartup/migration.py`) | **Available** | Business-key alignment, `Decimal` & date equivalence, sanitized field-path diffs (`F10`) |
-| Live Python SDK writes & MCP server | **Planned (Phases 2–5)** | Writes remain disabled until org-isolation clearance & Phase 4 sandbox write/read-back gates |
+| Live Python SDK writes & custom MCP server | **Planned (Phases 2–5)** | Writes & activation remain disabled until org-isolation clearance & Phase 4 sandbox write/read-back gates |
 
 ## Installation
 
@@ -49,37 +49,40 @@ uv sync --extra dev
 uv run pytest
 ```
 
-### AI Agent Skill Installation (Zero Credentials or Python Required for Knowledge Usage)
+### AI Agent Skill Installation & Platform Compatibility
 
-Copy `skills/smartup-api/` into your agent's skill directory:
+Start with [skills/smartup-api/references/quickstart.md](skills/smartup-api/references/quickstart.md) for the `7` credential-free workflows. Compatibility status is reported conservatively:
 
-- **Google Antigravity / Project-local agents:** `<workspace>/.agents/skills/smartup-api/`
-- **Claude Code:** `~/.claude/skills/smartup-api/` or `<project>/.claude/skills/smartup-api/`
-- **OpenAI Codex:** `~/.codex/skills/smartup-api/`
-- **Cursor:** `<project>/.cursor/skills/smartup-api/`
-- **Gemini CLI / Hermes Agent:** Point skill discovery to `skills/smartup-api/SKILL.md`
+| AI Platform / Client | Install Path | Verification Level in This Release |
+| --- | --- | --- |
+| **Agent Skills Spec (`skills/smartup-api/`)** | Unpack `smartup-api-skill-v0.3.0-alpha.zip` | **Installation, ZIP packaging, frontmatter/disclosure & deterministic EN/RU/UZ rule routing tested** |
+| **Google Antigravity** | `<workspace>/.agents/skills/smartup-api/` | **Documented-only in this release** (external `antigravity` CLI runtime unavailable in test VM; no live LLM evals run) |
+| **Claude Code** | `~/.claude/skills/smartup-api/` or `<project>/.claude/skills/smartup-api/` | **Documented-only** (no live `claude` CLI runtime in test VM) |
+| **OpenAI Codex** | `~/.codex/skills/smartup-api/` | **Documented-only** (no live `codex` CLI runtime in test VM) |
+| **Cursor** | `<project>/.cursor/skills/smartup-api/` | **Documented-only** (no live `cursor` runtime in test VM) |
+| **Gemini CLI / Hermes Agent** | Point skill discovery to `skills/smartup-api/SKILL.md` | **Documented-only** (no live `gemini`/`hermes` CLI runtime in test VM) |
 
-Optional standalone stdlib checks (no external dependencies):
+Optional standalone stdlib checks (zero external dependencies):
 
 ```bash
 python skills/smartup-api/scripts/validate_catalog.py skills/smartup-api/assets/catalog.json
 python skills/smartup-api/scripts/compare_shapes.py examples/synthetic/old_order_export.json examples/synthetic/new_order_export.json --key order
 ```
 
-## API Coverage & Live Read Verification Summary
+## API Coverage, Evidence & Licensing
 
-Reconciled against [api.greenwhite.uz](https://api.greenwhite.uz/) (release `21.09.2026`), `ASPanferov/smartup-mcp`, and Phase 0.2.1 sanitized captures (live testing currently **suspended** per [org isolation policy](docs/en/org-isolation-and-suspension.md)):
+Reconciled against [api.greenwhite.uz](https://api.greenwhite.uz/) (release `21.09.2026`) and Phase 0.2.1 sanitized captures (see [NOTICE](NOTICE) and [licensing & provenance](docs/en/licensing-and-provenance.md)):
 
 | Metric | Count | Status |
 | --- | ---: | --- |
-| Officially documented endpoints | **97** | `54` read, `35` write, `8` destructive (all `POST`, all `enabled: false`) |
-| Source-reconciled schemas & valid fixtures | **97 / 97** | Including `product_photo_import` top-level array & `2,136` explicit `unknown` response fields |
-| Canonical evidence records (`verification_evidence.json`) | **98** | `54` local captures ingested (`pending_operator_review` / `rejected_org_mismatch`), `44` `unavailable` |
-| Sampled live reads (`passed` Phase 0.2.1) | **8 / 54** | `price_type$export` + `7` `v2-$list` company-global reference feeds (`header_only_unverified`) |
-| Full contract production-ready verified | **0 / 97** | Held at `0` pending F21 org-isolation confirmation & operator review (`F22`/`F26`) |
+| Officially documented endpoints | **97** | `54` read, `35` write, `8` destructive (all `POST`, **all `enabled: false`**) |
+| Source-reconciled schemas & valid fixtures | **97 / 97** | `1,366` req / `2,381` resp fields (`258` ambiguous-leaf fields marked `uncertain` per `F37`) |
+| Canonical evidence records (`verification_evidence.json`) | **98** | `54` `historical_unbound` (`executed_at="unrecorded_historical"`), `44` `unavailable`, `0` `runtime_bound` (`F33`) |
+| Historical sampled live reads (`passed` Phase 0.2.1) | **8 / 54** | Preserved as historical observations only (`header_only_unverified`; not activation-eligible) |
+| Full contract production-ready verified | **0 / 97** | Held at `0` pending F21 org-isolation clearance & `TrustedEvidenceAuthority` review (`F22`/`F36`) |
 | Pending / failed / blocked reads with safe test plans | **46 / 54** | `32` empty-window, `8` `probe_blocked`, `3` `401`/`403`, `3` failed (`v2_order_list`, `cashin`, `visit:aggregated_export`) |
 
-See [catalog/read_verification_matrix.json](catalog/read_verification_matrix.json), [catalog/coverage_matrix.json](catalog/coverage_matrix.json), [docs/en/org-isolation-and-suspension.md](docs/en/org-isolation-and-suspension.md), and [docs/en/release-v0.3.0-alpha.md](docs/en/release-v0.3.0-alpha.md).
+See [catalog/read_verification_matrix.json](catalog/read_verification_matrix.json), [catalog/coverage_matrix.json](catalog/coverage_matrix.json), [docs/en/org-isolation-and-suspension.md](docs/en/org-isolation-and-suspension.md), [docs/en/licensing-and-provenance.md](docs/en/licensing-and-provenance.md), and [docs/en/release-v0.3.0-alpha.md](docs/en/release-v0.3.0-alpha.md).
 
 ## Testing Instructions
 

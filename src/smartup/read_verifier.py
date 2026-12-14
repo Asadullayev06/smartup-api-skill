@@ -16,14 +16,14 @@ Implements F11-F22 safeguards:
 
 from __future__ import annotations
 
-import fcntl
 import json
 import os
+import sqlite3
 import tempfile
 import time
 import uuid
 from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -33,10 +33,21 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from smartup.auth import AuthMode, SmartUpRuntimeConfig
+from smartup.auth import (
+    AuthMode,
+    LiveAuthorizationBoundary,
+    LiveVerificationAuthorization,
+    SharedIncidentStateStore,
+    SmartUpRuntimeConfig,
+)
 from smartup.contracts import validate_response_contract
 from smartup.models import CatalogDocument, OperationRisk, OperationSpec
-from smartup.security import SecurityError, sanitize_error_message, validate_api_url
+from smartup.security import (
+    DEFAULT_BASE_URL,
+    SecurityError,
+    sanitize_error_message,
+    validate_api_url,
+)
 
 
 class VerificationOutcome(StrEnum):
@@ -165,14 +176,25 @@ def resolve_incident_state_path(path: Path | None = None) -> Path:
 
 @contextmanager
 def _incident_file_lock(state_path: Path) -> Iterator[None]:
+    """Cross-platform (Win/Linux/macOS) lock via stdlib SQLite BEGIN IMMEDIATE (F31)."""
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    lock_path = state_path.with_name(f"{state_path.name}.lock")
-    with lock_path.open("a+", encoding="utf-8") as lock_fh:
-        fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+    lock_db = state_path.with_name(f"{state_path.name}.lock.sqlite")
+    conn = sqlite3.connect(str(lock_db), timeout=30.0, isolation_level=None)
+    if os.name == "posix":
+        with suppress(OSError):
+            os.chmod(lock_db, 0o600)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
         try:
             yield
-        finally:
-            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
+            if conn.in_transaction:
+                conn.execute("COMMIT")
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.close()
 
 
 def _atomic_write_json(target: Path, payload: dict[str, Any]) -> None:
@@ -181,6 +203,9 @@ def _atomic_write_json(target: Path, payload: dict[str, Any]) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+        if os.name == "posix":
+            with suppress(OSError):
+                os.chmod(tmp_name, 0o600)
         os.replace(tmp_name, target)
     except Exception:
         if os.path.exists(tmp_name):
@@ -189,19 +214,22 @@ def _atomic_write_json(target: Path, payload: dict[str, Any]) -> None:
 
 
 def load_org_scope_incident(path: Path | None = None) -> dict[str, Any] | None:
-    """Read persisted sanitized organization-scope incident marker, if present."""
+    """Read persisted sanitized organization-scope incident marker, failing closed on corruption."""
     state_path = resolve_incident_state_path(path)
     if not state_path.exists():
         return None
     with _incident_file_lock(state_path):
         if not state_path.exists():
             return None
-        data = json.loads(state_path.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(state_path.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            return {"suspended": True, "corrupt_state": True}
         return data if isinstance(data, dict) else {"suspended": True, "corrupt_state": True}
 
 
 def assert_no_org_scope_suspension(path: Path | None = None) -> None:
-    """Fail closed if an unresolved organization-scope mismatch incident is active (F21)."""
+    """Fail closed if an unresolved organization-scope mismatch incident is active (F21/F31)."""
     state_path = resolve_incident_state_path(path)
     if not state_path.exists():
         return
@@ -215,7 +243,7 @@ def assert_no_org_scope_suspension(path: Path | None = None) -> None:
                 "Live verification suspended: private incident marker unreadable "
                 "(operator review required before clearing)"
             ) from exc
-        if not isinstance(data, dict) or data.get("suspended", True) is True:
+        if not isinstance(data, dict) or data.get("suspended") is not False:
             incident_id = (
                 str(data.get("incident_id", "unknown")) if isinstance(data, dict) else "unknown"
             )
@@ -236,6 +264,7 @@ def record_org_scope_incident(
     auth_transport_mode: str,
     notes: str,
     incident_state_path: Path | None = None,
+    shared_incident_store: SharedIncidentStateStore | None = None,
 ) -> dict[str, Any]:
     """Persist a sanitized fail-closed org-scope suspension marker in private local state (F21)."""
     state_path = resolve_incident_state_path(incident_state_path)
@@ -257,6 +286,8 @@ def record_org_scope_incident(
     }
     with _incident_file_lock(state_path):
         _atomic_write_json(state_path, incident)
+    if shared_incident_store is not None:
+        shared_incident_store.record_incident(incident)
     return incident
 
 
@@ -265,9 +296,16 @@ def clear_org_scope_suspension(
     operator_id: str,
     review_note: str,
     isolation_confirmed: bool,
+    live_authorization: LiveVerificationAuthorization | None = None,
+    live_auth_boundary: LiveAuthorizationBoundary | None = None,
+    environment: str = "sandbox",
+    api_origin: str = DEFAULT_BASE_URL,
+    filial_id: str = "",
     incident_state_path: Path | None = None,
+    shared_incident_store: SharedIncidentStateStore | None = None,
+    now: datetime | None = None,
 ) -> dict[str, Any]:
-    """Clear F21 org-scope suspension only after explicit authorized operator review."""
+    """Clear F21 org-scope suspension only via trusted LiveAuthorizationBoundary clearance (F32)."""
     if isolation_confirmed is not True:
         raise OrgScopeSuspensionError(
             "Refusing to clear suspension: isolation_confirmed must be explicitly True"
@@ -276,22 +314,51 @@ def clear_org_scope_suspension(
         raise OrgScopeSuspensionError(
             "Refusing to clear suspension: operator_id and review_note are required"
         )
+    if live_authorization is None or live_auth_boundary is None:
+        raise OrgScopeSuspensionError(
+            "Refusing to clear suspension: trusted LiveAuthorizationBoundary and signed "
+            "LiveVerificationAuthorization are required (F32)"
+        )
+    try:
+        live_auth_boundary.verify_authorization(
+            live_authorization,
+            environment=environment,
+            api_origin=api_origin,
+            filial_id=filial_id,
+            now=now,
+        )
+    except SecurityError as exc:
+        raise OrgScopeSuspensionError(f"Live clearance rejected: {exc}") from exc
+    if live_authorization.operator_id != operator_id.strip():
+        raise OrgScopeSuspensionError(
+            "Refusing to clear suspension: operator_id does not match signed authorization"
+        )
+
     state_path = resolve_incident_state_path(incident_state_path)
     with _incident_file_lock(state_path):
         existing: dict[str, Any] = {}
         if state_path.exists():
-            loaded = json.loads(state_path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict):
-                existing = loaded
+            try:
+                loaded = json.loads(state_path.read_text(encoding="utf-8"))
+            except (ValueError, OSError) as exc:
+                raise OrgScopeSuspensionError(
+                    "Refusing to clear unreadable or corrupt incident state"
+                ) from exc
+            if not isinstance(loaded, dict):
+                raise OrgScopeSuspensionError("Refusing to clear corrupt incident state")
+            existing = loaded
         updated = {
             **existing,
             "suspended": False,
             "investigation_status": "cleared_by_authorized_operator",
             "cleared_at_utc": datetime.now(UTC).isoformat(),
             "cleared_by": operator_id.strip(),
+            "clearance_authorization_id": live_authorization.authorization_id,
             "operator_review_note": sanitize_error_message(review_note.strip()),
         }
         _atomic_write_json(state_path, updated)
+    if shared_incident_store is not None:
+        shared_incident_store.clear_incident(updated)
     return updated
 
 
@@ -821,14 +888,29 @@ def _extract_has_limit(payload: dict[str, Any]) -> str | None:
 
 
 def _extract_left_limit(payload: dict[str, Any]) -> int | None:
+    import math
+    import re
+    from decimal import Decimal, InvalidOperation
+
     limits = payload.get("limits")
     if not isinstance(limits, dict):
         return None
     raw = limits.get("left_limit_quant")
-    if isinstance(raw, int) and not isinstance(raw, bool):
+    if isinstance(raw, bool):
+        return None
+    if isinstance(raw, int):
         return raw
-    if isinstance(raw, str) and raw.isdigit():
-        return int(raw)
+    if isinstance(raw, float):
+        return math.floor(raw) if math.isfinite(raw) else None
+    if isinstance(raw, str):
+        stripped = raw.strip()
+        if not re.fullmatch(r"-?\d+(?:\.\d+)?", stripped):
+            return None
+        try:
+            dec = Decimal(stripped)
+        except InvalidOperation:
+            return None
+        return math.floor(dec) if dec.is_finite() else None
     return None
 
 
@@ -980,6 +1062,17 @@ def _classify_read_response_inner(
         )
 
     if http_status == 429:
+        has_limits_429: bool | None = None
+        has_limit_flag_429: str | None = None
+        left_limit_429: int | None = None
+        try:
+            parsed_429 = json.loads(raw_text)
+        except ValueError:
+            parsed_429 = None
+        if isinstance(parsed_429, dict):
+            has_limits_429 = isinstance(parsed_429.get("limits"), dict)
+            has_limit_flag_429 = _extract_has_limit(parsed_429)
+            left_limit_429 = _extract_left_limit(parsed_429)
         return EndpointCheckResult(
             operation_id=operation.id,
             path=operation.path,
@@ -989,8 +1082,9 @@ def _classify_read_response_inner(
             http_status=http_status,
             latency_ms=latency_ms,
             row_count=None,
-            has_limits_object=None,
-            left_limit_quant=0,
+            has_limits_object=has_limits_429,
+            limits_has_limit=has_limit_flag_429,
+            left_limit_quant=left_limit_429,
             envelope_keys=[],
             notes="Rate limited (HTTP 429); paused to protect shared quota",
             auth_outcome=AuthOutcome.AUTHENTICATED.value,
@@ -1475,11 +1569,45 @@ def run_read_verification(
     timeout_seconds: float = 20.0,
     transport: httpx.BaseTransport | None = None,
     incident_state_path: Path | None = None,
+    live_authorization: LiveVerificationAuthorization | None = None,
+    live_auth_boundary: LiveAuthorizationBoundary | None = None,
+    shared_incident_store: SharedIncidentStateStore | None = None,
+    now: datetime | None = None,
 ) -> list[EndpointCheckResult]:
     """Execute bounded read-only checks over selected read endpoints with safety halts."""
     config.assert_live_verification_allowed()
     validate_api_url(config.base_url)
-    assert_no_org_scope_suspension(incident_state_path)
+
+    def _assert_all_incident_guards() -> None:
+        assert_no_org_scope_suspension(incident_state_path)
+        if (
+            transport is None
+            or os.environ.get("SMARTUP_INCIDENT_STATE_PATH", "").strip()
+        ):
+            assert_no_org_scope_suspension(None)
+        if shared_incident_store is not None:
+            shared_incident_store.assert_not_suspended()
+
+    _assert_all_incident_guards()
+
+    if transport is None or live_authorization is not None or live_auth_boundary is not None:
+        if live_authorization is None or live_auth_boundary is None:
+            raise OrgScopeSuspensionError(
+                "Live SmartUp verification is unavailable by default in v0.3.0-alpha without "
+                "a trusted LiveAuthorizationBoundary and signed LiveVerificationAuthorization (F32)"
+            )
+        try:
+            live_auth_boundary.verify_authorization(
+                live_authorization,
+                environment=config.environment,
+                api_origin=config.base_url,
+                filial_id=config.filial_id,
+                now=now,
+            )
+        except SecurityError as exc:
+            raise OrgScopeSuspensionError(
+                f"Live verification authorization rejected: {exc}"
+            ) from exc
 
     auth_transport_mode = (
         "mock_transport"
@@ -1515,7 +1643,7 @@ def run_read_verification(
             proj = resolve_project_code(op, strategy=project_code_strategy)
             if halt_reason is None and requests_sent < max_requests:
                 try:
-                    assert_no_org_scope_suspension(incident_state_path)
+                    _assert_all_incident_guards()
                 except OrgScopeSuspensionError:
                     halt_reason = "org_scope_suspension_active"
 
@@ -1638,6 +1766,7 @@ def run_read_verification(
                     auth_transport_mode=auth_transport_mode,
                     notes=res.notes,
                     incident_state_path=incident_state_path,
+                    shared_incident_store=shared_incident_store,
                 )
 
             halt_reason = _should_halt_run(

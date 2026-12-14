@@ -5,7 +5,7 @@ license: MIT
 compatibility: Knowledge-only guidance works without credentials, Python, or MCP. Python 3.12+ optional for offline schema/catalog tools; authorized SmartUp credentials required for live or sandbox requests.
 metadata:
   version: '0.3.0-alpha'
-  status: 'phase-0.2.2-foundation-hardened'
+  status: 'phase-0.3-alpha-knowledge-only'
   official_docs_release: '21.09.2026'
 ---
 # SmartUp API & Ecosystem Skill
@@ -13,6 +13,7 @@ metadata:
 ## Ecosystem Capabilities & Intent Routing (Progressive Disclosure)
 Load **only** the reference file matching the user's intent; knowledge-only guidance works without credentials, Python, or MCP:
 
+0. **First-time offline setup & 7 common workflows (zero credentials):** Read [quick-start guide](references/quickstart.md).
 1. **App usage, business terms & workflows (O2C, P2P, visits, troubleshooting):** Read [business workflows](references/business-workflows.md).
 2. **Existing integration or new app design (Postgres sync, price bots, inventory, sales BI, order apps):** Read [integration blueprints](references/integration-blueprints.md).
 3. **Endpoint selection, API generations (`classic`, `v2-list`, `v2-export`, `v3`) & coverage gaps:** Read [API modules & generations](references/modules-overview.md), [coverage & gaps](references/coverage.md), and [assets/catalog.json](assets/catalog.json).

@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
+import json
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from typing import Any, Protocol, runtime_checkable
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from smartup.security import DEFAULT_BASE_URL, SecurityError, validate_api_url
@@ -120,6 +126,20 @@ def _parse_bool(raw: str | None, *, default: bool = False) -> bool:
     raise AuthConfigurationError(f"Invalid boolean setting: {raw!r}")
 
 
+def _sanitize_diagnostic_url(raw: str | None) -> str | None:
+    if raw is None or not raw.strip():
+        return None
+    try:
+        validated = validate_api_url(raw)
+    except SecurityError:
+        return "<redacted_invalid_or_disallowed_url>"
+    parsed = urlsplit(validated)
+    host = parsed.hostname or ""
+    port_suffix = f":{parsed.port}" if parsed.port else ""
+    path = parsed.path or ""
+    return f"{parsed.scheme}://{host}{port_suffix}{path}"
+
+
 def inspect_environment(env: Mapping[str, str] | None = None) -> dict[str, object]:
     """Return non-sensitive diagnostic status of Phase 0.2 environment variables."""
     source = os.environ if env is None else env
@@ -127,14 +147,14 @@ def inspect_environment(env: Mapping[str, str] | None = None) -> dict[str, objec
     has_proxy_user = bool((source.get("SMARTUP_API_AUTH_USERNAME") or "").strip())
     has_raw_basic = bool(
         (source.get("SMARTUP_USERNAME") or "").strip()
-        and (source.get("SMARTUP_PASSWORD") or "").strip()
+        and (source.get("SMARTUP_PASSWORD") or "")
     )
     return {
         "has_smartup_api_auth": has_proxy_secret,
         "has_smartup_api_auth_username": has_proxy_user,
         "has_smartup_filial_id": bool((source.get("SMARTUP_FILIAL_ID") or "").strip()),
         "has_smartup_filial_code": bool((source.get("SMARTUP_FILIAL_CODE") or "").strip()),
-        "base_url": (source.get("SMARTUP_BASE_URL") or "").strip() or None,
+        "base_url": _sanitize_diagnostic_url(source.get("SMARTUP_BASE_URL")),
         "environment": (source.get("SMARTUP_ENVIRONMENT") or "").strip() or None,
         "auth_mode": (source.get("SMARTUP_AUTH_MODE") or "").strip() or None,
         "live_tests": (source.get("SMARTUP_LIVE_TESTS") or "").strip() or None,
@@ -214,7 +234,8 @@ def load_runtime_config(
             )
     else:
         username = (source.get("SMARTUP_USERNAME") or "").strip()
-        password = (source.get("SMARTUP_PASSWORD") or "").strip()
+        raw_password = source.get("SMARTUP_PASSWORD")
+        password = raw_password if raw_password is not None else ""
         if not username or not password:
             raise AuthConfigurationError(
                 "SMARTUP_USERNAME and SMARTUP_PASSWORD are required in basic mode"
@@ -233,3 +254,213 @@ def load_runtime_config(
         allow_writes=allow_writes,
         _auth_header_value=auth_header,
     )
+
+
+@runtime_checkable
+class SharedIncidentStateStore(Protocol):
+    """Portable interface for cross-environment org-scope incident state coordination (F32)."""
+
+    def load_incident(self) -> dict[str, Any] | None:
+        """Return active or cleared incident state if recorded, else None."""
+        ...
+
+    def assert_not_suspended(self) -> None:
+        """Raise SecurityError/OrgScopeSuspensionError if suspension is active or unknown."""
+        ...
+
+    def record_incident(self, incident: dict[str, Any]) -> dict[str, Any]:
+        """Persist a sanitized fail-closed suspension marker."""
+        ...
+
+    def clear_incident(self, cleared: dict[str, Any]) -> dict[str, Any]:
+        """Record an authorized clearance transition after operator review."""
+        ...
+
+
+@dataclass(frozen=True)
+class LiveVerificationAuthorization:
+    """Short-lived signed operator clearance binding environment, origin, and org scope (F32)."""
+
+    authorization_id: str
+    environment: str
+    api_origin: str
+    filial_id: str
+    operator_id: str
+    isolation_confirmed: bool
+    issued_at: datetime
+    expires_at: datetime
+    issuer: str
+    nonce: str
+    signature: str
+    incident_cleared_id: str | None = None
+
+
+def _canonical_live_auth_bytes(auth: LiveVerificationAuthorization) -> bytes:
+    if auth.issued_at.tzinfo is None or auth.expires_at.tzinfo is None:
+        raise SecurityError("LiveVerificationAuthorization timestamps must be timezone-aware")
+    material = {
+        "authorization_id": auth.authorization_id,
+        "nonce": auth.nonce,
+        "environment": auth.environment,
+        "api_origin": auth.api_origin.rstrip("/"),
+        "filial_id": auth.filial_id,
+        "operator_id": auth.operator_id,
+        "isolation_confirmed": auth.isolation_confirmed,
+        "issued_at": auth.issued_at.astimezone(UTC).isoformat(),
+        "expires_at": auth.expires_at.astimezone(UTC).isoformat(),
+        "issuer": auth.issuer,
+        "incident_cleared_id": auth.incident_cleared_id or "",
+    }
+    return json.dumps(material, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+@dataclass(frozen=True)
+class LiveAuthorizationBoundary:
+    """Trusted application-layer boundary for cross-environment live read authorization (F32)."""
+
+    issuer_id: str
+    _signing_key: bytes
+    authorized_operators: frozenset[str]
+    revoked_auth_ids: set[str] = field(default_factory=set)
+
+    def __post_init__(self) -> None:
+        if not self.issuer_id.strip():
+            raise SecurityError("LiveAuthorizationBoundary issuer_id must be non-empty")
+        if not isinstance(self._signing_key, bytes) or len(self._signing_key) < 16:
+            raise SecurityError("LiveAuthorizationBoundary signing key must be at least 16 bytes")
+        if not self.authorized_operators:
+            raise SecurityError(
+                "LiveAuthorizationBoundary requires non-empty authorized_operators"
+            )
+
+    def __repr__(self) -> str:
+        return (
+            f"LiveAuthorizationBoundary(issuer_id={self.issuer_id!r}, "
+            "signing_key='<redacted>')"
+        )
+
+    @classmethod
+    def from_bootstrap_secret(
+        cls,
+        *,
+        issuer_id: str,
+        signing_key: bytes,
+        authorized_operators: set[str] | frozenset[str],
+    ) -> LiveAuthorizationBoundary:
+        """Construct trusted live authorization boundary outside agent control."""
+        ops = frozenset(o.strip() for o in authorized_operators if o.strip())
+        return cls(issuer_id=issuer_id.strip(), _signing_key=signing_key, authorized_operators=ops)
+
+    def revoke_authorization(self, authorization_id: str) -> None:
+        """Revoke a live verification authorization token so future checks fail closed."""
+        if not authorization_id.strip():
+            raise SecurityError("authorization_id is required to revoke live authorization")
+        self.revoked_auth_ids.add(authorization_id.strip())
+
+    def issue_authorization(
+        self,
+        *,
+        authorization_id: str,
+        nonce: str,
+        operator_id: str,
+        environment: str,
+        api_origin: str,
+        filial_id: str,
+        isolation_confirmed: bool,
+        incident_cleared_id: str | None = None,
+        ttl_seconds: int = 900,
+        now: datetime | None = None,
+    ) -> LiveVerificationAuthorization:
+        """Mint a signed, bound live read verification authorization token."""
+        if isolation_confirmed is not True:
+            raise SecurityError(
+                "Explicit isolation_confirmed=True is required to authorize live checks"
+            )
+        op = operator_id.strip()
+        if not op or op not in self.authorized_operators:
+            raise SecurityError("Operator is not authorized in LiveAuthorizationBoundary")
+        if environment != "sandbox":
+            raise SecurityError(
+                f"Live read authorization restricted to sandbox (got {environment!r})"
+            )
+        validated_origin = validate_api_url(api_origin).rstrip("/")
+        if not filial_id.strip():
+            raise SecurityError("Explicit filial_id binding is required for live authorization")
+        if not authorization_id.strip() or not nonce.strip():
+            raise SecurityError("Non-empty authorization_id and nonce are required")
+        if ttl_seconds <= 0 or ttl_seconds > 3600:
+            raise SecurityError("Live authorization TTL must be between 1 and 3600 seconds")
+
+        issued = (now or datetime.now(UTC)).astimezone(UTC)
+        expires = issued + timedelta(seconds=ttl_seconds)
+        unsigned = LiveVerificationAuthorization(
+            authorization_id=authorization_id.strip(),
+            environment=environment,
+            api_origin=validated_origin,
+            filial_id=filial_id.strip(),
+            operator_id=op,
+            isolation_confirmed=True,
+            issued_at=issued,
+            expires_at=expires,
+            issuer=self.issuer_id,
+            nonce=nonce.strip(),
+            signature="",
+            incident_cleared_id=incident_cleared_id,
+        )
+        sig = hmac.new(
+            self._signing_key,
+            _canonical_live_auth_bytes(unsigned),
+            hashlib.sha256,
+        ).hexdigest()
+        return LiveVerificationAuthorization(
+            authorization_id=unsigned.authorization_id,
+            environment=unsigned.environment,
+            api_origin=unsigned.api_origin,
+            filial_id=unsigned.filial_id,
+            operator_id=unsigned.operator_id,
+            isolation_confirmed=True,
+            issued_at=unsigned.issued_at,
+            expires_at=unsigned.expires_at,
+            issuer=unsigned.issuer,
+            nonce=unsigned.nonce,
+            signature=sig,
+            incident_cleared_id=unsigned.incident_cleared_id,
+        )
+
+    def verify_authorization(
+        self,
+        auth: LiveVerificationAuthorization,
+        *,
+        environment: str,
+        api_origin: str,
+        filial_id: str,
+        now: datetime | None = None,
+    ) -> None:
+        """Fail closed unless signature, issuer, operator, expiry, revocation, and scope match."""
+        if auth.issuer != self.issuer_id:
+            raise SecurityError("Live verification authorization issuer mismatch")
+        if not auth.signature:
+            raise SecurityError("Live verification authorization missing signature")
+        expected = hmac.new(
+            self._signing_key,
+            _canonical_live_auth_bytes(auth),
+            hashlib.sha256,
+        ).hexdigest()
+        if not hmac.compare_digest(expected, auth.signature):
+            raise SecurityError("Live verification authorization signature invalid")
+        if auth.authorization_id in self.revoked_auth_ids:
+            raise SecurityError("Live verification authorization has been revoked")
+        if auth.isolation_confirmed is not True:
+            raise SecurityError("Live verification authorization lacks isolation confirmation")
+        if auth.operator_id not in self.authorized_operators:
+            raise SecurityError("Live verification operator is not authorized")
+        if auth.environment != environment:
+            raise SecurityError("Live verification authorization environment mismatch")
+        if auth.api_origin.rstrip("/") != validate_api_url(api_origin).rstrip("/"):
+            raise SecurityError("Live verification authorization API origin mismatch")
+        if auth.filial_id != filial_id.strip():
+            raise SecurityError("Live verification authorization organization scope mismatch")
+        current = (now or datetime.now(UTC)).astimezone(UTC)
+        if current < auth.issued_at or current >= auth.expires_at:
+            raise SecurityError("Live verification authorization expired or not yet valid")
+

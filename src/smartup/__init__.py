@@ -3,11 +3,15 @@
 from smartup.auth import (
     AuthConfigurationError,
     AuthMode,
+    LiveAuthorizationBoundary,
+    LiveVerificationAuthorization,
+    SharedIncidentStateStore,
     SmartUpRuntimeConfig,
     inspect_environment,
     load_runtime_config,
 )
 from smartup.catalog import (
+    ALPHA_RUNTIME_ACTIVATION_ENABLED,
     compute_operation_contract_hash,
     compute_verification_evidence_hash,
     load_catalog,
@@ -24,6 +28,7 @@ from smartup.contracts import (
 from smartup.evidence import (
     CanonicalEvidenceBundle,
     CanonicalEvidenceRecord,
+    TrustedEvidenceAuthority,
     approve_evidence_record,
     ingest_captures_evidence,
     verify_evidence_integrity,
@@ -92,6 +97,7 @@ from smartup.security import (
 __version__ = "0.3.0a1"
 
 __all__ = [
+    "ALPHA_RUNTIME_ACTIVATION_ENABLED",
     "BOUNDED_PROBE_REGISTRY",
     "DEFAULT_BASE_URL",
     "LEGACY_HOST_CUTOFF_DATE",
@@ -111,6 +117,8 @@ __all__ = [
     "ErrorClassification",
     "EvidenceSource",
     "FieldSummary",
+    "LiveAuthorizationBoundary",
+    "LiveVerificationAuthorization",
     "MigrationDiagnosticPolicy",
     "OperationRisk",
     "OperationSpec",
@@ -120,9 +128,11 @@ __all__ = [
     "PreparedWriteApproval",
     "ProbeBlockedError",
     "SecurityError",
+    "SharedIncidentStateStore",
     "SmartUpRuntimeConfig",
     "SourceKind",
     "TrustedApprovalBoundary",
+    "TrustedEvidenceAuthority",
     "VerificationConfidence",
     "VerificationOutcome",
     "VerificationRecord",

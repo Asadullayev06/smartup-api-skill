@@ -460,12 +460,47 @@ def test_persistent_org_mismatch_suspension_subsequent_process_and_clearance_f21
             incident_state_path=incident_file,
         )
 
-    # Explicit authorized operator review lifts suspension
+    # Raw boolean/operator flags alone cannot lift suspension (F32)
+    with pytest.raises(OrgScopeSuspensionError, match="LiveAuthorizationBoundary"):
+        clear_org_scope_suspension(
+            operator_id="admin-1",
+            review_note="Attempt clear without signed boundary",
+            isolation_confirmed=True,
+            incident_state_path=incident_file,
+        )
+
+    # Explicit trusted LiveAuthorizationBoundary clearance lifts suspension
+    from datetime import UTC, datetime
+
+    from smartup.auth import LiveAuthorizationBoundary
+
+    now = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
+    boundary = LiveAuthorizationBoundary.from_bootstrap_secret(
+        issuer_id="test-live-boundary",
+        signing_key=b"live-auth-boundary-key-32-bytes!",
+        authorized_operators={"admin-1"},
+    )
+    live_auth = boundary.issue_authorization(
+        authorization_id="live-auth-1",
+        nonce="live-nonce-1",
+        operator_id="admin-1",
+        environment="sandbox",
+        api_origin="https://app-api.smartup.online",
+        filial_id="101",
+        isolation_confirmed=True,
+        now=now,
+    )
     cleared = clear_org_scope_suspension(
         operator_id="admin-1",
         review_note="Verified single-branch synthetic test account isolation",
         isolation_confirmed=True,
+        live_authorization=live_auth,
+        live_auth_boundary=boundary,
+        environment="sandbox",
+        api_origin="https://app-api.smartup.online",
+        filial_id="101",
         incident_state_path=incident_file,
+        now=now,
     )
     assert cleared["suspended"] is False
     ok_payload = {"count": "1", "data": [{"code": "SYN", "name": "N"}]}
@@ -475,6 +510,9 @@ def test_persistent_org_mismatch_suspension_subsequent_process_and_clearance_f21
         operation_ids=["price_type"],
         transport=httpx.MockTransport(lambda _r: httpx.Response(200, json=ok_payload)),
         incident_state_path=incident_file,
+        live_authorization=live_auth,
+        live_auth_boundary=boundary,
+        now=now,
     )
     assert ok_after[0].outcome == VerificationOutcome.PASSED
 
@@ -562,4 +600,201 @@ def test_ten_verification_dimensions_and_global_vs_org_scoped_f22(tmp_path: Path
         == "company_global_reference:header_only_unverified"
     )
     assert res.org_scope_model == OrgScopeModel.COMPANY_GLOBAL_REFERENCE.value
+
+
+def test_cross_platform_sqlite_lock_and_corrupt_state_fail_closed_f31(tmp_path: Path) -> None:
+    import stat
+
+    from smartup.read_verifier import assert_no_org_scope_suspension, record_org_scope_incident
+
+    incident_file = tmp_path / "corrupt.json"
+    incident_file.write_text("{not-valid-json", encoding="utf-8")
+    loaded = load_org_scope_incident(incident_file)
+    assert loaded is not None and loaded["suspended"] is True
+    with pytest.raises(OrgScopeSuspensionError, match="unreadable"):
+        assert_no_org_scope_suspension(incident_file)
+
+    ok_file = tmp_path / "private_inc.json"
+    record_org_scope_incident(
+        operation_id="v2_order_list",
+        path="/b/anor/api/v2/mdeal/order$list",
+        classification="org_mismatch",
+        auth_transport_mode="mock_transport",
+        notes="Mismatch detected",
+        incident_state_path=ok_file,
+    )
+    assert ok_file.with_name(f"{ok_file.name}.lock.sqlite").exists()
+    if os.name == "posix":
+        mode = stat.S_IMODE(ok_file.stat().st_mode)
+        assert mode == 0o600
+
+
+def test_live_mode_missing_local_state_and_path_bypass_blocked_f32(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import UTC, datetime
+
+    from smartup.auth import LiveAuthorizationBoundary
+    from smartup.read_verifier import record_org_scope_incident
+
+    catalog = load_catalog(CANONICAL_CATALOG)
+    cfg = _make_config()
+
+    # Missing local state MUST NOT authorize live requests (transport=None)
+    missing_path = tmp_path / "never_created.json"
+    with pytest.raises(OrgScopeSuspensionError, match="unavailable by default"):
+        run_read_verification(
+            catalog,
+            cfg,
+            operation_ids=["price_type"],
+            transport=None,
+            incident_state_path=missing_path,
+        )
+
+    # Caller-selected incident_state_path cannot bypass an active env-configured suspension lock
+    env_lock = tmp_path / "canonical_lock.json"
+    monkeypatch.setenv("SMARTUP_INCIDENT_STATE_PATH", str(env_lock))
+    record_org_scope_incident(
+        operation_id="v2_order_list",
+        path="/b/anor/api/v2/mdeal/order$list",
+        classification="org_mismatch",
+        auth_transport_mode="mock_transport",
+        notes="Active canonical lock",
+        incident_state_path=env_lock,
+    )
+    clean_alt = tmp_path / "clean_override.json"
+    with pytest.raises(OrgScopeSuspensionError, match="suspended"):
+        run_read_verification(
+            catalog,
+            cfg,
+            operation_ids=["price_type"],
+            transport=httpx.MockTransport(
+                lambda _r: httpx.Response(200, json={"count": "0", "data": []})
+            ),
+            incident_state_path=clean_alt,
+        )
+
+    # Even with clean state, SharedIncidentStateStore active lock blocks execution
+    monkeypatch.delenv("SMARTUP_INCIDENT_STATE_PATH", raising=False)
+
+    class _ActiveSharedStore:
+        def load_incident(self) -> dict | None:
+            return {"suspended": True}
+
+        def assert_not_suspended(self) -> None:
+            raise OrgScopeSuspensionError("Shared incident store suspended")
+
+        def record_incident(self, incident: dict) -> dict:
+            return incident
+
+        def clear_incident(self, cleared: dict) -> dict:
+            return cleared
+
+    now = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
+    boundary = LiveAuthorizationBoundary.from_bootstrap_secret(
+        issuer_id="ops",
+        signing_key=b"live-auth-boundary-key-32-bytes!",
+        authorized_operators={"admin-1"},
+    )
+    auth = boundary.issue_authorization(
+        authorization_id="a-shared",
+        nonce="n-shared",
+        operator_id="admin-1",
+        environment="sandbox",
+        api_origin="https://app-api.smartup.online",
+        filial_id="101",
+        isolation_confirmed=True,
+        now=now,
+    )
+    with pytest.raises(OrgScopeSuspensionError, match="Shared incident store suspended"):
+        run_read_verification(
+            catalog,
+            cfg,
+            operation_ids=["price_type"],
+            transport=httpx.MockTransport(
+                lambda _r: httpx.Response(200, json={"count": "0", "data": []})
+            ),
+            incident_state_path=clean_alt,
+            live_authorization=auth,
+            live_auth_boundary=boundary,
+            shared_incident_store=_ActiveSharedStore(),
+            now=now,
+        )
+
+
+def test_pr1_threads_4_5_7_8_10_regressions_f35(tmp_path: Path) -> None:
+    from smartup.read_verifier import classify_read_response
+
+    catalog = load_catalog(CANONICAL_CATALOG)
+    by_id = {op.id: op for op in catalog.operations}
+    cfg = _make_config()
+
+    # T4: Float quota (15.0) parsed accurately and enforces floor (<= 20)
+    def float_quota_handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path.endswith("room$export"):
+            return httpx.Response(
+                200,
+                json={
+                    "room": [],
+                    "limits": {
+                        "has_limit": "Y",
+                        "limit_quant": "100",
+                        "object_count": "0",
+                        "day_range_limit": "30",
+                        "request_quant": "85",
+                        "left_limit_quant": 15.0,
+                    },
+                },
+            )
+        return httpx.Response(200, json={"count": "1", "data": [{"code": "P", "name": "N"}]})
+
+    res_t4 = run_read_verification(
+        catalog,
+        cfg,
+        operation_ids=["room", "price_type"],
+        min_remaining_quota=20,
+        transport=httpx.MockTransport(float_quota_handler),
+        incident_state_path=tmp_path / "t4.json",
+    )
+    assert res_t4[0].left_limit_quant == 15
+    assert res_t4[1].outcome == VerificationOutcome.SKIPPED
+
+    # T5: HTTP 429 keeps unreported left_limit_quant=None instead of inventing 0
+    res_429 = classify_read_response(
+        by_id["price_type"],
+        http_status=429,
+        raw_text="Too many requests",
+        project_code_used="trade",
+    )
+    assert res_429.left_limit_quant is None
+    assert res_429.outcome == VerificationOutcome.SKIPPED
+
+    # T7: Scalar response envelope (visit_aggregated_export) validates cleanly
+    res_scalar = classify_read_response(
+        by_id["visit_aggregated_export"],
+        http_status=200,
+        raw_text=json.dumps({"visits": 12, "new_visits": 3}),
+        project_code_used="trade",
+    )
+    assert res_scalar.outcome == VerificationOutcome.PASSED
+    assert res_scalar.field_contract_valid is True
+
+    # T8: Missing expected limits envelope fails instead of reporting passed
+    res_missing_limits = classify_read_response(
+        by_id["balance"],
+        http_status=200,
+        raw_text=json.dumps({"balance": [{}]}),
+        project_code_used="anor",
+    )
+    assert res_missing_limits.outcome == VerificationOutcome.FAILED
+    assert res_missing_limits.envelope_valid is False
+
+    # T10: --run --ops with zero IDs exits non-zero (argparse nargs='+')
+    proc = subprocess.run(  # noqa: S603
+        [sys.executable, str(ROOT / "tools" / "verify_reads.py"), "--run", "--ops"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 2
 

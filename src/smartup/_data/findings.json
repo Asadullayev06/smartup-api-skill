@@ -272,6 +272,69 @@
       "description": "Version strings diverged across pyproject.toml (0.2.0a1), __init__.py (0.2.1a1), and SKILL.md (0.2.1-alpha).",
       "resolution_status": "resolved",
       "mitigation": "Synchronized PEP 440 0.3.0a1 and tag/doc version v0.3.0-alpha / 0.3.0-alpha across all files and prepared wheel, sdist, Agent Skill ZIP, and SHA-256 checksums without publishing."
+    },
+    {
+      "id": "F31",
+      "title": "Cross-platform SQLite incident coordination and OS CI matrix",
+      "severity": "high",
+      "scope": "src/smartup/read_verifier.py, .github/workflows/ci.yml",
+      "description": "Unconditional import fcntl broke Windows compatibility and lacked multi-OS wheel tests.",
+      "resolution_status": "resolved",
+      "mitigation": "Replaced fcntl with stdlib SQLite BEGIN IMMEDIATE locking, POSIX 0600 file permissions, fail-closed corrupt state handling, and added Linux/Windows/macOS clean-wheel CI matrix."
+    },
+    {
+      "id": "F32",
+      "title": "Cross-environment live-testing authorization boundary and non-bypass",
+      "severity": "critical",
+      "scope": "src/smartup/auth.py, src/smartup/read_verifier.py, tools/verify_reads.py",
+      "description": "Local incident files could be absent on new VMs or bypassed via caller-selected paths or boolean flags.",
+      "resolution_status": "resolved",
+      "mitigation": "Added LiveAuthorizationBoundary, signed LiveVerificationAuthorization bound to env/origin/filial_id, SharedIncidentStateStore protocol, canonical path non-bypass, and disabled default live execution in alpha."
+    },
+    {
+      "id": "F33",
+      "title": "Historical evidence contract binding and mtime provenance separation",
+      "severity": "high",
+      "scope": "src/smartup/evidence.py, tools/verify_reads.py, catalog/verification_evidence.json",
+      "description": "Historical capture ingestion hashed the current OperationSpec and treated file mtime as authoritative execution time.",
+      "resolution_status": "resolved",
+      "mitigation": "Preserved Phase 0.2.1 captures as contract_binding_status='historical_unbound' with executed_at='unrecorded_historical' separated from revalidated_catalog_operation_hash, blocking activation."
+    },
+    {
+      "id": "F34",
+      "title": "Independent all-controls-required write authorization enforcement",
+      "severity": "critical",
+      "scope": "src/smartup/security.py, tests/security/test_security.py",
+      "description": "assert_operation_allowed accepted allow_writes OR write_transport_enabled and allowed optional omission of bound fields.",
+      "resolution_status": "resolved",
+      "mitigation": "Enforced allow_writes AND write_transport_enabled AND trusted_boundary AND evidence_authority AND every bound field without optional bypasses; write transport remains disabled."
+    },
+    {
+      "id": "F35",
+      "title": "Resolution of outstanding PR #1 GitHub review threads",
+      "severity": "high",
+      "scope": "src/smartup/auth.py, src/smartup/contracts.py, src/smartup/read_verifier.py, tools/verify_reads.py",
+      "description": "11 CodeRabbit review threads covered URL credential sanitization, password stripping, numeric float quotas, HTTP 429 quota invention, scalar/limits envelopes, and empty --ops.",
+      "resolution_status": "resolved",
+      "mitigation": "Verified all 11 threads against HEAD, fixed diagnostic URL sanitization, raw password preservation, float quota extraction, HTTP 429 left_limit_quant=None, required limits checks, and --ops nargs='+' with regression tests."
+    },
+    {
+      "id": "F36",
+      "title": "TrustedEvidenceAuthority signing and alpha runtime activation disablement",
+      "severity": "critical",
+      "scope": "src/smartup/evidence.py, src/smartup/catalog.py, src/smartup/security.py, src/smartup/models.py",
+      "description": "Evidence approval lacked cryptographic operator authority, missing review_status passed, cross-op/unknown-scope checks were weak, and prod observations could substitute for sandbox writes.",
+      "resolution_status": "resolved",
+      "mitigation": "Added HMAC-signed TrustedEvidenceAuthority, failed closed on missing review_status, cross-op IDs, unknown org scope, or missing sandbox-write-test, and disabled runtime activation in v0.3.0-alpha."
+    },
+    {
+      "id": "F37",
+      "title": "Vendor prose removal, attribution NOTICE, and unambiguous field provenance",
+      "severity": "high",
+      "scope": "tools/reconcile_catalog.py, catalog/catalog.json, NOTICE, docs/en/licensing-and-provenance.md",
+      "description": "Official HTML-stripped parameter prose appeared in FieldSummary.notes and leaf-name fallback misbound 28 table collisions.",
+      "resolution_status": "resolved",
+      "mitigation": "Replaced vendor prose in FieldSummary.notes with original technical notes, marked ambiguous leaf matches as uncertain, added NOTICE and licensing-and-provenance.md, and kept raw bundles outside git."
     }
   ],
   "api_discrepancies": [

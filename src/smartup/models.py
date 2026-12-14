@@ -98,6 +98,10 @@ class VerificationRecord(BaseModel):
     sanitized_artifact_digest: str | None = None
     authenticity_status: str | None = None
     review_status: str | None = None
+    reviewed_by: str | None = None
+    reviewed_at: str | None = None
+    approval_issuer: str | None = None
+    approval_signature: str | None = None
 
 
 class WireTypeSpec(BaseModel):

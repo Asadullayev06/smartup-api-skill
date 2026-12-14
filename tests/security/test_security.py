@@ -39,6 +39,19 @@ ROOT = Path(__file__).resolve().parents[2]
 CANONICAL_CATALOG = ROOT / "catalog" / "catalog.json"
 
 
+_EVIDENCE_AUTHORITY_KEY = b"evidence-authority-signing-key-32b!"
+
+
+def _make_evidence_authority():
+    from smartup.evidence import TrustedEvidenceAuthority
+
+    return TrustedEvidenceAuthority.from_bootstrap_secret(
+        issuer_id="trusted-evidence-authority",
+        signing_key=_EVIDENCE_AUTHORITY_KEY,
+        authorized_reviewers={"qa-reviewer"},
+    )
+
+
 def _make_bound_verified_write(order_import: OperationSpec) -> OperationSpec:
     candidate = order_import.model_copy(
         update={
@@ -59,8 +72,19 @@ def _make_bound_verified_write(order_import: OperationSpec) -> OperationSpec:
         fixture_hash="sha256:synthetic-write-fixture",
         contract_hash=compute_operation_contract_hash(candidate),
         base_url="https://app-api.smartup.online",
+        operation_id=candidate.id,
+        api_origin="https://app-api.smartup.online",
+        sanitized_artifact_digest="c" * 64,
+        org_scope_confidence="confirmed_single_org",
+        review_status="approved_by_reviewer",
+        reviewed_by="qa-reviewer",
+        reviewed_at="2026-12-14T10:00:00+00:00",
+        test_run_id="run-write-1",
     )
-    bound_rec = rec.model_copy(update={"evidence_hash": compute_verification_evidence_hash(rec)})
+    signed = _make_evidence_authority().sign_verification_record(rec, operation=candidate)
+    bound_rec = signed.model_copy(
+        update={"evidence_hash": compute_verification_evidence_hash(signed)}
+    )
     return candidate.model_copy(update={"verification_evidence": [bound_rec]})
 
 
@@ -188,34 +212,51 @@ def test_write_approval_token_actor_signature_and_durable_replay_f03_f04(tmp_pat
     doc = load_catalog(CANONICAL_CATALOG)
     order_import = next(op for op in doc.operations if op.id == "order_import")
     verified_write = _make_bound_verified_write(order_import)
+    ev_auth = _make_evidence_authority()
     payload = {"order": [{"external_id": "SYN-1", "filial_code": "SYN-F1"}]}
     now = datetime(2026, 12, 14, 10, 0, tzinfo=UTC)
-    authority = ApprovalAuthority("smartup-ci-authority", b"synthetic-signing-key-32-bytes!!")
-    token = authority.issue_token(
-        token_id="tok-1",
-        operation_id="order_import",
+    boundary = TrustedApprovalBoundary.from_bootstrap_secret(
+        issuer_id="smartup-ci-authority",
+        signing_key=b"synthetic-signing-key-32-bytes!!",
+        authorized_actors={"reviewer-1"},
+    )
+    prepared = prepare_write_approval(
+        verified_write,
         payload=payload,
         tenant="syn-tenant",
+        filial_id="101",
         filial_code="SYN-F1",
         environment="sandbox",
         actor="reviewer-1",
+        project_code="trade",
+        now=now,
+    )
+    token = boundary.issue_from_prepared(
+        prepared,
+        token_id="tok-1",
+        nonce="nonce-1",
         is_write_confirmed=True,
         ttl_seconds=300,
         now=now,
     )
 
-    # Read-only default blocks writes even with signed token
+    # Read-only default blocks writes even with signed token & runtime activation gate
     with pytest.raises(SecurityError, match="read-only default"):
         assert_operation_allowed(
             verified_write,
             allow_writes=False,
+            write_transport_enabled=True,
+            allow_runtime_activation=True,
+            evidence_authority=ev_auth,
             environment="sandbox",
             approval_token=token,
             approval_registry=ApprovalRegistry(),
-            approval_authority=authority,
+            trusted_boundary=boundary,
             payload=payload,
             tenant="syn-tenant",
+            filial_id="101",
             filial_code="SYN-F1",
+            project_code="trade",
             actor="reviewer-1",
             now=now,
         )
@@ -238,13 +279,18 @@ def test_write_approval_token_actor_signature_and_durable_replay_f03_f04(tmp_pat
         assert_operation_allowed(
             verified_write,
             allow_writes=True,
+            write_transport_enabled=True,
+            allow_runtime_activation=True,
+            evidence_authority=ev_auth,
             environment="sandbox",
             approval_token=forged,
             approval_registry=ApprovalRegistry(),
-            approval_authority=authority,
+            trusted_boundary=boundary,
             payload=payload,
             tenant="syn-tenant",
+            filial_id="101",
             filial_code="SYN-F1",
+            project_code="trade",
             actor="reviewer-1",
             now=now,
         )
@@ -254,13 +300,18 @@ def test_write_approval_token_actor_signature_and_durable_replay_f03_f04(tmp_pat
         assert_operation_allowed(
             verified_write,
             allow_writes=True,
+            write_transport_enabled=True,
+            allow_runtime_activation=True,
+            evidence_authority=ev_auth,
             environment="sandbox",
             approval_token=token,
             approval_registry=ApprovalRegistry(),
-            approval_authority=authority,
+            trusted_boundary=boundary,
             payload=payload,
             tenant="syn-tenant",
+            filial_id="101",
             filial_code="SYN-F1",
+            project_code="trade",
             actor="different-actor",
             now=now,
         )
@@ -270,13 +321,18 @@ def test_write_approval_token_actor_signature_and_durable_replay_f03_f04(tmp_pat
         assert_operation_allowed(
             verified_write,
             allow_writes=True,
+            write_transport_enabled=True,
+            allow_runtime_activation=True,
+            evidence_authority=ev_auth,
             environment="sandbox",
             approval_token=token,
             approval_registry=ApprovalRegistry(),
-            approval_authority=authority,
+            trusted_boundary=boundary,
             payload={"order": [{"external_id": "SYN-2", "filial_code": "SYN-F1"}]},
             tenant="syn-tenant",
+            filial_id="101",
             filial_code="SYN-F1",
+            project_code="trade",
             actor="reviewer-1",
             now=now,
         )
@@ -286,13 +342,18 @@ def test_write_approval_token_actor_signature_and_durable_replay_f03_f04(tmp_pat
         assert_operation_allowed(
             verified_write,
             allow_writes=True,
+            write_transport_enabled=True,
+            allow_runtime_activation=True,
+            evidence_authority=ev_auth,
             environment="sandbox",
             approval_token=token,
             approval_registry=ApprovalRegistry(),
-            approval_authority=authority,
+            trusted_boundary=boundary,
             payload=payload,
             tenant="syn-tenant",
+            filial_id="101",
             filial_code="OTHER-F2",
+            project_code="trade",
             actor="reviewer-1",
             now=now,
         )
@@ -302,13 +363,18 @@ def test_write_approval_token_actor_signature_and_durable_replay_f03_f04(tmp_pat
         assert_operation_allowed(
             verified_write,
             allow_writes=True,
+            write_transport_enabled=True,
+            allow_runtime_activation=True,
+            evidence_authority=ev_auth,
             environment="sandbox",
             approval_token=token,
             approval_registry=ApprovalRegistry(),
-            approval_authority=authority,
+            trusted_boundary=boundary,
             payload=payload,
             tenant="syn-tenant",
+            filial_id="101",
             filial_code="SYN-F1",
+            project_code="trade",
             actor="reviewer-1",
             now=now + timedelta(minutes=10),
         )
@@ -319,13 +385,18 @@ def test_write_approval_token_actor_signature_and_durable_replay_f03_f04(tmp_pat
     assert_operation_allowed(
         verified_write,
         allow_writes=True,
+        write_transport_enabled=True,
+        allow_runtime_activation=True,
+        evidence_authority=ev_auth,
         environment="sandbox",
         approval_token=token,
         approval_registry=registry1,
-        approval_authority=authority,
+        trusted_boundary=boundary,
         payload=payload,
         tenant="syn-tenant",
+        filial_id="101",
         filial_code="SYN-F1",
+        project_code="trade",
         actor="reviewer-1",
         now=now,
     )
@@ -334,13 +405,18 @@ def test_write_approval_token_actor_signature_and_durable_replay_f03_f04(tmp_pat
         assert_operation_allowed(
             verified_write,
             allow_writes=True,
+            write_transport_enabled=True,
+            allow_runtime_activation=True,
+            evidence_authority=ev_auth,
             environment="sandbox",
             approval_token=token,
             approval_registry=registry2,
-            approval_authority=authority,
+            trusted_boundary=boundary,
             payload=payload,
             tenant="syn-tenant",
+            filial_id="101",
             filial_code="SYN-F1",
+            project_code="trade",
             actor="reviewer-1",
             now=now,
         )
@@ -350,6 +426,7 @@ def test_complete_approval_binding_boundary_and_revocation_f27(tmp_path: Path) -
     doc = load_catalog(CANONICAL_CATALOG)
     order_import = next(op for op in doc.operations if op.id == "order_import")
     verified_write = _make_bound_verified_write(order_import)
+    ev_auth = _make_evidence_authority()
     payload = {"order": [{"external_id": "SYN-F27", "filial_code": "SYN-F1"}]}
     now = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
 
@@ -407,6 +484,9 @@ def test_complete_approval_binding_boundary_and_revocation_f27(tmp_path: Path) -
         assert_operation_allowed(
             verified_write,
             allow_writes=True,
+            write_transport_enabled=True,
+            allow_runtime_activation=True,
+            evidence_authority=ev_auth,
             environment="sandbox",
             approval_token=bound_token,
             approval_registry=reg,
@@ -422,10 +502,13 @@ def test_complete_approval_binding_boundary_and_revocation_f27(tmp_path: Path) -
         )
 
     # Mismatched project_code or filial_id rejected
-    with pytest.raises(SecurityError, match="project_code mismatch"):
+    with pytest.raises(SecurityError, match="project_code"):
         assert_operation_allowed(
             verified_write,
             allow_writes=True,
+            write_transport_enabled=True,
+            allow_runtime_activation=True,
+            evidence_authority=ev_auth,
             environment="sandbox",
             approval_token=bound_token,
             approval_registry=reg,
@@ -438,10 +521,13 @@ def test_complete_approval_binding_boundary_and_revocation_f27(tmp_path: Path) -
             actor="reviewer-1",
             now=now,
         )
-    with pytest.raises(SecurityError, match="filial_id mismatch"):
+    with pytest.raises(SecurityError, match="filial_id"):
         assert_operation_allowed(
             verified_write,
             allow_writes=True,
+            write_transport_enabled=True,
+            allow_runtime_activation=True,
+            evidence_authority=ev_auth,
             environment="sandbox",
             approval_token=bound_token,
             approval_registry=reg,
@@ -462,6 +548,9 @@ def test_complete_approval_binding_boundary_and_revocation_f27(tmp_path: Path) -
         assert_operation_allowed(
             verified_write,
             allow_writes=True,
+            write_transport_enabled=True,
+            allow_runtime_activation=True,
+            evidence_authority=ev_auth,
             environment="sandbox",
             approval_token=bound_token,
             approval_registry=reg2,
@@ -481,6 +570,7 @@ def test_runtime_activation_evidence_enforcement_f28() -> None:
     price_type = next(op for op in doc.operations if op.id == "price_type")
     order_import = next(op for op in doc.operations if op.id == "order_import")
     staff_export = next(op for op in doc.operations if op.id == "staff_export")
+    ev_auth = _make_evidence_authority()
 
     # 1. Flipping enabled=True without bound evidence rejected at runtime
     fake_enabled_read = price_type.model_copy(
@@ -537,6 +627,9 @@ def test_runtime_activation_evidence_enforcement_f28() -> None:
         assert_operation_allowed(
             tampered_write,
             allow_writes=True,
+            write_transport_enabled=True,
+            allow_runtime_activation=True,
+            evidence_authority=ev_auth,
             environment="sandbox",
             approval_token=tok,
             approval_registry=ApprovalRegistry(),
@@ -554,6 +647,9 @@ def test_runtime_activation_evidence_enforcement_f28() -> None:
         assert_operation_allowed(
             verified_write,
             allow_writes=True,
+            write_transport_enabled=True,
+            allow_runtime_activation=True,
+            evidence_authority=ev_auth,
             environment="production",
             approval_token=tok,
             approval_registry=ApprovalRegistry(),
@@ -581,4 +677,125 @@ def test_runtime_activation_evidence_enforcement_f28() -> None:
     }
     with pytest.raises(SecurityError, match="runtime activation enforcement"):
         assert_operation_allowed(forced_unsupported, tenant="syn-t", filial_code="SYN-F1")
+
+
+def test_every_independent_write_control_required_and_alpha_disabled_f34_f36() -> None:
+    doc = load_catalog(CANONICAL_CATALOG)
+    order_import = next(op for op in doc.operations if op.id == "order_import")
+    verified_write = _make_bound_verified_write(order_import)
+    ev_auth = _make_evidence_authority()
+    payload = {"order": [{"external_id": "SYN-F34", "filial_code": "SYN-F1"}]}
+    now = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
+    boundary = TrustedApprovalBoundary.from_bootstrap_secret(
+        issuer_id="f34-boundary",
+        signing_key=b"f34-signing-key-at-least-32bytes",
+        authorized_actors={"reviewer-1"},
+    )
+    prep = prepare_write_approval(
+        verified_write,
+        payload=payload,
+        tenant="syn-t",
+        filial_id="101",
+        filial_code="SYN-F1",
+        environment="sandbox",
+        actor="reviewer-1",
+        project_code="trade",
+        now=now,
+    )
+    tok = boundary.issue_from_prepared(
+        prep, token_id="t-f34", nonce="n-f34", is_write_confirmed=True, now=now
+    )
+
+    # F36: Alpha runtime activation disabled by default even when all write controls provided
+    with pytest.raises(SecurityError, match="disabled in v0.3.0-alpha"):
+        assert_operation_allowed(
+            verified_write,
+            allow_writes=True,
+            write_transport_enabled=True,
+            evidence_authority=ev_auth,
+            environment="sandbox",
+            approval_token=tok,
+            approval_registry=ApprovalRegistry(),
+            trusted_boundary=boundary,
+            payload=payload,
+            tenant="syn-t",
+            filial_id="101",
+            filial_code="SYN-F1",
+            project_code="trade",
+            actor="reviewer-1",
+            now=now,
+        )
+
+    # F34: Each individual missing/disabled write control fails closed:
+    base_kwargs = {
+        "allow_writes": True,
+        "write_transport_enabled": True,
+        "allow_runtime_activation": True,
+        "evidence_authority": ev_auth,
+        "environment": "sandbox",
+        "approval_token": tok,
+        "approval_registry": ApprovalRegistry(),
+        "trusted_boundary": boundary,
+        "payload": payload,
+        "tenant": "syn-t",
+        "filial_id": "101",
+        "filial_code": "SYN-F1",
+        "project_code": "trade",
+        "actor": "reviewer-1",
+        "now": now,
+    }
+    # 1. allow_writes=False (even with write_transport_enabled=True -> NO OR bypass!)
+    with pytest.raises(SecurityError, match="read-only default"):
+        assert_operation_allowed(verified_write, **{**base_kwargs, "allow_writes": False})
+
+    # 2. write_transport_enabled=False (even with allow_writes=True -> NO OR bypass!)
+    with pytest.raises(SecurityError, match="Write transport is explicitly disabled"):
+        assert_operation_allowed(
+            verified_write, **{**base_kwargs, "write_transport_enabled": False}
+        )
+
+    # 3. Missing trusted_boundary (bare ApprovalAuthority cannot bypass)
+    bare_auth = ApprovalAuthority("f34-boundary", b"f34-signing-key-at-least-32bytes")
+    with pytest.raises(SecurityError, match="trusted_boundary"):
+        assert_operation_allowed(
+            verified_write,
+            **{**base_kwargs, "trusted_boundary": None, "approval_authority": bare_auth},
+        )
+
+    # 4. Missing evidence_authority
+    with pytest.raises(SecurityError, match="runtime activation enforcement"):
+        assert_operation_allowed(verified_write, **{**base_kwargs, "evidence_authority": None})
+
+    # 5. Missing project_code (no optional skip!)
+    with pytest.raises(SecurityError, match="project_code"):
+        assert_operation_allowed(verified_write, **{**base_kwargs, "project_code": None})
+
+    # 6. Missing filial_id (no optional skip!)
+    with pytest.raises(SecurityError, match="filial_id"):
+        assert_operation_allowed(verified_write, **{**base_kwargs, "filial_id": None})
+
+    # 7. Missing contract_hash on token (no optional skip!)
+    unhashed = boundary._authority.issue_token(
+        token_id="t-nohash",
+        operation_id="order_import",
+        payload=payload,
+        tenant="syn-t",
+        filial_code="SYN-F1",
+        environment="sandbox",
+        actor="reviewer-1",
+        is_write_confirmed=True,
+        project_code="trade",
+        filial_id="101",
+        contract_hash="",
+        http_method="POST",
+        path=order_import.path,
+        nonce="n-nohash",
+        now=now,
+    )
+    with pytest.raises(SecurityError, match="contract_hash missing"):
+        assert_operation_allowed(verified_write, **{**base_kwargs, "approval_token": unhashed})
+
+    # 8. Invalid environment
+    with pytest.raises(SecurityError, match="Invalid write environment"):
+        assert_operation_allowed(verified_write, **{**base_kwargs, "environment": "read-only"})
 
