@@ -107,7 +107,7 @@ jobs:
           "$WHEEL_PY" -c "
           import os, pathlib, tempfile, smartup
           assert 'site-packages' in smartup.__file__, smartup.__file__
-          assert smartup.__version__ == '0.3.0a1'
+          assert smartup.__version__ == '0.4.0a1'
           doc = smartup.load_catalog()
           assert len(doc.operations) == 98
           assert all(not op.enabled for op in doc.operations)
