@@ -699,14 +699,14 @@ export const conceptual{fn_cap}Spec = {{
 const BASE_URL = "{DEFAULT_BASE_URL}";
 const ENDPOINT_PATH = "{op.path}";
 const PROJECT_CODE = "{project_code}";
-const PAGINATION_MODE = "{op.pagination.mode}";
+const PAGINATION_MODE{": string" if typescript else ""} = "{op.pagination.mode}";
 const MAX_PAGE_LIMIT{": number | null" if typescript else ""} = {json.dumps(page_ceiling)};
 const SUPPORTS_SHORT_COMPLETION = {supports_short_js};
 const IS_GLOBAL_REFERENCE = {is_global_js};
 const PRIMARY_COLLECTION_KEY = "{collection_key}";
-const REQUIRED_ENVELOPE_KEYS = {env_keys};
-const REQUIRED_FIELDS = {json.dumps(op.required_parameters)};
-const ALLOWED_ROOT_KEYS = {allowed_roots};
+const REQUIRED_ENVELOPE_KEYS{": string[]" if typescript else ""} = {env_keys};
+const REQUIRED_FIELDS{": string[]" if typescript else ""} = {json.dumps(op.required_parameters)};
+const ALLOWED_ROOT_KEYS{": string[]" if typescript else ""} = {allowed_roots};
 {type_block}
 export function redactSecretHeader(raw{str_t}){str_t} {{
   return raw.replace(/(basic|bearer)\\s+[A-Za-z0-9+/=._-]+/gi, "$1 [REDACTED]");

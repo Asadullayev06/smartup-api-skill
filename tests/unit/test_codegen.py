@@ -327,35 +327,36 @@ def test_f40_curl_shell_safe_bash_execution_and_powershell(tmp_path: Path) -> No
     tokens = shlex.split(joined)
     assert tokens[-1] == "https://app-api.smartup.online/b/anor/api/v2/mkr/price_type$export"
 
-    # Execute actual Bash against a mocked `curl` script capturing exact argv bytes
-    mock_curl = tmp_path / "curl"
-    captured_args_file = tmp_path / "captured.json"
-    mock_curl.write_text(
-        "#!/usr/bin/env python3\n"
-        "import json, sys, pathlib\n"
-        f"out = pathlib.Path({str(captured_args_file)!r})\n"
-        "out.write_text(json.dumps(sys.argv[1:], ensure_ascii=False), encoding='utf-8')\n",
-        encoding="utf-8",
-    )
-    mock_curl.chmod(0o755)
-    cfg_file = tmp_path / "auth.cfg"
-    cfg_file.write_text('header = "Authorization: Basic [MOCK]"\n', encoding="utf-8")
+    # Execute actual Bash against a mocked `curl` script capturing exact argv bytes (POSIX)
+    if os.name == "posix" and Path("/bin/bash").exists():
+        mock_curl = tmp_path / "curl"
+        captured_args_file = tmp_path / "captured.json"
+        mock_curl.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, sys, pathlib\n"
+            f"out = pathlib.Path({str(captured_args_file)!r})\n"
+            "out.write_text(json.dumps(sys.argv[1:], ensure_ascii=False), encoding='utf-8')\n",
+            encoding="utf-8",
+        )
+        mock_curl.chmod(0o755)
+        cfg_file = tmp_path / "auth.cfg"
+        cfg_file.write_text('header = "Authorization: Basic [MOCK]"\n', encoding="utf-8")
 
-    script_file = tmp_path / "run.sh"
-    script_file.write_text(bash_art.code, encoding="utf-8")
-    env = {
-        **os.environ,
-        "PATH": f"{tmp_path}:{os.environ.get('PATH', '')}",
-        "SMARTUP_CURL_CONFIG": str(cfg_file),
-    }
-    proc = subprocess.run(  # noqa: S603
-        ["/bin/bash", str(script_file)], env=env, capture_output=True, text=True, check=False
-    )
-    assert proc.returncode == 0, proc.stderr
-    captured = json.loads(captured_args_file.read_text(encoding="utf-8"))
-    assert captured[-1] == "https://app-api.smartup.online/b/anor/api/v2/mkr/price_type$export"
-    raw_idx = captured.index("--data-raw") + 1
-    assert json.loads(captured[raw_idx]) == special_payload
+        script_file = tmp_path / "run.sh"
+        script_file.write_text(bash_art.code, encoding="utf-8")
+        env = {
+            **os.environ,
+            "PATH": f"{tmp_path}:{os.environ.get('PATH', '')}",
+            "SMARTUP_CURL_CONFIG": str(cfg_file),
+        }
+        proc = subprocess.run(  # noqa: S603
+            ["/bin/bash", str(script_file)], env=env, capture_output=True, text=True, check=False
+        )
+        assert proc.returncode == 0, proc.stderr
+        captured = json.loads(captured_args_file.read_text(encoding="utf-8"))
+        assert captured[-1] == "https://app-api.smartup.online/b/anor/api/v2/mkr/price_type$export"
+        raw_idx = captured.index("--data-raw") + 1
+        assert json.loads(captured[raw_idx]) == special_payload
 
     # PowerShell target preserves literal $export & escaped '' apostrophes
     ps_art = generate_code(
