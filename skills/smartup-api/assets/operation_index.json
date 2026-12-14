@@ -1,0 +1,4643 @@
+{
+  "schema_version": 1,
+  "catalog_version": "0.4.0-alpha",
+  "official_docs_release": "21.09.2026",
+  "total_operations": 98,
+  "multilingual_synonyms": {
+    "bank": [
+      "bank",
+      "bank_statements",
+      "scheta",
+      "банк",
+      "выписка",
+      "hisob"
+    ],
+    "branch": [
+      "filial",
+      "subfilial",
+      "room",
+      "workspace",
+      "филиал",
+      "территория",
+      "hudud"
+    ],
+    "cash": [
+      "cash",
+      "kassa",
+      "касса",
+      "наличные",
+      "naqd"
+    ],
+    "contract": [
+      "contract",
+      "dogovor",
+      "договор",
+      "договоры",
+      "shartnoma",
+      "bitim"
+    ],
+    "customer": [
+      "person",
+      "legal_person",
+      "natural_person",
+      "client",
+      "kontragent",
+      "контрагент",
+      "клиент",
+      "клиенты",
+      "mijoz",
+      "mijozlar",
+      "xaridor"
+    ],
+    "debt": [
+      "reconciliation",
+      "debt",
+      "receivable",
+      "dolg",
+      "долг",
+      "сверка",
+      "акт",
+      "qarz",
+      "qarzdorlik",
+      "solishtirma"
+    ],
+    "discount": [
+      "action",
+      "bonus",
+      "margin",
+      "discount",
+      "promo",
+      "akciya",
+      "акция",
+      "скидка",
+      "skidka",
+      "chegirma",
+      "aksiya"
+    ],
+    "equipment": [
+      "equipment",
+      "oborudovanie",
+      "оборудование",
+      "uskuna",
+      "jihoz"
+    ],
+    "logistics": [
+      "logistics",
+      "trip",
+      "delivery",
+      "expeditor",
+      "logistik",
+      "логистика",
+      "рейс",
+      "доставка",
+      "yetkazib",
+      "logistika"
+    ],
+    "manufacturing": [
+      "manufacture",
+      "manufacturing",
+      "proizvodstvo",
+      "производство",
+      "ishlab"
+    ],
+    "marking": [
+      "marking",
+      "datamatrix",
+      "disaggregation",
+      "markirovka",
+      "маркировка",
+      "kodi"
+    ],
+    "merchandising": [
+      "merchandising",
+      "display",
+      "planogram",
+      "shelf",
+      "price_tag",
+      "merchendayzing",
+      "мерчендайзинг",
+      "полка",
+      "ценник",
+      "vitrina",
+      "rasta"
+    ],
+    "movement": [
+      "movement",
+      "transfer",
+      "peremeshenie",
+      "перемещение",
+      "kochirish",
+      "ko'chirish"
+    ],
+    "order": [
+      "order",
+      "deal",
+      "tdeal",
+      "zakaz",
+      "заказ",
+      "buyurtma",
+      "sdelka",
+      "сделка"
+    ],
+    "payment": [
+      "cashin",
+      "payment",
+      "oplata",
+      "оплата",
+      "платеж",
+      "платежи",
+      "tolov",
+      "to'lov",
+      "pul"
+    ],
+    "payroll": [
+      "payroll",
+      "zarplata",
+      "зарплата",
+      "maosh",
+      "ish"
+    ],
+    "price": [
+      "price",
+      "price_type",
+      "cena",
+      "цена",
+      "прайс",
+      "цены",
+      "narx",
+      "narxlar"
+    ],
+    "product": [
+      "product",
+      "inventory",
+      "sku",
+      "goods",
+      "tovar",
+      "товар",
+      "товары",
+      "номенклатура",
+      "mahsulot",
+      "tovarlar"
+    ],
+    "purchase": [
+      "purchase",
+      "receipts",
+      "supplier",
+      "zakupka",
+      "закупка",
+      "поступление",
+      "приход",
+      "xarid",
+      "kirim"
+    ],
+    "return": [
+      "return",
+      "vozvrat",
+      "возврат",
+      "qaytarish",
+      "qaytish",
+      "otkaz"
+    ],
+    "staff": [
+      "robot",
+      "staff",
+      "manager",
+      "agent",
+      "sotrudnik",
+      "сотрудник",
+      "агент",
+      "торговый",
+      "xodim",
+      "agentlar"
+    ],
+    "stock": [
+      "balance",
+      "stock",
+      "ostatok",
+      "остаток",
+      "остатки",
+      "баланс",
+      "qoldiq",
+      "zaxira"
+    ],
+    "stocktaking": [
+      "stocktaking",
+      "inventarizaciya",
+      "инвентаризация",
+      "переучет",
+      "sanoq",
+      "inventarizatsiya"
+    ],
+    "visit": [
+      "visit",
+      "vizit",
+      "визит",
+      "визиты",
+      "tashrif",
+      "tashriflar"
+    ],
+    "warehouse": [
+      "warehouse",
+      "mkw",
+      "sklad",
+      "склад",
+      "склады",
+      "ombor",
+      "omborxona"
+    ],
+    "writeoff": [
+      "write_off",
+      "spisanie",
+      "списание",
+      "hisobdan",
+      "chiqarish"
+    ]
+  },
+  "operations": [
+    {
+      "id": "order_import",
+      "title": "Order / Import",
+      "module": "sales",
+      "official_group": "Documents / Sale",
+      "business_purpose": "SmartUp Documents / Sale endpoint 'Order / Import' (classic, write).",
+      "path": "/b/trade/txs/tdeal/order$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "order"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 25,
+      "concepts": [
+        "branch",
+        "contract",
+        "customer",
+        "logistics",
+        "marking",
+        "order",
+        "payment",
+        "price",
+        "product",
+        "staff",
+        "stock",
+        "warehouse"
+      ],
+      "related_operations": [
+        "order_attach_data",
+        "order_attach_marking_codes",
+        "order_change_status",
+        "order_export",
+        "v2_order_list"
+      ]
+    },
+    {
+      "id": "order_export",
+      "title": "Order / Export",
+      "module": "sales",
+      "official_group": "Documents / Sale",
+      "business_purpose": "SmartUp Documents / Sale endpoint 'Order / Export' (classic, read).",
+      "path": "/b/trade/txs/tdeal/order$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_codes",
+        "filial_code",
+        "subfilial_codes",
+        "client_codes",
+        "statuses",
+        "external_id",
+        "deal_id",
+        "modified_id",
+        "producer_code",
+        "producer_codes",
+        "include_markings",
+        "begin_deal_date",
+        "end_deal_date",
+        "delivery_date",
+        "begin_created_on"
+      ],
+      "pagination_mode": "default-30-day-window",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "order",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 25,
+      "concepts": [
+        "branch",
+        "contract",
+        "customer",
+        "logistics",
+        "marking",
+        "order",
+        "staff"
+      ],
+      "related_operations": [
+        "order_attach_data",
+        "order_attach_marking_codes",
+        "order_change_status",
+        "order_import",
+        "v2_order_list"
+      ]
+    },
+    {
+      "id": "order_change_status",
+      "title": "Order Status Change",
+      "module": "sales",
+      "official_group": "Documents / Sale",
+      "business_purpose": "SmartUp Documents / Sale endpoint 'Order Status Change' (classic, destructive).",
+      "path": "/b/trade/txs/tdeal/order$change_status",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "destructive",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "order"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "order"
+      ],
+      "related_operations": [
+        "order_attach_data",
+        "order_attach_marking_codes",
+        "order_export",
+        "order_import",
+        "v2_order_list"
+      ]
+    },
+    {
+      "id": "order_attach_data",
+      "title": "Order Attach Data",
+      "module": "sales",
+      "official_group": "Documents / Sale",
+      "business_purpose": "SmartUp Documents / Sale endpoint 'Order Attach Data' (classic, write).",
+      "path": "/b/trade/txs/tdeal/order$attach_data",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "order"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "cash",
+        "logistics",
+        "marking",
+        "order"
+      ],
+      "related_operations": [
+        "marking_code_export",
+        "order_attach_marking_codes",
+        "order_change_status",
+        "order_export",
+        "order_import"
+      ]
+    },
+    {
+      "id": "order_attach_marking_codes",
+      "title": "Order Attach Marking Codes",
+      "module": "sales",
+      "official_group": "Documents / Sale",
+      "business_purpose": "SmartUp Documents / Sale endpoint 'Order Attach Marking Codes' (classic, write).",
+      "path": "/b/anor/mxsx/mdeal/order$import_order_marking_codes",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "deal_id",
+        "products"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "marking",
+        "order",
+        "product"
+      ],
+      "related_operations": [
+        "marking_code_export",
+        "order_attach_data",
+        "order_change_status",
+        "order_export",
+        "order_import"
+      ]
+    },
+    {
+      "id": "marking_code_export",
+      "title": "Marking Code / Export",
+      "module": "sales",
+      "official_group": "Documents / Sale",
+      "business_purpose": "SmartUp Documents / Sale endpoint 'Marking Code / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mdeal/marking_code$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "deal_id"
+      ],
+      "optional_parameters": [
+        "limit",
+        "offset"
+      ],
+      "pagination_mode": "offset-limit",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "data",
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "marking",
+        "order",
+        "product"
+      ],
+      "related_operations": [
+        "order_attach_marking_codes",
+        "order_attach_data",
+        "order_change_status",
+        "order_export",
+        "order_import"
+      ]
+    },
+    {
+      "id": "return_import",
+      "title": "Return / Import",
+      "module": "sales",
+      "official_group": "Documents / Sale",
+      "business_purpose": "SmartUp Documents / Sale endpoint 'Return / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mdeal/return$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "return"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "contract",
+        "customer",
+        "discount",
+        "logistics",
+        "order",
+        "payment",
+        "price",
+        "product",
+        "return",
+        "staff",
+        "stock",
+        "warehouse"
+      ],
+      "related_operations": [
+        "return_export",
+        "return_reason_export",
+        "return_reason_import",
+        "return_to_suppliers_export",
+        "return_to_suppliers_import"
+      ]
+    },
+    {
+      "id": "return_export",
+      "title": "Return / Export",
+      "module": "sales",
+      "official_group": "Documents / Sale",
+      "business_purpose": "SmartUp Documents / Sale endpoint 'Return / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mdeal/return$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_codes",
+        "filial_code",
+        "external_id",
+        "deal_id",
+        "producer_code",
+        "producer_codes",
+        "begin_return_date",
+        "end_return_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "return",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 4,
+      "concepts": [
+        "branch",
+        "contract",
+        "customer",
+        "logistics",
+        "order",
+        "payment",
+        "product",
+        "return",
+        "staff"
+      ],
+      "related_operations": [
+        "return_import",
+        "return_reason_export",
+        "return_reason_import",
+        "return_to_suppliers_export",
+        "return_to_suppliers_import"
+      ]
+    },
+    {
+      "id": "visit_export",
+      "title": "Visit / Export",
+      "module": "sales",
+      "official_group": "Documents / Sale",
+      "business_purpose": "SmartUp Documents / Sale endpoint 'Visit / Export' (classic, read).",
+      "path": "/b/trade/txs/tvt/visit$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_codes",
+        "filial_code",
+        "visit_id",
+        "external_id",
+        "user_id",
+        "person_id",
+        "visit_status",
+        "is_planned",
+        "begin_visit_date",
+        "end_visit_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "visit",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "customer",
+        "merchandising",
+        "product",
+        "staff",
+        "stock",
+        "visit"
+      ],
+      "related_operations": [
+        "visit_aggregated_export",
+        "planned_visits_export",
+        "marking_code_export",
+        "order_attach_data",
+        "order_attach_marking_codes"
+      ]
+    },
+    {
+      "id": "visit_aggregated_export",
+      "title": "Visit / Aggregated Export",
+      "module": "sales",
+      "official_group": "Documents / Sale",
+      "business_purpose": "SmartUp Documents / Sale endpoint 'Visit / Aggregated Export' (classic, read).",
+      "path": "/b/trade/txs/tvt/visit:aggregated_export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "to",
+        "filial_id"
+      ],
+      "optional_parameters": [
+        "from"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "DD/MM/YYYY slash format for 'from' and 'to' (documented outlier).",
+      "primary_collection_key": null,
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "visit"
+      ],
+      "related_operations": [
+        "marking_code_export",
+        "order_attach_data",
+        "order_attach_marking_codes",
+        "order_change_status",
+        "order_export"
+      ]
+    },
+    {
+      "id": "cross_organizational_movement_import",
+      "title": "Cross-organizational Movement / Import",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Cross-organizational Movement / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mfm/movement$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "movement"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "cash",
+        "contract",
+        "customer",
+        "logistics",
+        "movement",
+        "payment",
+        "price",
+        "product",
+        "staff",
+        "stock",
+        "warehouse"
+      ],
+      "related_operations": [
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_status_change",
+        "extra_cost_export",
+        "extra_cost_import",
+        "internal_movement_export"
+      ]
+    },
+    {
+      "id": "cross_organizational_movement_export",
+      "title": "Cross-organizational Movement / Export",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Cross-organizational Movement / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mfm/movement$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_codes",
+        "filial_code",
+        "external_id",
+        "movement_id",
+        "begin_from_date",
+        "end_from_date",
+        "begin_to_date",
+        "end_to_date",
+        "begin_delivery_date",
+        "end_delivery_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "movement",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 8,
+      "concepts": [
+        "branch",
+        "contract",
+        "customer",
+        "logistics",
+        "movement",
+        "payment",
+        "price",
+        "product",
+        "staff",
+        "stock",
+        "warehouse"
+      ],
+      "related_operations": [
+        "cross_organizational_movement_import",
+        "cross_organizational_movement_status_change",
+        "extra_cost_export",
+        "extra_cost_import",
+        "internal_movement_export"
+      ]
+    },
+    {
+      "id": "cross_organizational_movement_status_change",
+      "title": "Cross-organizational Movement Status Change",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Cross-organizational Movement Status Change' (classic, destructive).",
+      "path": "/b/anor/mxsx/mfm/movement$change_status",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "destructive",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "movement"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "movement",
+        "warehouse"
+      ],
+      "related_operations": [
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import",
+        "extra_cost_export",
+        "extra_cost_import",
+        "internal_movement_export"
+      ]
+    },
+    {
+      "id": "internal_movement_import",
+      "title": "Internal movement / Import",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Internal movement / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mkw/movement$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "movement"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "marking",
+        "movement",
+        "product",
+        "stock",
+        "warehouse"
+      ],
+      "related_operations": [
+        "internal_movement_export",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import",
+        "cross_organizational_movement_status_change",
+        "extra_cost_export"
+      ]
+    },
+    {
+      "id": "internal_movement_export",
+      "title": "Internal movement / Export",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Internal movement / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mkw/movement$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_codes",
+        "filial_code",
+        "external_id",
+        "movement_id",
+        "begin_from_movement_date",
+        "end_from_movement_date",
+        "begin_to_movement_date",
+        "end_to_movement_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "movement",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 8,
+      "concepts": [
+        "branch",
+        "movement",
+        "product",
+        "stock",
+        "warehouse"
+      ],
+      "related_operations": [
+        "internal_movement_import",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import",
+        "cross_organizational_movement_status_change",
+        "extra_cost_export"
+      ]
+    },
+    {
+      "id": "stocktaking_import",
+      "title": "Stocktaking / Import",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Stocktaking / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mkw/stocktaking$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "stocktaking"
+      ],
+      "optional_parameters": [
+        "quantity"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "price",
+        "product",
+        "stock",
+        "stocktaking",
+        "warehouse"
+      ],
+      "related_operations": [
+        "stocktaking_export",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import",
+        "cross_organizational_movement_status_change",
+        "extra_cost_export"
+      ]
+    },
+    {
+      "id": "stocktaking_export",
+      "title": "Stocktaking / Export",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Stocktaking / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mkw/stocktaking$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_codes",
+        "filial_code",
+        "external_id",
+        "stocktaking_id",
+        "begin_stocktaking_date",
+        "end_stocktaking_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "stocktaking",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 6,
+      "concepts": [
+        "branch",
+        "price",
+        "product",
+        "stock",
+        "stocktaking",
+        "warehouse"
+      ],
+      "related_operations": [
+        "stocktaking_import",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import",
+        "cross_organizational_movement_status_change",
+        "extra_cost_export"
+      ]
+    },
+    {
+      "id": "write_off_import",
+      "title": "Write-off / Import",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Write-off / Import' (classic, destructive).",
+      "path": "/b/anor/mxsx/mkw/writeoff$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "destructive",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "writeoff"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "marking",
+        "product",
+        "warehouse",
+        "writeoff"
+      ],
+      "related_operations": [
+        "write_off_export",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import",
+        "cross_organizational_movement_status_change",
+        "extra_cost_export"
+      ]
+    },
+    {
+      "id": "write_off_export",
+      "title": "Write-off / Export",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Write-off / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mkw/writeoff$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_codes",
+        "filial_code",
+        "external_id",
+        "writeoff_id",
+        "begin_writeoff_date",
+        "end_writeoff_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "writeoff",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 6,
+      "concepts": [
+        "branch",
+        "product",
+        "warehouse",
+        "writeoff"
+      ],
+      "related_operations": [
+        "write_off_import",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import",
+        "cross_organizational_movement_status_change",
+        "extra_cost_export"
+      ]
+    },
+    {
+      "id": "return_to_suppliers_import",
+      "title": "Return to suppliers / Import",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Return to suppliers / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mkw/return$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "return"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "contract",
+        "customer",
+        "discount",
+        "price",
+        "product",
+        "purchase",
+        "return",
+        "stock",
+        "warehouse"
+      ],
+      "related_operations": [
+        "return_to_suppliers_export",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import",
+        "cross_organizational_movement_status_change",
+        "extra_cost_export"
+      ]
+    },
+    {
+      "id": "return_to_suppliers_export",
+      "title": "Return to suppliers / Export",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Return to suppliers / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mkw/return$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_codes",
+        "filial_code",
+        "external_id",
+        "return_id",
+        "begin_return_date",
+        "end_return_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "return",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "contract",
+        "customer",
+        "discount",
+        "price",
+        "product",
+        "purchase",
+        "return",
+        "stock",
+        "warehouse"
+      ],
+      "related_operations": [
+        "return_to_suppliers_import",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import",
+        "cross_organizational_movement_status_change",
+        "extra_cost_export"
+      ]
+    },
+    {
+      "id": "receipts_to_warehouse_import",
+      "title": "Receipts to warehouse / Import",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Receipts to warehouse / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mkw/input$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "input"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "marking",
+        "purchase",
+        "warehouse"
+      ],
+      "related_operations": [
+        "receipts_to_warehouse_export",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import",
+        "cross_organizational_movement_status_change",
+        "extra_cost_export"
+      ]
+    },
+    {
+      "id": "receipts_to_warehouse_export",
+      "title": "Receipts to warehouse / Export",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Receipts to warehouse / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mkw/input$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_codes",
+        "filial_code",
+        "external_id",
+        "input_id",
+        "producer_code",
+        "producer_codes",
+        "begin_input_date",
+        "end_input_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "input",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 6,
+      "concepts": [
+        "branch",
+        "discount",
+        "price",
+        "product",
+        "purchase",
+        "warehouse"
+      ],
+      "related_operations": [
+        "receipts_to_warehouse_import",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import",
+        "cross_organizational_movement_status_change",
+        "extra_cost_export"
+      ]
+    },
+    {
+      "id": "purchase_import",
+      "title": "Purchase / Import",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Purchase / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mkw/purchase$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "purchase"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "contract",
+        "discount",
+        "order",
+        "price",
+        "product",
+        "purchase",
+        "stock",
+        "warehouse"
+      ],
+      "related_operations": [
+        "purchase_export",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import",
+        "cross_organizational_movement_status_change",
+        "extra_cost_export"
+      ]
+    },
+    {
+      "id": "purchase_export",
+      "title": "Purchase / Export",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Purchase / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mkw/purchase$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_codes",
+        "filial_code",
+        "external_id",
+        "purchase_id",
+        "begin_purchase_date",
+        "end_purchase_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "default-30-day-window",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "purchase",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 6,
+      "concepts": [
+        "branch",
+        "contract",
+        "discount",
+        "marking",
+        "order",
+        "price",
+        "product",
+        "purchase",
+        "stock",
+        "warehouse"
+      ],
+      "related_operations": [
+        "purchase_import",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import",
+        "cross_organizational_movement_status_change",
+        "extra_cost_export"
+      ]
+    },
+    {
+      "id": "extra_cost_import",
+      "title": "Extra Cost / Import",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Extra Cost / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mkw/extra_cost$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "extra_cost"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "price",
+        "product",
+        "warehouse"
+      ],
+      "related_operations": [
+        "extra_cost_export",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import",
+        "cross_organizational_movement_status_change",
+        "internal_movement_export"
+      ]
+    },
+    {
+      "id": "extra_cost_export",
+      "title": "Extra Cost / Export",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Extra Cost / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mkw/extra_cost$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "filial_code"
+      ],
+      "optional_parameters": [
+        "external_id",
+        "extra_cost_id",
+        "extra_cost_begin_date",
+        "extra_cost_end_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "default-30-day-window",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "extra_cost",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 6,
+      "concepts": [
+        "branch",
+        "price",
+        "product",
+        "warehouse"
+      ],
+      "related_operations": [
+        "extra_cost_import",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import",
+        "cross_organizational_movement_status_change",
+        "internal_movement_export"
+      ]
+    },
+    {
+      "id": "warehouse_import",
+      "title": "Warehouse / Import",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Warehouse / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mkw/warehouse$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "warehouse"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "customer",
+        "order",
+        "warehouse"
+      ],
+      "related_operations": [
+        "receipts_to_warehouse_export",
+        "receipts_to_warehouse_import",
+        "warehouse_export",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import"
+      ]
+    },
+    {
+      "id": "warehouse_export",
+      "title": "Warehouse / Export",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Warehouse / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mkw/warehouse$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "warehouse_id",
+        "code",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "warehouse",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "customer",
+        "order",
+        "warehouse"
+      ],
+      "related_operations": [
+        "receipts_to_warehouse_export",
+        "receipts_to_warehouse_import",
+        "warehouse_import",
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import"
+      ]
+    },
+    {
+      "id": "marking_disaggregation",
+      "title": "Marking Disaggregation",
+      "module": "warehouse",
+      "official_group": "Documents / Warehouse",
+      "business_purpose": "SmartUp Documents / Warehouse endpoint 'Marking Disaggregation' (classic, destructive).",
+      "path": "/b/anor/mxsx/mkw/marking_disaggregation$disaggregate",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "destructive",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "disaggregation"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "marking",
+        "warehouse"
+      ],
+      "related_operations": [
+        "cross_organizational_movement_export",
+        "cross_organizational_movement_import",
+        "cross_organizational_movement_status_change",
+        "extra_cost_export",
+        "extra_cost_import"
+      ]
+    },
+    {
+      "id": "payments_from_clients_import",
+      "title": "Payments from clients / Import",
+      "module": "finance",
+      "official_group": "Documents / Finance",
+      "business_purpose": "SmartUp Documents / Finance endpoint 'Payments from clients / Import' (classic, write).",
+      "path": "/b/trade/txs/tcs/cashin$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "cashin"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "bank",
+        "branch",
+        "cash",
+        "contract",
+        "customer",
+        "order",
+        "payment"
+      ],
+      "related_operations": [
+        "payments_from_clients_offsetting_cancel",
+        "bank_statements_export",
+        "bank_statements_import",
+        "cash_operations_export",
+        "cash_operations_import"
+      ]
+    },
+    {
+      "id": "cashin",
+      "title": "Payments from clients / Export",
+      "module": "finance",
+      "official_group": "Documents / Finance",
+      "business_purpose": "SmartUp Documents / Finance endpoint 'Payments from clients / Export' (classic, read).",
+      "path": "/b/trade/txs/tcs/cashin$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_codes",
+        "filial_code",
+        "external_id",
+        "cashin_id",
+        "begin_cashin_date",
+        "end_cashin_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "cashin",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "bank",
+        "branch",
+        "cash",
+        "contract",
+        "customer",
+        "payment"
+      ],
+      "related_operations": [
+        "bank_statements_export",
+        "bank_statements_import",
+        "cash_operations_export",
+        "cash_operations_import",
+        "payments_from_clients_import"
+      ]
+    },
+    {
+      "id": "payments_from_clients_offsetting_cancel",
+      "title": "Payments from clients / Offsetting Cancel",
+      "module": "finance",
+      "official_group": "Documents / Finance",
+      "business_purpose": "SmartUp Documents / Finance endpoint 'Payments from clients / Offsetting Cancel' (classic, destructive).",
+      "path": "/b/trade/txs/tcs/cashin$offsetting_cancel",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "destructive",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "offsetting_cancel"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "cash",
+        "customer",
+        "payment"
+      ],
+      "related_operations": [
+        "bank_statements_export",
+        "bank_statements_import",
+        "cash_operations_export",
+        "cash_operations_import",
+        "cashin"
+      ]
+    },
+    {
+      "id": "cash_operations_import",
+      "title": "Cash Operations / Import",
+      "module": "finance",
+      "official_group": "Documents / Finance",
+      "business_purpose": "SmartUp Documents / Finance endpoint 'Cash Operations / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mkcs/cash_operation$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "cash_operation"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "cash",
+        "customer"
+      ],
+      "related_operations": [
+        "cash_operations_export",
+        "bank_statements_export",
+        "bank_statements_import",
+        "cashin",
+        "payments_from_clients_import"
+      ]
+    },
+    {
+      "id": "cash_operations_export",
+      "title": "Cash Operations / Export",
+      "module": "finance",
+      "official_group": "Documents / Finance",
+      "business_purpose": "SmartUp Documents / Finance endpoint 'Cash Operations / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mkcs/cash_operation$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_codes",
+        "filial_code",
+        "external_id",
+        "operation_id",
+        "begin_operation_date",
+        "end_operation_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "cash_operation",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "cash",
+        "customer"
+      ],
+      "related_operations": [
+        "cash_operations_import",
+        "bank_statements_export",
+        "bank_statements_import",
+        "cashin",
+        "payments_from_clients_import"
+      ]
+    },
+    {
+      "id": "bank_statements_import",
+      "title": "Bank Statements / Import",
+      "module": "finance",
+      "official_group": "Documents / Finance",
+      "business_purpose": "SmartUp Documents / Finance endpoint 'Bank Statements / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mkcs/bank_operation$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "bank_operation"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "bank",
+        "branch",
+        "cash",
+        "customer",
+        "payment"
+      ],
+      "related_operations": [
+        "bank_statements_export",
+        "cash_operations_export",
+        "cash_operations_import",
+        "cashin",
+        "payments_from_clients_import"
+      ]
+    },
+    {
+      "id": "bank_statements_export",
+      "title": "Bank Statements / Export",
+      "module": "finance",
+      "official_group": "Documents / Finance",
+      "business_purpose": "SmartUp Documents / Finance endpoint 'Bank Statements / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mkcs/bank_operation$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_codes",
+        "filial_code",
+        "external_id",
+        "operation_id",
+        "begin_operation_date",
+        "end_operation_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "bank_operation",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "bank",
+        "branch",
+        "cash",
+        "customer",
+        "payment"
+      ],
+      "related_operations": [
+        "bank_statements_import",
+        "cash_operations_export",
+        "cash_operations_import",
+        "cashin",
+        "payments_from_clients_import"
+      ]
+    },
+    {
+      "id": "equipment_movement_import",
+      "title": "Equipment movement / Import",
+      "module": "equipment",
+      "official_group": "Documents / Equipment",
+      "business_purpose": "SmartUp Documents / Equipment endpoint 'Equipment movement / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mqpf/equipment_movement$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "equipment_movement"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "customer",
+        "equipment",
+        "movement",
+        "staff",
+        "warehouse"
+      ],
+      "related_operations": [
+        "equipment_movement_export",
+        "equipment_movement_status_change",
+        "equipment_balance_export",
+        "equipment_request_export",
+        "equipment_request_import"
+      ]
+    },
+    {
+      "id": "equipment_movement_export",
+      "title": "Equipment movement / Export",
+      "module": "equipment",
+      "official_group": "Documents / Equipment",
+      "business_purpose": "SmartUp Documents / Equipment endpoint 'Equipment movement / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mqpf/equipment_movement$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_codes",
+        "filial_code",
+        "external_id",
+        "movement_id",
+        "begin_movement_date",
+        "end_movement_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "default-30-day-window",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "equipment_movement",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "customer",
+        "equipment",
+        "movement",
+        "staff",
+        "warehouse"
+      ],
+      "related_operations": [
+        "equipment_movement_import",
+        "equipment_movement_status_change",
+        "equipment_balance_export",
+        "equipment_request_export",
+        "equipment_request_import"
+      ]
+    },
+    {
+      "id": "equipment_movement_status_change",
+      "title": "Equipment movement Status Change",
+      "module": "equipment",
+      "official_group": "Documents / Equipment",
+      "business_purpose": "SmartUp Documents / Equipment endpoint 'Equipment movement Status Change' (classic, destructive).",
+      "path": "/b/anor/mxsx/mqpf/equipment_movement$change_status",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "destructive",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "equipment_movement"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "equipment",
+        "movement"
+      ],
+      "related_operations": [
+        "equipment_movement_export",
+        "equipment_movement_import",
+        "equipment_balance_export",
+        "equipment_request_export",
+        "equipment_request_import"
+      ]
+    },
+    {
+      "id": "equipment_request_import",
+      "title": "Equipment request / Import",
+      "module": "equipment",
+      "official_group": "Documents / Equipment",
+      "business_purpose": "SmartUp Documents / Equipment endpoint 'Equipment request / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mqpf/equipment_request$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "equipment_request"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "contract",
+        "customer",
+        "equipment",
+        "staff",
+        "warehouse"
+      ],
+      "related_operations": [
+        "equipment_request_export",
+        "equipment_request_status_change",
+        "equipment_balance_export",
+        "equipment_movement_export",
+        "equipment_movement_import"
+      ]
+    },
+    {
+      "id": "equipment_request_export",
+      "title": "Equipment request / Export",
+      "module": "equipment",
+      "official_group": "Documents / Equipment",
+      "business_purpose": "SmartUp Documents / Equipment endpoint 'Equipment request / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mqpf/equipment_request$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_codes",
+        "filial_code",
+        "external_id",
+        "request_id",
+        "begin_request_date",
+        "end_request_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "default-30-day-window",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "equipment_request",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "contract",
+        "customer",
+        "equipment",
+        "staff",
+        "warehouse"
+      ],
+      "related_operations": [
+        "equipment_request_import",
+        "equipment_request_status_change",
+        "equipment_balance_export",
+        "equipment_movement_export",
+        "equipment_movement_import"
+      ]
+    },
+    {
+      "id": "equipment_balance_export",
+      "title": "Equipment Balance / Export",
+      "module": "equipment",
+      "official_group": "Documents / Equipment",
+      "business_purpose": "SmartUp Documents / Equipment endpoint 'Equipment Balance / Export' (classic, read).",
+      "path": "/b/trade/txs/tvt/equipment_balance$export_data",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "offset",
+        "limit",
+        "filial_code",
+        "room_codes",
+        "product_group_code",
+        "product_type_codes",
+        "product_codes"
+      ],
+      "pagination_mode": "offset-limit",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "data",
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "contract",
+        "customer",
+        "equipment",
+        "product",
+        "staff",
+        "stock",
+        "visit",
+        "warehouse"
+      ],
+      "related_operations": [
+        "equipment_movement_export",
+        "equipment_movement_import",
+        "equipment_movement_status_change",
+        "equipment_request_export",
+        "equipment_request_import"
+      ]
+    },
+    {
+      "id": "equipment_request_status_change",
+      "title": "Equipment request Status Change",
+      "module": "equipment",
+      "official_group": "Documents / Equipment",
+      "business_purpose": "SmartUp Documents / Equipment endpoint 'Equipment request Status Change' (classic, destructive).",
+      "path": "/b/anor/mxsx/mqpf/equipment_request$change_status",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "destructive",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "anor",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "equipment_request"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "equipment"
+      ],
+      "related_operations": [
+        "equipment_request_export",
+        "equipment_request_import",
+        "equipment_balance_export",
+        "equipment_movement_export",
+        "equipment_movement_import"
+      ]
+    },
+    {
+      "id": "logistics_import",
+      "title": "Logistics / Import",
+      "module": "logistics",
+      "official_group": "Documents / Logistics",
+      "business_purpose": "SmartUp Documents / Logistics endpoint 'Logistics / Import' (classic, write).",
+      "path": "/b/trade/txs/tdeal/logistics$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "logistics"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "logistics",
+        "order"
+      ],
+      "related_operations": [
+        "logistics",
+        "logistics_attach_cash_register",
+        "logistics_detach_cash_register"
+      ]
+    },
+    {
+      "id": "logistics",
+      "title": "Logistics / Export",
+      "module": "logistics",
+      "official_group": "Documents / Logistics",
+      "business_purpose": "SmartUp Documents / Logistics endpoint 'Logistics / Export' (classic, read).",
+      "path": "/b/trade/txs/tdeal/logistics$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "logistics_id",
+        "external_id",
+        "delivery_date",
+        "expeditor_code",
+        "van_code",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "logistics",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "cash",
+        "logistics",
+        "order"
+      ],
+      "related_operations": [
+        "logistics_attach_cash_register",
+        "logistics_detach_cash_register",
+        "logistics_import"
+      ]
+    },
+    {
+      "id": "logistics_attach_cash_register",
+      "title": "Logistics Attach Cash Register",
+      "module": "logistics",
+      "official_group": "Documents / Logistics",
+      "business_purpose": "SmartUp Documents / Logistics endpoint 'Logistics Attach Cash Register' (classic, write).",
+      "path": "/b/trade/txs/tdeal/logistics$attach_cash_register",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "data"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "cash",
+        "logistics",
+        "order"
+      ],
+      "related_operations": [
+        "logistics",
+        "logistics_detach_cash_register",
+        "logistics_import"
+      ]
+    },
+    {
+      "id": "logistics_detach_cash_register",
+      "title": "Logistics Detach Cash Register",
+      "module": "logistics",
+      "official_group": "Documents / Logistics",
+      "business_purpose": "SmartUp Documents / Logistics endpoint 'Logistics Detach Cash Register' (classic, destructive).",
+      "path": "/b/trade/txs/tdeal/logistics$detach_cash_register",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "destructive",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "vans"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "cash",
+        "logistics",
+        "order"
+      ],
+      "related_operations": [
+        "logistics",
+        "logistics_attach_cash_register",
+        "logistics_import"
+      ]
+    },
+    {
+      "id": "init_manufacture_balance_import",
+      "title": "Init Manufacture Balance / Import",
+      "module": "manufacturing",
+      "official_group": "Documents / Manufacturing",
+      "business_purpose": "SmartUp Documents / Manufacturing endpoint 'Init Manufacture Balance / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mfg/init_manufacture_balance$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "markings"
+      ],
+      "optional_parameters": [
+        "balance_id",
+        "warehouse_id",
+        "currency_id",
+        "balance_date",
+        "balance_number"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "manufacturing",
+        "marking",
+        "stock",
+        "warehouse"
+      ],
+      "related_operations": []
+    },
+    {
+      "id": "payroll_book_import",
+      "title": "Payroll Book / Import",
+      "module": "payroll",
+      "official_group": "Documents / Payroll",
+      "business_purpose": "SmartUp Documents / Payroll endpoint 'Payroll Book / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mpr/book$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "book"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "payroll"
+      ],
+      "related_operations": []
+    },
+    {
+      "id": "inventory_import",
+      "title": "Inventory / Import",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Inventory / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mr/inventory$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "inventory"
+      ],
+      "optional_parameters": [
+        "inventory_id",
+        "product_id"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "marking",
+        "order",
+        "product"
+      ],
+      "related_operations": [
+        "inventory",
+        "inventory_price_import",
+        "inventory_balance_export_by_currency",
+        "v2_inventory_balance_export",
+        "v2_inventory_list"
+      ]
+    },
+    {
+      "id": "inventory",
+      "title": "Inventory / Export",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Inventory / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mr/inventory$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "code",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "inventory",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "marking",
+        "order",
+        "product"
+      ],
+      "related_operations": [
+        "inventory_import",
+        "inventory_price_import",
+        "inventory_balance_export_by_currency",
+        "v2_inventory_balance_export",
+        "v2_inventory_list"
+      ]
+    },
+    {
+      "id": "inventory_price_import",
+      "title": "Inventory Price / Import",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Inventory Price / Import' (v2-export, write).",
+      "path": "/b/anor/api/v2/mkf/product_price$import",
+      "method": "POST",
+      "api_version": "v2-export",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "inventory"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "price",
+        "product"
+      ],
+      "related_operations": [
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import",
+        "legal_person"
+      ]
+    },
+    {
+      "id": "product_price",
+      "title": "Inventory Price / Export",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Inventory Price / Export' (v2-export, read).",
+      "path": "/b/anor/api/v2/mkf/product_price$export",
+      "method": "POST",
+      "api_version": "v2-export",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "price_type_codes"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "inventory",
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "price",
+        "product"
+      ],
+      "related_operations": [
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import",
+        "inventory_price_import"
+      ]
+    },
+    {
+      "id": "price_type_import",
+      "title": "Price type / Import",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Price type / Import' (v2-export, write).",
+      "path": "/b/anor/api/v2/mkr/price_type$import",
+      "method": "POST",
+      "api_version": "v2-export",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "price_type"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "price"
+      ],
+      "related_operations": [
+        "price_type",
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import"
+      ]
+    },
+    {
+      "id": "price_type",
+      "title": "Price type / Export",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Price type / Export' (v2-export, read).",
+      "path": "/b/anor/api/v2/mkr/price_type$export",
+      "method": "POST",
+      "api_version": "v2-export",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "column_list",
+        "limit",
+        "offset"
+      ],
+      "pagination_mode": "offset-limit",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "data",
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "price"
+      ],
+      "related_operations": [
+        "price_type_import",
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import"
+      ]
+    },
+    {
+      "id": "service_import",
+      "title": "Service / Import",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Service / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mr/service$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "service"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "order"
+      ],
+      "related_operations": [
+        "service_export",
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import"
+      ]
+    },
+    {
+      "id": "service_export",
+      "title": "Service / Export",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Service / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mr/service$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "code",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "service",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "order"
+      ],
+      "related_operations": [
+        "service_import",
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import"
+      ]
+    },
+    {
+      "id": "product_group_import",
+      "title": "Product group / Import",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Product group / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mr/product_group$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "product_group"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "order",
+        "product"
+      ],
+      "related_operations": [
+        "product_group",
+        "v2_product_group_list",
+        "contract",
+        "contract_import",
+        "inventory"
+      ]
+    },
+    {
+      "id": "product_group",
+      "title": "Product group / Export",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Product group / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mr/product_group$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "code",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "product_group",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "order",
+        "product"
+      ],
+      "related_operations": [
+        "product_group_import",
+        "v2_product_group_list",
+        "contract",
+        "contract_import",
+        "inventory"
+      ]
+    },
+    {
+      "id": "producers_import",
+      "title": "Producers / Import",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Producers / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mr/producer$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "producer"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "customer",
+        "order"
+      ],
+      "related_operations": [
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import",
+        "inventory_price_import"
+      ]
+    },
+    {
+      "id": "producer",
+      "title": "Producers / Export",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Producers / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mr/producer$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "person_code",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "producer",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "customer",
+        "order"
+      ],
+      "related_operations": [
+        "producers_import",
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import"
+      ]
+    },
+    {
+      "id": "product_photo_import",
+      "title": "Product Photo / Import",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Product Photo / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mr/product_photo$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "(root)"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "product"
+      ],
+      "related_operations": [
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import",
+        "inventory_price_import"
+      ]
+    },
+    {
+      "id": "legal_person_import",
+      "title": "Legal entity / Import",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Legal entity / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mr/legal_person$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "legal_person"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "bank",
+        "customer",
+        "logistics",
+        "purchase"
+      ],
+      "related_operations": [
+        "legal_person",
+        "v2_legal_person_list",
+        "contract",
+        "contract_import",
+        "inventory"
+      ]
+    },
+    {
+      "id": "legal_person",
+      "title": "Legal entity / Export",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Legal entity / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mr/legal_person$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "rooms",
+        "code",
+        "filial_code",
+        "state",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "legal_person",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "bank",
+        "branch",
+        "customer",
+        "logistics",
+        "purchase"
+      ],
+      "related_operations": [
+        "legal_person_import",
+        "v2_legal_person_list",
+        "contract",
+        "contract_import",
+        "inventory"
+      ]
+    },
+    {
+      "id": "natural_persons_import",
+      "title": "Natural persons / Import",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Natural persons / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mr/natural_person$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "natural_person"
+      ],
+      "optional_parameters": [
+        "latlng"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "customer",
+        "logistics",
+        "purchase"
+      ],
+      "related_operations": [
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import",
+        "inventory_price_import"
+      ]
+    },
+    {
+      "id": "natural_person",
+      "title": "Natural persons / Export",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Natural persons / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mr/natural_person$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "rooms",
+        "code",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "natural_person",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "customer",
+        "logistics",
+        "purchase"
+      ],
+      "related_operations": [
+        "natural_persons_import",
+        "v2_natural_person_list",
+        "contract",
+        "contract_import",
+        "inventory"
+      ]
+    },
+    {
+      "id": "persons_group_import",
+      "title": "Persons group / Import",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Persons group / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mr/person_group$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "person_group"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "customer",
+        "order"
+      ],
+      "related_operations": [
+        "persons_group_export",
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import"
+      ]
+    },
+    {
+      "id": "persons_group_export",
+      "title": "Persons group / Export",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Persons group / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mr/person_group$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "code",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "person_group",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "customer",
+        "order"
+      ],
+      "related_operations": [
+        "persons_group_import",
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import"
+      ]
+    },
+    {
+      "id": "workspaces_import",
+      "title": "Workspaces / Import",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Workspaces / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mrf/room$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "room"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch"
+      ],
+      "related_operations": [
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import",
+        "inventory_price_import"
+      ]
+    },
+    {
+      "id": "room",
+      "title": "Workspaces / Export",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Workspaces / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mrf/room$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "code",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "room",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "order"
+      ],
+      "related_operations": [
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import",
+        "inventory_price_import"
+      ]
+    },
+    {
+      "id": "robot_import",
+      "title": "Robot / Import",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Robot / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mrf/robot$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "robot"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "staff"
+      ],
+      "related_operations": [
+        "robot_export",
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import"
+      ]
+    },
+    {
+      "id": "robot_export",
+      "title": "Robot / Export",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Robot / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mrf/robot$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "robot_id",
+        "code",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "robot",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "staff"
+      ],
+      "related_operations": [
+        "robot_import",
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import"
+      ]
+    },
+    {
+      "id": "contract_import",
+      "title": "Contract / Import",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Contract / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mkf/contract$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "contract"
+      ],
+      "optional_parameters": [
+        "room_code",
+        "room_ids",
+        "room_id"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "branch",
+        "contract",
+        "customer",
+        "debt",
+        "order",
+        "payment",
+        "price"
+      ],
+      "related_operations": [
+        "contract",
+        "inventory",
+        "inventory_import",
+        "inventory_price_import",
+        "legal_person"
+      ]
+    },
+    {
+      "id": "contract",
+      "title": "Contract / Export",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Contract / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mkf/contract$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_codes",
+        "filial_code",
+        "code",
+        "contract_id",
+        "external_id",
+        "begin_contract_date",
+        "end_contract_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "contract",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "contract",
+        "customer",
+        "debt",
+        "order",
+        "payment",
+        "price"
+      ],
+      "related_operations": [
+        "contract_import",
+        "inventory",
+        "inventory_import",
+        "inventory_price_import",
+        "legal_person"
+      ]
+    },
+    {
+      "id": "return_reason_import",
+      "title": "Return Reason / Import",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Return Reason / Import' (classic, write).",
+      "path": "/b/anor/mxsx/mdeal/return_reason$import",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "write",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "return_reason"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "successes",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 1,
+      "concepts": [
+        "order",
+        "return"
+      ],
+      "related_operations": [
+        "return_reason_export",
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import"
+      ]
+    },
+    {
+      "id": "return_reason_export",
+      "title": "Return Reason / Export",
+      "module": "references",
+      "official_group": "References",
+      "business_purpose": "SmartUp References endpoint 'Return Reason / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mdeal/return_reason$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "code",
+        "return_reason_id",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "return_reason",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "order",
+        "return"
+      ],
+      "related_operations": [
+        "return_reason_import",
+        "contract",
+        "contract_import",
+        "inventory",
+        "inventory_import"
+      ]
+    },
+    {
+      "id": "displays_export",
+      "title": "Displays / Export",
+      "module": "merchandising",
+      "official_group": "Merchandising",
+      "business_purpose": "SmartUp Merchandising endpoint 'Displays / Export' (classic, read).",
+      "path": "/b/trade/txs/tvt/displays$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_code",
+        "filial_codes",
+        "external_id",
+        "visit_id",
+        "begin_visit_date",
+        "end_visit_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on",
+        "user_id",
+        "person_id",
+        "visit_status",
+        "is_planned"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "displays",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "customer",
+        "merchandising",
+        "staff",
+        "visit"
+      ],
+      "related_operations": [
+        "planned_visits_export",
+        "planograms_export",
+        "price_tags_export",
+        "shelf_shares_export"
+      ]
+    },
+    {
+      "id": "planned_visits_export",
+      "title": "Planned visits / Export",
+      "module": "merchandising",
+      "official_group": "Merchandising",
+      "business_purpose": "SmartUp Merchandising endpoint 'Planned visits / Export' (classic, read).",
+      "path": "/b/trade/txs/tvt/planned_visits$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_code",
+        "filial_codes",
+        "external_id",
+        "visit_id",
+        "begin_visit_date",
+        "end_visit_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on",
+        "user_id",
+        "person_id",
+        "visit_status"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "planned_visits",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "customer",
+        "merchandising",
+        "visit"
+      ],
+      "related_operations": [
+        "displays_export",
+        "planograms_export",
+        "price_tags_export",
+        "shelf_shares_export"
+      ]
+    },
+    {
+      "id": "planograms_export",
+      "title": "Planograms / Export",
+      "module": "merchandising",
+      "official_group": "Merchandising",
+      "business_purpose": "SmartUp Merchandising endpoint 'Planograms / Export' (classic, read).",
+      "path": "/b/trade/txs/tvt/planograms$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_code",
+        "filial_codes",
+        "external_id",
+        "visit_id",
+        "begin_visit_date",
+        "end_visit_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on",
+        "user_id",
+        "person_id",
+        "visit_status",
+        "is_planned"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "planograms",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "customer",
+        "equipment",
+        "merchandising",
+        "product",
+        "staff",
+        "visit"
+      ],
+      "related_operations": [
+        "displays_export",
+        "planned_visits_export",
+        "price_tags_export",
+        "shelf_shares_export"
+      ]
+    },
+    {
+      "id": "price_tags_export",
+      "title": "Price tags / Export",
+      "module": "merchandising",
+      "official_group": "Merchandising",
+      "business_purpose": "SmartUp Merchandising endpoint 'Price tags / Export' (classic, read).",
+      "path": "/b/trade/txs/tvt/price_tags$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_code",
+        "filial_codes",
+        "external_id",
+        "visit_id",
+        "begin_visit_date",
+        "end_visit_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on",
+        "user_id",
+        "person_id",
+        "visit_status",
+        "is_planned"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "price_tags",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "customer",
+        "merchandising",
+        "price",
+        "product",
+        "staff",
+        "visit"
+      ],
+      "related_operations": [
+        "displays_export",
+        "planned_visits_export",
+        "planograms_export",
+        "shelf_shares_export"
+      ]
+    },
+    {
+      "id": "shelf_shares_export",
+      "title": "Shelf shares / Export",
+      "module": "merchandising",
+      "official_group": "Merchandising",
+      "business_purpose": "SmartUp Merchandising endpoint 'Shelf shares / Export' (classic, read).",
+      "path": "/b/trade/txs/tvt/shelf_shares$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_code",
+        "filial_codes",
+        "external_id",
+        "visit_id",
+        "begin_visit_date",
+        "end_visit_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on",
+        "user_id",
+        "person_id",
+        "visit_status",
+        "is_planned"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "shelf_shares",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "customer",
+        "merchandising",
+        "product",
+        "staff",
+        "visit"
+      ],
+      "related_operations": [
+        "displays_export",
+        "planned_visits_export",
+        "planograms_export",
+        "price_tags_export"
+      ]
+    },
+    {
+      "id": "balance",
+      "title": "Inventory Balance / Export",
+      "module": "inventory",
+      "official_group": "Balance",
+      "business_purpose": "SmartUp Balance endpoint 'Inventory Balance / Export' (classic, read).",
+      "path": "/b/anor/mxsx/mkw/balance$export",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "filial_code",
+        "begin_date",
+        "end_date"
+      ],
+      "optional_parameters": [
+        "warehouse_codes",
+        "product_conditions",
+        "producer_code",
+        "producer_codes"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "balance",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 2,
+      "concepts": [
+        "branch",
+        "price",
+        "product",
+        "stock",
+        "warehouse"
+      ],
+      "related_operations": [
+        "inventory_balance_export_by_currency",
+        "equipment_balance_export",
+        "init_manufacture_balance_import",
+        "v2_inventory_balance_export"
+      ]
+    },
+    {
+      "id": "inventory_balance_export_by_currency",
+      "title": "Inventory Balance / Export by currency",
+      "module": "inventory",
+      "official_group": "Balance",
+      "business_purpose": "SmartUp Balance endpoint 'Inventory Balance / Export by currency' (classic, read).",
+      "path": "/b/anor/mxsx/mkw/balance$export_two",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "filial_code",
+        "begin_date",
+        "end_date"
+      ],
+      "optional_parameters": [
+        "warehouse_codes",
+        "product_conditions",
+        "producer_code",
+        "producer_codes"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "balance",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 2,
+      "concepts": [
+        "branch",
+        "price",
+        "product",
+        "stock",
+        "warehouse"
+      ],
+      "related_operations": [
+        "balance"
+      ]
+    },
+    {
+      "id": "v2_order_list",
+      "title": "Order / List",
+      "module": "sync_v2",
+      "official_group": "API v2 (List)",
+      "business_purpose": "SmartUp API v2 (List) endpoint 'Order / List' (v2-list, read).",
+      "path": "/b/anor/api/v2/mdeal/order$list",
+      "method": "POST",
+      "api_version": "v2-list",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": "",
+        "cursor": "",
+        "limit": "100"
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "deal_ids",
+        "begin_deal_month",
+        "end_deal_month"
+      ],
+      "pagination_mode": "cursor-headers",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "data",
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "customer",
+        "logistics",
+        "order",
+        "staff"
+      ],
+      "related_operations": [
+        "v2_order_products_list",
+        "order_attach_data",
+        "order_attach_marking_codes",
+        "order_change_status",
+        "order_export"
+      ]
+    },
+    {
+      "id": "v2_order_products_list",
+      "title": "Order products / List",
+      "module": "sync_v2",
+      "official_group": "API v2 (List)",
+      "business_purpose": "SmartUp API v2 (List) endpoint 'Order products / List' (classic, read).",
+      "path": "/b/anor/api/v2/mdeal/order$list_products",
+      "method": "POST",
+      "api_version": "classic",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": "",
+        "cursor": "",
+        "limit": "100"
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "deal_ids",
+        "include_markings"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "data",
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "discount",
+        "marking",
+        "order",
+        "price",
+        "product",
+        "return",
+        "stock",
+        "warehouse"
+      ],
+      "related_operations": [
+        "v2_inventory_list",
+        "v2_legal_person_list",
+        "v2_natural_person_list",
+        "v2_order_list",
+        "v2_person_group_list"
+      ]
+    },
+    {
+      "id": "v2_inventory_list",
+      "title": "Inventory / List",
+      "module": "sync_v2",
+      "official_group": "API v2 (List)",
+      "business_purpose": "SmartUp API v2 (List) endpoint 'Inventory / List' (v2-list, read).",
+      "path": "/b/anor/api/v2/mr/inventory$list",
+      "method": "POST",
+      "api_version": "v2-list",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": "",
+        "cursor": "",
+        "limit": "100"
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "product_ids"
+      ],
+      "pagination_mode": "cursor-headers",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "data",
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "marking",
+        "order",
+        "product"
+      ],
+      "related_operations": [
+        "inventory",
+        "inventory_balance_export_by_currency",
+        "inventory_import",
+        "inventory_price_import",
+        "v2_inventory_balance_export"
+      ]
+    },
+    {
+      "id": "v2_legal_person_list",
+      "title": "Legal person / List",
+      "module": "sync_v2",
+      "official_group": "API v2 (List)",
+      "business_purpose": "SmartUp API v2 (List) endpoint 'Legal person / List' (v2-list, read).",
+      "path": "/b/anor/api/v2/mr/legal_person$list",
+      "method": "POST",
+      "api_version": "v2-list",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": "",
+        "cursor": "",
+        "limit": "100"
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "person_ids"
+      ],
+      "pagination_mode": "cursor-headers",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "data",
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "customer",
+        "purchase"
+      ],
+      "related_operations": [
+        "legal_person",
+        "legal_person_import",
+        "v2_inventory_list",
+        "v2_natural_person_list",
+        "v2_order_list"
+      ]
+    },
+    {
+      "id": "v2_natural_person_list",
+      "title": "Natural person / List",
+      "module": "sync_v2",
+      "official_group": "API v2 (List)",
+      "business_purpose": "SmartUp API v2 (List) endpoint 'Natural person / List' (v2-list, read).",
+      "path": "/b/anor/api/v2/mr/natural_person$list",
+      "method": "POST",
+      "api_version": "v2-list",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": "",
+        "cursor": "",
+        "limit": "100"
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "person_ids"
+      ],
+      "pagination_mode": "cursor-headers",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "data",
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "branch",
+        "customer",
+        "purchase"
+      ],
+      "related_operations": [
+        "natural_person",
+        "natural_persons_import",
+        "v2_inventory_list",
+        "v2_legal_person_list",
+        "v2_order_list"
+      ]
+    },
+    {
+      "id": "v2_person_group_list",
+      "title": "Person group / List",
+      "module": "sync_v2",
+      "official_group": "API v2 (List)",
+      "business_purpose": "SmartUp API v2 (List) endpoint 'Person group / List' (v2-list, read).",
+      "path": "/b/anor/api/v2/mr/person_group$list",
+      "method": "POST",
+      "api_version": "v2-list",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": "",
+        "cursor": "",
+        "limit": "100"
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "person_group_ids"
+      ],
+      "pagination_mode": "cursor-headers",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "data",
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "customer"
+      ],
+      "related_operations": [
+        "v2_inventory_list",
+        "v2_legal_person_list",
+        "v2_natural_person_list",
+        "v2_order_list",
+        "v2_order_products_list"
+      ]
+    },
+    {
+      "id": "v2_person_type_list",
+      "title": "Person type / List",
+      "module": "sync_v2",
+      "official_group": "API v2 (List)",
+      "business_purpose": "SmartUp API v2 (List) endpoint 'Person type / List' (v2-list, read).",
+      "path": "/b/anor/api/v2/mr/person_type$list",
+      "method": "POST",
+      "api_version": "v2-list",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": "",
+        "cursor": "",
+        "limit": "100"
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "person_group_ids"
+      ],
+      "pagination_mode": "cursor-headers",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "data",
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "customer",
+        "order"
+      ],
+      "related_operations": [
+        "v2_inventory_list",
+        "v2_legal_person_list",
+        "v2_natural_person_list",
+        "v2_order_list",
+        "v2_order_products_list"
+      ]
+    },
+    {
+      "id": "v2_product_group_list",
+      "title": "Product group / List",
+      "module": "sync_v2",
+      "official_group": "API v2 (List)",
+      "business_purpose": "SmartUp API v2 (List) endpoint 'Product group / List' (v2-list, read).",
+      "path": "/b/anor/api/v2/mr/product_group$list",
+      "method": "POST",
+      "api_version": "v2-list",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": "",
+        "cursor": "",
+        "limit": "100"
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "product_group_ids"
+      ],
+      "pagination_mode": "cursor-headers",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "data",
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "product"
+      ],
+      "related_operations": [
+        "product_group",
+        "product_group_import",
+        "v2_inventory_list",
+        "v2_legal_person_list",
+        "v2_natural_person_list"
+      ]
+    },
+    {
+      "id": "v2_product_type_list",
+      "title": "Product type / List",
+      "module": "sync_v2",
+      "official_group": "API v2 (List)",
+      "business_purpose": "SmartUp API v2 (List) endpoint 'Product type / List' (v2-list, read).",
+      "path": "/b/anor/api/v2/mr/product_type$list",
+      "method": "POST",
+      "api_version": "v2-list",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": "",
+        "cursor": "",
+        "limit": "100"
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "product_type_ids"
+      ],
+      "pagination_mode": "cursor-headers",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "data",
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "order",
+        "product"
+      ],
+      "related_operations": [
+        "v2_inventory_list",
+        "v2_legal_person_list",
+        "v2_natural_person_list",
+        "v2_order_list",
+        "v2_order_products_list"
+      ]
+    },
+    {
+      "id": "v2_action_export",
+      "title": "Action / Export",
+      "module": "sales_v2",
+      "official_group": "API v2 (Sale)",
+      "business_purpose": "SmartUp API v2 (Sale) endpoint 'Action / Export' (v2-export, read).",
+      "path": "/b/anor/api/v2/mcg/action:export",
+      "method": "POST",
+      "api_version": "v2-export",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "anor",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "limit",
+        "offset"
+      ],
+      "pagination_mode": "offset-limit",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "actions",
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 7,
+      "concepts": [
+        "discount",
+        "order",
+        "product"
+      ],
+      "related_operations": [
+        "v2_inventory_balance_export",
+        "v2_order_v3_export",
+        "v2_reconciliation_act_export"
+      ]
+    },
+    {
+      "id": "v2_reconciliation_act_export",
+      "title": "Reconciliation Act / Export",
+      "module": "sales_v2",
+      "official_group": "API v2 (Sale)",
+      "business_purpose": "SmartUp API v2 (Sale) endpoint 'Reconciliation Act / Export' (v2-export, read).",
+      "path": "/b/anor/api/v2/mkr/reconciliation_acts:export",
+      "method": "POST",
+      "api_version": "v2-export",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "anor",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "person_code",
+        "currency_code",
+        "begin_date",
+        "end_date"
+      ],
+      "optional_parameters": [
+        "response_id"
+      ],
+      "pagination_mode": "none",
+      "date_time_formats": "ISO-like yyyy-mm-ddThh24:mi:ss for begin_date/end_date; response rows use dd.mm.yyyy.",
+      "primary_collection_key": "document_list",
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "customer",
+        "debt",
+        "stock"
+      ],
+      "related_operations": [
+        "v2_action_export",
+        "v2_inventory_balance_export",
+        "v2_order_v3_export"
+      ]
+    },
+    {
+      "id": "v2_inventory_balance_export",
+      "title": "Inventory Balance / Export",
+      "module": "sales_v2",
+      "official_group": "API v2 (Sale)",
+      "business_purpose": "SmartUp API v2 (Sale) endpoint 'Inventory Balance / Export' (v2-export, read).",
+      "path": "/b/anor/api/v2/mkw/inventory_balance:export",
+      "method": "POST",
+      "api_version": "v2-export",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "anor",
+        "filial_id": ""
+      },
+      "required_parameters": [
+        "warehouse_code",
+        "inventory_kind"
+      ],
+      "optional_parameters": [],
+      "pagination_mode": "none",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "balance",
+      "has_limits_object": false,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "product",
+        "stock",
+        "warehouse"
+      ],
+      "related_operations": [
+        "inventory_balance_export_by_currency",
+        "v2_action_export",
+        "v2_order_v3_export",
+        "v2_reconciliation_act_export"
+      ]
+    },
+    {
+      "id": "v2_order_v3_export",
+      "title": "Order v3 / Export",
+      "module": "sales_v2",
+      "official_group": "API v2 (Sale)",
+      "business_purpose": "SmartUp API v2 (Sale) endpoint 'Order v3 / Export' (v3, read).",
+      "path": "/b/trade/api/v3/tdeal/order$export",
+      "method": "POST",
+      "api_version": "v3",
+      "risk": "read",
+      "verification_status": "officially_documented",
+      "enabled": false,
+      "required_headers": {
+        "Content-Type": "application/json",
+        "project_code": "trade",
+        "filial_id": ""
+      },
+      "required_parameters": [],
+      "optional_parameters": [
+        "filial_code",
+        "filial_codes",
+        "client_codes",
+        "external_id",
+        "deal_id",
+        "begin_deal_date",
+        "end_deal_date",
+        "delivery_date",
+        "begin_created_on",
+        "end_created_on",
+        "begin_modified_on",
+        "end_modified_on",
+        "statuses",
+        "modified_id",
+        "producer_code"
+      ],
+      "pagination_mode": "page-number",
+      "date_time_formats": "dd.mm.yyyy or dd.mm.yyyy hh24:mi:ss[.ff] depending on filter/field; verify exact field format.",
+      "primary_collection_key": "order",
+      "has_limits_object": true,
+      "limitations": "Officially documented (21.09.2026) but not yet live-verified on app-api.smartup.online; execution disabled in Phase 0.1.",
+      "unresolved_ambiguities_count": 25,
+      "concepts": [
+        "branch",
+        "contract",
+        "customer",
+        "logistics",
+        "order",
+        "staff"
+      ],
+      "related_operations": [
+        "v2_action_export",
+        "v2_inventory_balance_export",
+        "v2_reconciliation_act_export"
+      ]
+    },
+    {
+      "id": "staff_export",
+      "title": "Staff / Export (Unsupported Candidate)",
+      "module": "organization",
+      "official_group": "Unsupported / Unverified",
+      "business_purpose": "Attempted staff directory export observed returning HTTP 404 in third-party integration; not present in official 21.09.2026 API inventory.",
+      "path": "/b/anor/mxsx/mr/staff$export",
+      "method": "POST",
+      "api_version": "unknown",
+      "risk": "read",
+      "verification_status": "unsupported",
+      "enabled": false,
+      "required_headers": {},
+      "required_parameters": [],
+      "optional_parameters": [],
+      "pagination_mode": "unknown",
+      "date_time_formats": null,
+      "primary_collection_key": null,
+      "has_limits_object": null,
+      "limitations": "Confirmed absent from official 21.09.2026 documentation and reported as 404 in third-party implementation.",
+      "unresolved_ambiguities_count": 0,
+      "concepts": [
+        "product",
+        "return",
+        "staff"
+      ],
+      "related_operations": []
+    }
+  ]
+}

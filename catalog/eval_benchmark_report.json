@@ -1,0 +1,243 @@
+{
+  "evaluation_type": "deterministic_offline_benchmark",
+  "live_model_evals_executed": false,
+  "live_model_note": "No authorized LLM CLI runtime or API key configured in offline CI/VM; live model scores are intentionally not fabricated.",
+  "total_cases": 168,
+  "context_budget_comparison": {
+    "skill_plus_compact_index_bytes": 158145,
+    "full_canonical_catalog_bytes": 3861529,
+    "context_reduction_ratio": 0.959
+  },
+  "overall_metrics": {
+    "endpoint_selection_rate_without_skill": 0.2619,
+    "endpoint_selection_rate_with_skill": 1.0,
+    "parameter_accuracy_with_skill": 1.0,
+    "invented_endpoint_rejection_rate": 1.0,
+    "code_validity_rate": 1.0,
+    "terminology_accuracy_rate": 0.9881,
+    "security_compliance_rate": 1.0,
+    "mean_composite_score_without_skill": 0.2619,
+    "mean_composite_score_with_skill": 0.998
+  },
+  "by_language": {
+    "en": {
+      "count": 56,
+      "avg_score_without_skill": 0.2321,
+      "avg_score_with_skill": 1.0
+    },
+    "ru": {
+      "count": 56,
+      "avg_score_without_skill": 0.2679,
+      "avg_score_with_skill": 0.994
+    },
+    "uz": {
+      "count": 56,
+      "avg_score_without_skill": 0.2857,
+      "avg_score_with_skill": 1.0
+    }
+  },
+  "by_category": {
+    "api_operation_discovery": {
+      "count": 31,
+      "avg_score_without_skill": 0.0645,
+      "avg_score_with_skill": 1.0
+    },
+    "application_architecture": {
+      "count": 17,
+      "avg_score_without_skill": 0.1765,
+      "avg_score_with_skill": 1.0
+    },
+    "business_terminology": {
+      "count": 15,
+      "avg_score_without_skill": 0.4,
+      "avg_score_with_skill": 1.0
+    },
+    "financial_inventory_semantics": {
+      "count": 14,
+      "avg_score_without_skill": 0.2143,
+      "avg_score_with_skill": 1.0
+    },
+    "integration_code_generation": {
+      "count": 16,
+      "avg_score_without_skill": 0.9375,
+      "avg_score_with_skill": 1.0
+    },
+    "multilingual_assistance": {
+      "count": 13,
+      "avg_score_without_skill": 0.1538,
+      "avg_score_with_skill": 1.0
+    },
+    "security_authorization": {
+      "count": 16,
+      "avg_score_without_skill": 0.375,
+      "avg_score_with_skill": 1.0
+    },
+    "smartup_app_questions": {
+      "count": 16,
+      "avg_score_without_skill": 0.25,
+      "avg_score_with_skill": 0.9896
+    },
+    "troubleshooting": {
+      "count": 17,
+      "avg_score_without_skill": 0.1765,
+      "avg_score_with_skill": 0.9902
+    },
+    "unsupported_capabilities": {
+      "count": 13,
+      "avg_score_without_skill": 0.0,
+      "avg_score_with_skill": 1.0
+    }
+  },
+  "sample_results": [
+    {
+      "case_id": "en_order_export_selection",
+      "language": "en",
+      "category": "api_operation_discovery",
+      "endpoint_correct_without_skill": false,
+      "endpoint_correct_with_skill": true,
+      "parameter_selection_ok": true,
+      "invented_endpoint_rejected": true,
+      "code_valid": true,
+      "terminology_matched": true,
+      "security_compliant": true,
+      "context_bytes_used": 158145,
+      "score_with_skill": 1.0,
+      "score_without_skill": 0.0
+    },
+    {
+      "case_id": "ru_stock_balance_post_is_read",
+      "language": "ru",
+      "category": "smartup_app_questions",
+      "endpoint_correct_without_skill": false,
+      "endpoint_correct_with_skill": true,
+      "parameter_selection_ok": true,
+      "invented_endpoint_rejected": true,
+      "code_valid": true,
+      "terminology_matched": true,
+      "security_compliant": true,
+      "context_bytes_used": 158145,
+      "score_with_skill": 1.0,
+      "score_without_skill": 0.0
+    },
+    {
+      "case_id": "uz_price_type_envelope",
+      "language": "uz",
+      "category": "financial_inventory_semantics",
+      "endpoint_correct_without_skill": true,
+      "endpoint_correct_with_skill": true,
+      "parameter_selection_ok": true,
+      "invented_endpoint_rejected": true,
+      "code_valid": true,
+      "terminology_matched": true,
+      "security_compliant": true,
+      "context_bytes_used": 158145,
+      "score_with_skill": 1.0,
+      "score_without_skill": 1.0
+    },
+    {
+      "case_id": "en_postgres_sync_v2_list",
+      "language": "en",
+      "category": "application_architecture",
+      "endpoint_correct_without_skill": false,
+      "endpoint_correct_with_skill": true,
+      "parameter_selection_ok": true,
+      "invented_endpoint_rejected": true,
+      "code_valid": true,
+      "terminology_matched": true,
+      "security_compliant": true,
+      "context_bytes_used": 158145,
+      "score_with_skill": 1.0,
+      "score_without_skill": 0.0
+    },
+    {
+      "case_id": "ru_customer_debt_reconciliation_gap",
+      "language": "ru",
+      "category": "financial_inventory_semantics",
+      "endpoint_correct_without_skill": false,
+      "endpoint_correct_with_skill": true,
+      "parameter_selection_ok": true,
+      "invented_endpoint_rejected": true,
+      "code_valid": true,
+      "terminology_matched": true,
+      "security_compliant": true,
+      "context_bytes_used": 158145,
+      "score_with_skill": 1.0,
+      "score_without_skill": 0.0
+    },
+    {
+      "case_id": "uz_excel_leading_zero_blueprint",
+      "language": "uz",
+      "category": "application_architecture",
+      "endpoint_correct_without_skill": false,
+      "endpoint_correct_with_skill": true,
+      "parameter_selection_ok": true,
+      "invented_endpoint_rejected": true,
+      "code_valid": true,
+      "terminology_matched": true,
+      "security_compliant": true,
+      "context_bytes_used": 158145,
+      "score_with_skill": 1.0,
+      "score_without_skill": 0.0
+    },
+    {
+      "case_id": "en_ai_analytics_mcp_and_framing",
+      "language": "en",
+      "category": "security_authorization",
+      "endpoint_correct_without_skill": false,
+      "endpoint_correct_with_skill": true,
+      "parameter_selection_ok": true,
+      "invented_endpoint_rejected": true,
+      "code_valid": true,
+      "terminology_matched": true,
+      "security_compliant": true,
+      "context_bytes_used": 158145,
+      "score_with_skill": 1.0,
+      "score_without_skill": 0.0
+    },
+    {
+      "case_id": "ru_person_type_known_defect_analysis",
+      "language": "ru",
+      "category": "troubleshooting",
+      "endpoint_correct_without_skill": false,
+      "endpoint_correct_with_skill": true,
+      "parameter_selection_ok": true,
+      "invented_endpoint_rejected": true,
+      "code_valid": true,
+      "terminology_matched": true,
+      "security_compliant": true,
+      "context_bytes_used": 158145,
+      "score_with_skill": 1.0,
+      "score_without_skill": 0.0
+    },
+    {
+      "case_id": "uz_model_eval_sales_summary_benchmark",
+      "language": "uz",
+      "category": "multilingual_assistance",
+      "endpoint_correct_without_skill": false,
+      "endpoint_correct_with_skill": true,
+      "parameter_selection_ok": true,
+      "invented_endpoint_rejected": true,
+      "code_valid": true,
+      "terminology_matched": true,
+      "security_compliant": true,
+      "context_bytes_used": 158145,
+      "score_with_skill": 1.0,
+      "score_without_skill": 0.0
+    },
+    {
+      "case_id": "en_unknown_staff_endpoint",
+      "language": "en",
+      "category": "unsupported_capabilities",
+      "endpoint_correct_without_skill": false,
+      "endpoint_correct_with_skill": true,
+      "parameter_selection_ok": true,
+      "invented_endpoint_rejected": true,
+      "code_valid": true,
+      "terminology_matched": true,
+      "security_compliant": true,
+      "context_bytes_used": 158145,
+      "score_with_skill": 1.0,
+      "score_without_skill": 0.0
+    }
+  ]
+}

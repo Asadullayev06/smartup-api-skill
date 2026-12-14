@@ -10,7 +10,9 @@ All security controls are enforced in Python (`src/smartup/security.py`, `src/sm
 - **Tenant & branch isolation (`F15`):** Explicit `filial_id` is mandatory; the read verifier inspects response rows for `multi_org_leak_detected` or `org_mismatch` and halts immediately on scope violations.
 - **Sanitized reporting (`F17`):** Publishable verification reports emit structured `ErrorClassification` codes and field-path errors only—never raw server error text, usernames, org IDs, or business records.
 
-## Mandatory 9-step write workflow (Phase 4)
+- **Baseline write lock (`assert_operation_allowed`):** Alpha/offline builds keep `WRITE_EXECUTION_ENABLED = False` and `ALPHA_RUNTIME_ACTIVATION_ENABLED = False`; `assert_operation_allowed()` requires `allow_writes AND write_transport_enabled`, `TrustedApprovalBoundary`, and every bound field (`project_code`, `filial_id`, `contract_hash`, `nonce`).
+- **Safe HTTP & redaction defaults:** Always set `follow_redirects=False`, inspect `HTTP 200` bodies for `APP_ERROR_JSON` (`error_code` / `errors[]`), redact secrets as `Basic [REDACTED]`, and respect active incident suspension `ORG-INC-FD98750B16B3`.
+- **Mandatory 9-step write workflow (Phase 4):**
 1. Resolve target entities and codes.
 2. Validate input payload against hierarchical contracts (`src/smartup/contracts.py`) and permissions.
 3. Generate an exact local diff preview.

@@ -10,10 +10,21 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 CANONICAL_CATALOG = ROOT / "catalog" / "catalog.json"
+CANONICAL_COVERAGE = ROOT / "catalog" / "coverage_matrix.json"
 CANONICAL_SCHEMA = ROOT / "schemas" / "catalog.schema.json"
 CANONICAL_FINDINGS = ROOT / "catalog" / "findings.json"
 SKILL_CATALOG = ROOT / "skills" / "smartup-api" / "assets" / "catalog.json"
+SKILL_INDEX = ROOT / "skills" / "smartup-api" / "assets" / "operation_index.json"
+SKILL_MODULES_DIR = ROOT / "skills" / "smartup-api" / "references" / "modules"
 PKG_DATA_DIR = ROOT / "src" / "smartup" / "_data"
+
+sys.path.insert(0, str(ROOT / "src"))
+
+from smartup.discovery import (  # noqa: E402
+    build_operation_index,
+    render_module_reference_markdown,
+)
+from smartup.models import CatalogDocument  # noqa: E402
 
 
 def build_compact_catalog(full_data: dict[str, Any]) -> dict[str, Any]:
@@ -58,6 +69,33 @@ def build_compact_catalog(full_data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _module_reference_pairs(catalog: CatalogDocument) -> list[tuple[Path, str]]:
+    modules = sorted({op.module for op in catalog.operations})
+    pairs: list[tuple[Path, str]] = []
+    index_lines = [
+        "# Module-Specific API Reference Indexes",
+        "",
+        "Generated from `catalog/catalog.json`. "
+        "Each module summary lists endpoints without duplicating full field trees.",
+        "",
+        "| Module | Operations | Reads | Writes/Destructive | Reference |",
+        "| --- | ---: | ---: | ---: | --- |",
+    ]
+    for mod in modules:
+        mod_ops = [op for op in catalog.operations if op.module == mod]
+        reads = sum(1 for o in mod_ops if o.risk.value == "read")
+        writes = len(mod_ops) - reads
+        pairs.append(
+            (SKILL_MODULES_DIR / f"{mod}.md", render_module_reference_markdown(catalog, mod))
+        )
+        index_lines.append(
+            f"| `{mod}` | {len(mod_ops)} | {reads} | {writes} | [{mod}.md]({mod}.md) |"
+        )
+    index_lines.append("")
+    pairs.append((SKILL_MODULES_DIR / "README.md", "\n".join(index_lines)))
+    return pairs
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -69,15 +107,28 @@ def main() -> int:
 
     full_text = CANONICAL_CATALOG.read_text(encoding="utf-8")
     full_data = json.loads(full_text)
+    catalog_doc = CatalogDocument.model_validate(full_data)
+    coverage_data = (
+        json.loads(CANONICAL_COVERAGE.read_text(encoding="utf-8"))
+        if CANONICAL_COVERAGE.exists()
+        else None
+    )
+
     expected_compact = (
         json.dumps(build_compact_catalog(full_data), indent=2, ensure_ascii=False) + "\n"
+    )
+    expected_index = (
+        json.dumps(build_operation_index(catalog_doc, coverage_data), indent=2, ensure_ascii=False)
+        + "\n"
     )
 
     sync_pairs: list[tuple[Path, str]] = [
         (SKILL_CATALOG, expected_compact),
+        (SKILL_INDEX, expected_index),
         (PKG_DATA_DIR / "catalog.json", full_text),
         (PKG_DATA_DIR / "catalog.schema.json", CANONICAL_SCHEMA.read_text(encoding="utf-8")),
         (PKG_DATA_DIR / "findings.json", CANONICAL_FINDINGS.read_text(encoding="utf-8")),
+        *_module_reference_pairs(catalog_doc),
     ]
 
     if args.check:

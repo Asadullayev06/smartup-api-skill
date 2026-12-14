@@ -94,7 +94,7 @@ from smartup.security import (
     validate_redirect_target,
 )
 
-__version__ = "0.3.0a1"
+__version__ = "0.4.0a1"
 
 __all__ = [
     "ALPHA_RUNTIME_ACTIVATION_ENABLED",
