@@ -181,7 +181,7 @@
       "sandbox_verified": false,
       "readback_verified": false,
       "enabled": false,
-      "primary_collection_key": "visits",
+      "primary_collection_key": null,
       "has_limits_object": false,
       "source": "https://api.greenwhite.uz/#/documents-sale/visit-aggregated-export"
     },
@@ -1711,7 +1711,7 @@
       "sandbox_verified": false,
       "readback_verified": false,
       "enabled": false,
-      "primary_collection_key": "response_id",
+      "primary_collection_key": "document_list",
       "has_limits_object": false,
       "source": "https://api.greenwhite.uz/#/api-v2-sale/reconciliation-act-export"
     },

@@ -1,0 +1,26 @@
+SmartUp API Skill & Integration Toolkit
+Copyright (c) 2026 SmartUp API Skill Contributors
+
+1. License Scope
+The MIT License in LICENSE applies exclusively to the original source code,
+schemas, documentation, architecture blueprints, evaluation cases, and synthetic
+fixtures authored by contributors of this repository.
+
+2. Third-Party Trademarks & Official API References
+"SmartUp", "Green White Solutions", and associated official product names,
+portal URLs (https://api.greenwhite.uz/, https://app-api.smartup.online,
+https://mcp.greenwhite.uz/), endpoint paths, parameter names, and official
+documentation release identifiers (e.g., 21.09.2026) remain the intellectual
+property of their respective owners (Green White Solutions / Smartup Holding
+Limited) and are NOT covered by or relicensed under the MIT License.
+
+3. Vendor Documentation Redistribution Policy (F37)
+- Proprietary vendor documentation bundles, verbatim parameter descriptions,
+  and real vendor/customer example records are intentionally excluded from
+  the public repository and release archives.
+- Only factual interoperability metadata (endpoint routes, field names,
+  technical types, enum codes, and original contributor-authored technical
+  notes) and independently constructed synthetic fixtures are distributed.
+- Formal vendor clarification should be obtained directly from Green White
+  Solutions before any commercial redistribution or official-connector
+  packaging of extended documentation assets (see references/vendor-request.md).

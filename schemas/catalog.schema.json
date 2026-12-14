@@ -109,15 +109,50 @@
         },
         "outcome": {
           "type": "string",
-          "enum": ["passed", "failed", "partial"]
+          "enum": ["passed", "failed", "partial", "inconclusive", "blocked", "skipped"]
         },
         "summary": {
           "type": "string",
           "minLength": 1
         },
-        "fixture_hash": {
-          "type": ["string", "null"]
-        }
+        "fixture_hash": { "type": ["string", "null"] },
+        "contract_hash": { "type": ["string", "null"] },
+        "evidence_hash": { "type": ["string", "null"] },
+        "base_url": { "type": ["string", "null"] },
+        "operation_id": { "type": ["string", "null"] },
+        "api_origin": { "type": ["string", "null"] },
+        "http_method": { "type": ["string", "null"] },
+        "path": { "type": ["string", "null"] },
+        "api_generation": { "type": ["string", "null"] },
+        "request_contract_hash": { "type": ["string", "null"] },
+        "response_contract_hash": { "type": ["string", "null"] },
+        "source_doc_revision": { "type": ["string", "null"] },
+        "test_run_id": { "type": ["string", "null"] },
+        "timestamp": { "type": ["string", "null"] },
+        "auth_outcome": { "type": ["string", "null"] },
+        "org_scope_confidence": { "type": ["string", "null"] },
+        "sample_coverage": { "type": ["string", "null"] },
+        "pagination_confidence": { "type": ["string", "null"] },
+        "result_classification": { "type": ["string", "null"] },
+        "sanitized_artifact_digest": { "type": ["string", "null"] },
+        "authenticity_status": { "type": ["string", "null"] },
+        "review_status": { "type": ["string", "null"] }
+      }
+    },
+    "wireTypeSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["documented_type", "normalized_business_type", "evidence_source"],
+      "properties": {
+        "documented_type": { "type": "string", "minLength": 1 },
+        "observed_wire_type": { "type": ["string", "null"] },
+        "supported_wire_variants": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "normalized_business_type": { "type": "string", "minLength": 1 },
+        "precision": { "type": ["string", "null"] },
+        "evidence_source": { "type": "string", "minLength": 1 }
       }
     },
     "fieldSummary": {
@@ -136,6 +171,57 @@
         "required": {
           "type": "string",
           "enum": ["required", "optional", "conditional", "unknown"]
+        },
+        "nullable": {
+          "type": ["boolean", "null"]
+        },
+        "presence": {
+          "type": ["string", "null"],
+          "enum": ["required", "optional", "conditional", "unknown", null]
+        },
+        "empty_string_accepted": {
+          "type": ["boolean", "string", "null"]
+        },
+        "missing_field_behavior": {
+          "type": ["string", "null"]
+        },
+        "provenance": {
+          "type": ["string", "null"]
+        },
+        "verification_confidence": {
+          "type": ["string", "null"]
+        },
+        "ignored_by_server": {
+          "type": ["boolean", "null"]
+        },
+        "wire_spec": {
+          "anyOf": [
+            { "$ref": "#/$defs/wireTypeSpec" },
+            { "type": "null" }
+          ]
+        },
+        "enum": {
+          "type": ["array", "null"],
+          "items": { "type": "string" }
+        },
+        "format": {
+          "type": ["string", "null"]
+        },
+        "precision": {
+          "type": ["string", "null"]
+        },
+        "constraints": {
+          "type": ["string", "null"]
+        },
+        "children": {
+          "type": ["array", "null"],
+          "items": { "$ref": "#/$defs/fieldSummary" }
+        },
+        "items": {
+          "anyOf": [
+            { "$ref": "#/$defs/fieldSummary" },
+            { "type": "null" }
+          ]
         },
         "notes": {
           "type": ["string", "null"]
@@ -262,6 +348,10 @@
             },
             "notes": {
               "type": ["string", "null"]
+            },
+            "unknown_semantics_notes": {
+              "type": ["array", "null"],
+              "items": { "type": "string" }
             }
           }
         },
@@ -286,6 +376,10 @@
             },
             "notes": {
               "type": ["string", "null"]
+            },
+            "unknown_semantics_notes": {
+              "type": ["array", "null"],
+              "items": { "type": "string" }
             }
           }
         },
@@ -345,7 +439,7 @@
           "type": ["string", "null"]
         },
         "synthetic_request_example": {
-          "type": ["object", "null"]
+          "type": ["object", "array", "null"]
         },
         "synthetic_response_example": {
           "type": ["object", "null"]
@@ -396,6 +490,9 @@
         "limitations": {
           "type": "string",
           "minLength": 1
+        },
+        "official_origin_badge": {
+          "type": ["string", "null"]
         }
       }
     }

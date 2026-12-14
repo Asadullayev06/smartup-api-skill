@@ -1,4 +1,4 @@
-"""Synchronize or verify compact Skill assets from the canonical catalog."""
+"""Synchronize or verify compact Skill assets and packaged data from canonical sources."""
 
 from __future__ import annotations
 
@@ -10,7 +10,10 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 CANONICAL_CATALOG = ROOT / "catalog" / "catalog.json"
+CANONICAL_SCHEMA = ROOT / "schemas" / "catalog.schema.json"
+CANONICAL_FINDINGS = ROOT / "catalog" / "findings.json"
 SKILL_CATALOG = ROOT / "skills" / "smartup-api" / "assets" / "catalog.json"
+PKG_DATA_DIR = ROOT / "src" / "smartup" / "_data"
 
 
 def build_compact_catalog(full_data: dict[str, Any]) -> dict[str, Any]:
@@ -57,27 +60,43 @@ def build_compact_catalog(full_data: dict[str, Any]) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Fail if skill catalog is out of sync")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Fail if skill catalog or packaged _data files are out of sync",
+    )
     args = parser.parse_args()
 
-    full_data = json.loads(CANONICAL_CATALOG.read_text(encoding="utf-8"))
-    expected = build_compact_catalog(full_data)
-    rendered = json.dumps(expected, indent=2, ensure_ascii=False) + "\n"
+    full_text = CANONICAL_CATALOG.read_text(encoding="utf-8")
+    full_data = json.loads(full_text)
+    expected_compact = (
+        json.dumps(build_compact_catalog(full_data), indent=2, ensure_ascii=False) + "\n"
+    )
+
+    sync_pairs: list[tuple[Path, str]] = [
+        (SKILL_CATALOG, expected_compact),
+        (PKG_DATA_DIR / "catalog.json", full_text),
+        (PKG_DATA_DIR / "catalog.schema.json", CANONICAL_SCHEMA.read_text(encoding="utf-8")),
+        (PKG_DATA_DIR / "findings.json", CANONICAL_FINDINGS.read_text(encoding="utf-8")),
+    ]
 
     if args.check:
-        if not SKILL_CATALOG.exists():
-            print(f"Missing skill catalog: {SKILL_CATALOG}", file=sys.stderr)
+        out_of_sync: list[str] = []
+        for target, expected_content in sync_pairs:
+            if not target.exists():
+                out_of_sync.append(f"Missing synced asset: {target.relative_to(ROOT)}")
+            elif target.read_text(encoding="utf-8") != expected_content:
+                out_of_sync.append(f"Out of sync: {target.relative_to(ROOT)}")
+        if out_of_sync:
+            print("\n".join(out_of_sync), file=sys.stderr)
             return 1
-        actual = SKILL_CATALOG.read_text(encoding="utf-8")
-        if actual != rendered:
-            print("Skill catalog is out of sync with catalog/catalog.json", file=sys.stderr)
-            return 1
-        print(f"Skill catalog in sync ({len(expected['operations'])} operations).")
+        print(f"Skill catalog & package data in sync ({len(full_data['operations'])} operations).")
         return 0
 
-    SKILL_CATALOG.parent.mkdir(parents=True, exist_ok=True)
-    SKILL_CATALOG.write_text(rendered, encoding="utf-8")
-    print(f"Synchronized {len(expected['operations'])} operations to {SKILL_CATALOG}")
+    for target, expected_content in sync_pairs:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(expected_content, encoding="utf-8")
+    print(f"Synchronized {len(full_data['operations'])} operations to skill assets and _data.")
     return 0
 
 

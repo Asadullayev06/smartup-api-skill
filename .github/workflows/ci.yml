@@ -51,7 +51,78 @@ jobs:
         run: uv run python tools/secret_scan.py
 
       - name: Run offline test suite
-        run: uv run pytest -v
+        env:
+          CI: "true"
+          SMARTUP_LIVE_TESTS: "0"
+          SMARTUP_API_AUTH: ""
+          SMARTUP_USERNAME: ""
+          SMARTUP_PASSWORD: ""
+        run: uv run pytest -m "not integration" -v
 
-      - name: Validate package build
+      - name: Build distribution artifacts
         run: uv build
+
+  cross-platform-wheel-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv & Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dev dependencies & run offline suite
+        shell: bash
+        env:
+          CI: "true"
+          SMARTUP_LIVE_TESTS: "0"
+          SMARTUP_API_AUTH: ""
+          SMARTUP_USERNAME: ""
+          SMARTUP_PASSWORD: ""
+        run: |
+          uv sync --extra dev
+          uv run pytest -m "not integration" -v
+
+      - name: Build and verify clean wheel installation (F06, F31)
+        shell: bash
+        env:
+          CI: "true"
+          SMARTUP_LIVE_TESTS: "0"
+        run: |
+          uv build
+          uv venv .wheel-venv --python 3.12
+          uv pip install --python .wheel-venv dist/*.whl pytest
+          .wheel-venv/Scripts/python.exe -c "import smartup" 2>/dev/null || true
+          WHEEL_PY=".wheel-venv/bin/python"
+          if [ ! -x "$WHEEL_PY" ]; then
+            WHEEL_PY=".wheel-venv/Scripts/python.exe"
+          fi
+          "$WHEEL_PY" -c "
+          import os, pathlib, tempfile, smartup
+          assert 'site-packages' in smartup.__file__, smartup.__file__
+          assert smartup.__version__ == '0.3.0a1'
+          doc = smartup.load_catalog()
+          assert len(doc.operations) == 98
+          assert all(not op.enabled for op in doc.operations)
+          with tempfile.TemporaryDirectory() as tmp:
+              inc = pathlib.Path(tmp) / 'inc.json'
+              smartup.read_verifier.record_org_scope_incident(
+                  operation_id='v2_order_list',
+                  path='/b/anor/api/v2/mdeal/order\$list',
+                  classification='org_mismatch',
+                  auth_transport_mode='mock_transport',
+                  notes='Cross-platform SQLite lock check',
+                  incident_state_path=inc,
+              )
+              loaded = smartup.load_org_scope_incident(inc)
+              assert loaded and loaded['suspended'] is True
+          print('Wheel verified on', os.name, smartup.__file__)
+          "
+          "$WHEEL_PY" -m pytest -o pythonpath="" -m "not integration" tests/unit tests/security -v
