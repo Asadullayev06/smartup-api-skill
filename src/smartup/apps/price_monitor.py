@@ -1,8 +1,8 @@
-"""Reference Application B: Offline Mock-Backed Product & Price Monitor.
+"""Reference Application B: Offline Mock-Backed Product & Price Monitor (F44).
 
-Demonstrates catalog loading, Decimal price normalization, leading-zero code
-preservation, local SQLite snapshot history, delta detection, and Markdown reporting.
-Only executes against httpx.MockTransport (never live SmartUp).
+Enforces (tenant_id, filial_id) table partitioning, completeness tracking across
+products/price_types/product_prices, currency-aware duplicate detection, and strict
+protection against misclassifying missing/incomplete records as removed prices.
 """
 
 from __future__ import annotations
@@ -23,56 +23,104 @@ from smartup.security import DEFAULT_BASE_URL
 
 @dataclass(frozen=True)
 class PriceChangeEvent:
-    """Detected Decimal price delta between snapshots."""
+    """Detected Decimal price delta between complete snapshots."""
 
+    tenant_id: str
     filial_id: str
     price_type_code: str
     product_code: str
+    currency_code: str
     product_name: str
     old_price: Decimal | None
     new_price: Decimal | None
     change_kind: str
 
 
+@dataclass(frozen=True)
+class PriceMonitorRunResult:
+    """Completeness-aware snapshot capture summary (F44)."""
+
+    run_id: str
+    tenant_id: str
+    filial_id: str
+    snapshot_complete: bool
+    products_sync_complete: bool
+    price_types_complete: bool
+    product_prices_complete: bool
+    captured_price_count: int
+    duplicate_price_keys: tuple[str, ...]
+    missing_price_types: tuple[str, ...]
+    events: tuple[PriceChangeEvent, ...]
+    warnings: tuple[str, ...]
+
+
 class PriceMonitorApp:
-    """Synthetic product catalog & price change detector backed by SQLite + MockTransport."""
+    """Synthetic product & price monitor backed by SQLite + MockTransport."""
 
     def __init__(
         self,
         db_path: Path,
         transport: httpx.MockTransport,
+        *,
+        tenant_id: str = "default_tenant",
         catalog: CatalogDocument | None = None,
     ) -> None:
         if not isinstance(transport, httpx.MockTransport):
             raise TypeError(
-                "PriceMonitorApp requires httpx.MockTransport; live network execution is suspended."
+                "PriceMonitorApp requires httpx.MockTransport; "
+                "live network execution is suspended."
             )
+        if not tenant_id.strip():
+            raise ValueError("tenant_id must be non-empty")
         self.db_path = db_path
         self.transport = transport
+        self.tenant_id = tenant_id
         self.catalog = catalog or load_catalog()
         self._ops = {op.id: op for op in self.catalog.operations}
         self._init_db()
 
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.db_path, timeout=5.0, isolation_level=None)
+        conn.execute("PRAGMA busy_timeout = 5000")
+        return conn
+
     def _init_db(self) -> None:
-        with sqlite3.connect(self.db_path) as conn:
+        conn = self._connect()
+        try:
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS products (
-                    product_id TEXT PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    filial_id TEXT NOT NULL,
+                    product_id TEXT NOT NULL,
                     code TEXT NOT NULL,
                     name TEXT NOT NULL,
-                    inventory_kind TEXT
+                    inventory_kind TEXT,
+                    PRIMARY KEY (tenant_id, filial_id, product_id)
+                );
+                CREATE TABLE IF NOT EXISTS price_runs (
+                    tenant_id TEXT NOT NULL,
+                    filial_id TEXT NOT NULL,
+                    run_id TEXT NOT NULL,
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    snapshot_complete INTEGER NOT NULL,
+                    observed_price_types TEXT NOT NULL,
+                    UNIQUE (tenant_id, filial_id, run_id)
                 );
                 CREATE TABLE IF NOT EXISTS price_snapshots (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     run_id TEXT NOT NULL,
+                    tenant_id TEXT NOT NULL,
                     filial_id TEXT NOT NULL,
                     price_type_code TEXT NOT NULL,
                     product_code TEXT NOT NULL,
+                    currency_code TEXT NOT NULL,
                     price_text TEXT NOT NULL
                 );
                 """
             )
+        finally:
+            conn.close()
 
     def _post_mock(
         self,
@@ -102,142 +150,309 @@ class PriceMonitorApp:
         if not isinstance(data, dict):
             raise ValueError(f"{operation_id} returned non-object JSON")
         report = validate_response_contract(op, data)
-        if not report.envelope_valid:
-            raise ValueError(f"{operation_id} envelope validation failed: {report.errors}")
+        if not report.envelope_valid or report.field_contract_valid is False:
+            raise ValueError(f"{operation_id} contract validation failed: {report.errors}")
         return data
 
-    def sync_catalog_products(self, *, filial_id: str) -> int:
+    def sync_catalog_products(
+        self, *, filial_id: str, max_pages: int = 20
+    ) -> tuple[int, bool]:
+        """Sync org-scoped products via v2_inventory_list and return (count, complete)."""
         cursor = "0"
+        seen_cursors: set[str] = set()
         count = 0
-        with sqlite3.connect(self.db_path) as conn:
-            while True:
-                page = self._post_mock(
-                    "v2_inventory_list",
-                    filial_id=filial_id,
-                    payload={},
-                    headers={"cursor": cursor, "limit": "50"},
-                )
-                for row in page.get("data", []):
-                    pid = str(row["product_id"])
-                    code = str(row.get("code", pid))
-                    name = str(row.get("name", f"SKU-{code}"))
-                    kind = str(row.get("inventory_kind", ""))
-                    conn.execute(
-                        """
-                        INSERT INTO products(product_id, code, name, inventory_kind)
-                        VALUES (?, ?, ?, ?)
-                        ON CONFLICT(product_id) DO UPDATE SET
-                            code = excluded.code,
-                            name = excluded.name,
-                            inventory_kind = excluded.inventory_kind
-                        """,
-                        (pid, code, name, kind),
-                    )
-                    count += 1
-                next_cur = str((page.get("meta") or {}).get("next_cursor", "-1"))
-                if next_cur in ("", "-1"):
-                    break
-                cursor = next_cur
-        return count
+        complete = False
+        rows_to_write: list[tuple[str, str, str, str, str, str]] = []
 
-    def capture_prices(self, *, run_id: str, filial_id: str) -> list[PriceChangeEvent]:
-        pt_page = self._post_mock(
-            "price_type",
-            filial_id=filial_id,
-            payload={"limit": 10, "offset": 0},
-        )
-        price_types = {
-            str(pt["code"]): str(pt.get("name", pt["code"])) for pt in pt_page.get("data", [])
-        }
+        for _ in range(max_pages):
+            if cursor in seen_cursors:
+                raise RuntimeError(f"Cursor cycle detected in v2_inventory_list at '{cursor}'")
+            seen_cursors.add(cursor)
+            page = self._post_mock(
+                "v2_inventory_list",
+                filial_id=filial_id,
+                payload={},
+                headers={"cursor": cursor, "limit": "50"},
+            )
+            for row in page.get("data", []):
+                pid = str(row["product_id"])
+                code = str(row.get("code", pid))
+                name = str(row.get("name", f"SKU-{code}"))
+                kind = str(row.get("inventory_kind", ""))
+                rows_to_write.append((self.tenant_id, filial_id, pid, code, name, kind))
+                count += 1
+            next_cur = str((page.get("meta") or {}).get("next_cursor", "-1"))
+            if next_cur in ("", "-1"):
+                complete = True
+                break
+            cursor = next_cur
 
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.executemany(
+                """
+                INSERT INTO products(
+                    tenant_id, filial_id, product_id, code, name, inventory_kind
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(tenant_id, filial_id, product_id) DO UPDATE SET
+                    code = excluded.code,
+                    name = excluded.name,
+                    inventory_kind = excluded.inventory_kind
+                """,
+                rows_to_write,
+            )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+        return count, complete
+
+    def capture_prices(
+        self,
+        *,
+        run_id: str,
+        filial_id: str,
+        max_price_type_pages: int = 10,
+        products_sync_complete: bool = True,
+        require_unique_run_id: bool = True,
+    ) -> PriceMonitorRunResult:
+        """Capture currency- and branch-scoped prices with completeness & rollback safety."""
+        if not run_id.strip():
+            raise ValueError("run_id must be non-empty")
+
+        # 1. Paginate price_type completely using offset-limit
+        price_types: dict[str, str] = {}
+        price_types_complete = False
+        offset = 0
+        limit = 10
+        for _ in range(max_price_type_pages):
+            pt_page = self._post_mock(
+                "price_type",
+                filial_id=filial_id,
+                payload={"limit": limit, "offset": offset},
+            )
+            pt_rows = pt_page.get("data", [])
+            for pt in pt_rows:
+                price_types[str(pt["code"])] = str(pt.get("name", pt["code"]))
+            if len(pt_rows) < limit:
+                price_types_complete = True
+                break
+            offset += limit
+
+        # 2. Fetch product_price ({inventory[]} quirk) and validate monetary + branch fields
         pp_page = self._post_mock(
             "product_price",
             filial_id=filial_id,
-            payload={"filial_code": filial_id},
+            payload={"price_type_codes": sorted(price_types)} if price_types else {},
         )
-        # Keep note of documented {inventory[]} envelope quirk on product_price (API-D03).
-        current_rows: dict[tuple[str, str], Decimal] = {}
-        for item in pp_page.get("inventory", []):
-            p_code = str(item["product_code"])
+        inv_rows = pp_page.get("inventory", [])
+        limits_obj = pp_page.get("limits")
+        quota_halted = (
+            isinstance(limits_obj, dict)
+            and str(limits_obj.get("has_limit", "")).upper() == "Y"
+            and (
+                limits_obj.get("left_limit_quant") in (None, "")
+                or normalize_decimal_value(
+                    limits_obj.get("left_limit_quant"), field_name="left_limit_quant"
+                )
+                <= 0
+            )
+        )
+        product_prices_complete = not quota_halted
+
+        current_rows: dict[tuple[str, str, str], Decimal] = {}
+        duplicate_keys: list[str] = []
+        observed_pt_codes: set[str] = set()
+        for item in inv_rows:
+            if not isinstance(item, dict):
+                raise ValueError("product_price.inventory element must be an object")
+            row_filial = item.get("filial_id") or item.get("filial_code")
+            if row_filial is not None and str(row_filial) != filial_id:
+                raise PermissionError("Organization isolation mismatch in product_price row")
+            p_code = str(item.get("product_code") or "")
+            if not p_code:
+                raise ValueError("product_price item missing product_code")
             for p_entry in item.get("prices", []):
-                pt_code = str(p_entry["price_type_code"])
-                if price_types and pt_code not in price_types:
-                    continue
-                price_dec = normalize_decimal_value(p_entry["price"], field_name="price")
-                current_rows[(pt_code, p_code)] = price_dec
+                pt_code = str(p_entry.get("price_type_code") or "")
+                curr = str(p_entry.get("currency_code") or "UZS")
+                if not pt_code:
+                    raise ValueError("price entry missing price_type_code")
+                observed_pt_codes.add(pt_code)
+                price_dec = normalize_decimal_value(p_entry.get("price"), field_name="price")
+                k = (pt_code, p_code, curr)
+                if k in current_rows:
+                    duplicate_keys.append(f"{pt_code}:{p_code}:{curr}")
+                current_rows[k] = price_dec
+
+        missing_pt = tuple(sorted(set(price_types) - observed_pt_codes)) if current_rows else ()
+        snapshot_complete = bool(
+            products_sync_complete
+            and price_types_complete
+            and product_prices_complete
+            and not missing_pt
+            and not duplicate_keys
+        )
+
+        warnings: list[str] = []
+        if not products_sync_complete:
+            warnings.append("Product catalog sync incomplete; removals suppressed.")
+        if not price_types_complete:
+            warnings.append("Price type pagination incomplete.")
+        if quota_halted:
+            warnings.append("Quota floor/exhaustion triggered on product_price.")
+        if missing_pt:
+            warnings.append(f"Missing price types in export: {list(missing_pt)}")
+        if duplicate_keys:
+            warnings.append(f"Duplicate price rows detected: {duplicate_keys}")
 
         events: list[PriceChangeEvent] = []
-        with sqlite3.connect(self.db_path) as conn:
-            prev_run = conn.execute(
-                "SELECT run_id FROM price_snapshots "
-                "WHERE filial_id = ? AND run_id != ? ORDER BY id DESC LIMIT 1",
-                (filial_id, run_id),
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            if require_unique_run_id:
+                dup_run = conn.execute(
+                    "SELECT 1 FROM price_runs WHERE tenant_id = ? AND filial_id = ? AND run_id = ?",
+                    (self.tenant_id, filial_id, run_id),
+                ).fetchone()
+                if dup_run:
+                    raise ValueError(f"Duplicate run_id '{run_id}' for filial '{filial_id}'")
+
+            prev_row = conn.execute(
+                "SELECT run_id, snapshot_complete FROM price_runs "
+                "WHERE tenant_id = ? AND filial_id = ? ORDER BY seq DESC LIMIT 1",
+                (self.tenant_id, filial_id),
             ).fetchone()
-            previous: dict[tuple[str, str], Decimal] = {}
-            if prev_run:
-                for pt_c, pr_c, p_txt in conn.execute(
-                    "SELECT price_type_code, product_code, price_text "
-                    "FROM price_snapshots WHERE run_id = ? AND filial_id = ?",
-                    (prev_run[0], filial_id),
+            previous: dict[tuple[str, str, str], Decimal] = {}
+            prev_complete = False
+            if prev_row:
+                prev_complete = bool(prev_row[1])
+                for pt_c, pr_c, curr_c, p_txt in conn.execute(
+                    "SELECT price_type_code, product_code, currency_code, price_text "
+                    "FROM price_snapshots "
+                    "WHERE tenant_id = ? AND filial_id = ? AND run_id = ?",
+                    (self.tenant_id, filial_id, prev_row[0]),
                 ):
-                    previous[(str(pt_c), str(pr_c))] = Decimal(str(p_txt))
+                    previous[(str(pt_c), str(pr_c), str(curr_c))] = Decimal(str(p_txt))
 
             product_names = {
                 str(r[0]): str(r[1])
-                for r in conn.execute("SELECT code, name FROM products").fetchall()
+                for r in conn.execute(
+                    "SELECT code, name FROM products WHERE tenant_id = ? AND filial_id = ?",
+                    (self.tenant_id, filial_id),
+                ).fetchall()
             }
 
+            conn.execute(
+                "INSERT INTO price_runs(tenant_id, filial_id, run_id, snapshot_complete, "
+                "observed_price_types) VALUES (?, ?, ?, ?, ?)",
+                (
+                    self.tenant_id,
+                    filial_id,
+                    run_id,
+                    1 if snapshot_complete else 0,
+                    ",".join(sorted(observed_pt_codes)),
+                ),
+            )
             conn.executemany(
                 """
                 INSERT INTO price_snapshots(
-                    run_id, filial_id, price_type_code, product_code, price_text
-                ) VALUES (?, ?, ?, ?, ?)
+                    run_id, tenant_id, filial_id, price_type_code,
+                    product_code, currency_code, price_text
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
                 [
-                    (run_id, filial_id, pt_c, pr_c, format(val, "f"))
-                    for (pt_c, pr_c), val in sorted(current_rows.items())
+                    (run_id, self.tenant_id, filial_id, pt_c, pr_c, curr_c, format(val, "f"))
+                    for (pt_c, pr_c, curr_c), val in sorted(current_rows.items())
                 ],
             )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
-            all_keys = sorted(set(previous) | set(current_rows))
-            for key in all_keys:
-                pt_c, pr_c = key
-                old_v = previous.get(key)
-                new_v = current_rows.get(key)
-                if old_v == new_v:
-                    continue
+        can_infer_removed = snapshot_complete and prev_complete
+        for pt_c, pr_c, curr_c in sorted(set(previous) | set(current_rows)):
+            key = (pt_c, pr_c, curr_c)
+            old_v = previous.get(key)
+            new_v = current_rows.get(key)
+            if old_v == new_v:
+                continue
+            if old_v is None:
+                kind = "added"
+            elif new_v is None:
+                # Never classify a price as removed when either snapshot was partial/incomplete.
                 kind = (
-                    "added"
-                    if old_v is None
-                    else (
-                        "removed"
-                        if new_v is None
-                        else ("increased" if new_v > old_v else "decreased")
-                    )
+                    "not_observed_incomplete_snapshot"
+                    if not can_infer_removed
+                    else "removed"
                 )
-                events.append(
-                    PriceChangeEvent(
-                        filial_id=filial_id,
-                        price_type_code=pt_c,
-                        product_code=pr_c,
-                        product_name=product_names.get(pr_c, pr_c),
-                        old_price=old_v,
-                        new_price=new_v,
-                        change_kind=kind,
-                    )
-                )
-        return events
+            elif new_v > old_v:
+                kind = "increased"
+            else:
+                kind = "decreased"
 
-    def render_markdown_report(self, events: list[PriceChangeEvent]) -> str:
+            events.append(
+                PriceChangeEvent(
+                    tenant_id=self.tenant_id,
+                    filial_id=filial_id,
+                    price_type_code=pt_c,
+                    product_code=pr_c,
+                    currency_code=curr_c,
+                    product_name=product_names.get(pr_c, pr_c),
+                    old_price=old_v,
+                    new_price=new_v,
+                    change_kind=kind,
+                )
+            )
+
+        return PriceMonitorRunResult(
+            run_id=run_id,
+            tenant_id=self.tenant_id,
+            filial_id=filial_id,
+            snapshot_complete=snapshot_complete,
+            products_sync_complete=products_sync_complete,
+            price_types_complete=price_types_complete,
+            product_prices_complete=product_prices_complete,
+            captured_price_count=len(current_rows),
+            duplicate_price_keys=tuple(duplicate_keys),
+            missing_price_types=missing_pt,
+            events=tuple(events),
+            warnings=tuple(warnings),
+        )
+
+    def render_markdown_report(self, result: PriceMonitorRunResult) -> str:
+        status_note = (
+            "COMPLETE SNAPSHOT (mock-backed)"
+            if result.snapshot_complete
+            else "WARNING: INCOMPLETE/PARTIAL SNAPSHOT — removals NOT confirmed"
+        )
         lines = [
             "# Synthetic Price Change Report",
             "",
-            f"Detected `{len(events)}` price delta event(s) (live SmartUp execution suspended).",
+            f"- **Run ID:** `{result.run_id}` | **Tenant/Filial:** "
+            f"`{result.tenant_id}` / `{result.filial_id}`",
+            f"- **Snapshot Status:** **{status_note}** (live SmartUp execution suspended)",
+            f"- **Detected Events:** `{len(result.events)}`",
             "",
-            "| Price Type | Product Code | Product Name | Old Price | New Price | Delta | Kind |",
-            "| --- | --- | --- | ---: | ---: | ---: | --- |",
         ]
-        for ev in events:
+        if result.warnings:
+            lines.append("> [!WARNING]")
+            for w in result.warnings:
+                lines.append(f"> - {w}")
+            lines.append("")
+        lines.extend(
+            [
+                "| Price Type | Currency | Product Code | Product Name | Old | New | Delta | "
+                "Kind |",
+                "| --- | --- | --- | --- | ---: | ---: | ---: | --- |",
+            ]
+        )
+        for ev in result.events:
             old_s = format(ev.old_price, "f") if ev.old_price is not None else "—"
             new_s = format(ev.new_price, "f") if ev.new_price is not None else "—"
             delta = (
@@ -246,7 +461,74 @@ class PriceMonitorApp:
                 else "—"
             )
             lines.append(
-                f"| `{ev.price_type_code}` | `{ev.product_code}` | {ev.product_name} | "
-                f"{old_s} | {new_s} | {delta} | {ev.change_kind} |"
+                f"| `{ev.price_type_code}` | `{ev.currency_code}` | `{ev.product_code}` | "
+                f"{ev.product_name} | {old_s} | {new_s} | {delta} | {ev.change_kind} |"
             )
         return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run an offline synthetic Product & Price Monitor demonstration."""
+    import argparse
+    import tempfile
+
+    parser = argparse.ArgumentParser(
+        description="SmartUp Product & Price Monitor (Offline Mock-Backed)"
+    )
+    parser.add_argument("--db-path", type=Path, default=None, help="SQLite snapshot DB path")
+    parser.add_argument("--filial-id", default="SYNTH_101", help="Synthetic filial_id")
+    parser.add_argument("--tenant-id", default="synth_tenant", help="Synthetic tenant_id")
+    args = parser.parse_args(argv)
+
+    def _demo_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("inventory$list"):
+            return httpx.Response(
+                200,
+                json={
+                    "data": [
+                        {
+                            "product_id": "10",
+                            "code": "00042",
+                            "name": "Synthetic Cola 1L",
+                            "inventory_kind": "G",
+                        }
+                    ],
+                    "meta": {"next_cursor": "-1"},
+                },
+            )
+        if request.url.path.endswith("price_type$export"):
+            return httpx.Response(
+                200,
+                json={
+                    "count": "1",
+                    "data": [{"price_type_id": "1", "code": "001", "name": "Retail"}],
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "inventory": [
+                    {
+                        "product_code": "00042",
+                        "prices": [{"price_type_code": "001", "price": "12500.50"}],
+                    }
+                ]
+            },
+        )
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        db = args.db_path or (Path(tmp_dir) / "price_monitor_demo.db")
+        app = PriceMonitorApp(db, httpx.MockTransport(_demo_handler), tenant_id=args.tenant_id)
+        _cnt, products_ok = app.sync_catalog_products(filial_id=args.filial_id)
+        result = app.capture_prices(
+            run_id="demo-run-1",
+            filial_id=args.filial_id,
+            products_sync_complete=products_ok,
+        )
+        print(app.render_markdown_report(result))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+

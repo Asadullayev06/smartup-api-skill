@@ -42,6 +42,8 @@ REQUIRED_DOCS = [
     ROOT / "docs" / "en" / "developer-quickstart.md",
     ROOT / "docs" / "en" / "evaluation-benchmark.md",
     ROOT / "docs" / "en" / "live-verification-architecture.md",
+    ROOT / "docs" / "en" / "reference-apps.md",
+    ROOT / "docs" / "en" / "request-contract-ledger.md",
     ROOT / "docs" / "ru" / "README.md",
     ROOT / "docs" / "uz" / "README.md",
     ROOT / "mkdocs.yml",

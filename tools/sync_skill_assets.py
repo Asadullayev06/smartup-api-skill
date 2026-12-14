@@ -15,6 +15,7 @@ CANONICAL_SCHEMA = ROOT / "schemas" / "catalog.schema.json"
 CANONICAL_FINDINGS = ROOT / "catalog" / "findings.json"
 SKILL_CATALOG = ROOT / "skills" / "smartup-api" / "assets" / "catalog.json"
 SKILL_INDEX = ROOT / "skills" / "smartup-api" / "assets" / "operation_index.json"
+SKILL_OPS_DIR = ROOT / "skills" / "smartup-api" / "assets" / "operations"
 SKILL_MODULES_DIR = ROOT / "skills" / "smartup-api" / "references" / "modules"
 PKG_DATA_DIR = ROOT / "src" / "smartup" / "_data"
 
@@ -22,6 +23,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from smartup.discovery import (  # noqa: E402
     build_operation_index,
+    format_operation_contract,
     render_module_reference_markdown,
 )
 from smartup.models import CatalogDocument  # noqa: E402
@@ -96,6 +98,30 @@ def _module_reference_pairs(catalog: CatalogDocument) -> list[tuple[Path, str]]:
     return pairs
 
 
+def _lazy_operation_pairs(
+    catalog: CatalogDocument, coverage_data: dict[str, Any] | None
+) -> list[tuple[Path, str]]:
+    cov_by_id: dict[str, dict[str, Any]] = {}
+    if coverage_data and isinstance(coverage_data.get("operations"), list):
+        cov_by_id = {
+            str(entry["operation_id"]): entry
+            for entry in coverage_data["operations"]
+            if isinstance(entry, dict) and "operation_id" in entry
+        }
+    pairs: list[tuple[Path, str]] = []
+    for op in catalog.operations:
+        detail = format_operation_contract(
+            catalog, op.id, coverage_entry=cov_by_id.get(op.id)
+        )
+        pairs.append(
+            (
+                SKILL_OPS_DIR / f"{op.id}.json",
+                json.dumps(detail, indent=2, ensure_ascii=False) + "\n",
+            )
+        )
+    return pairs
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -129,6 +155,7 @@ def main() -> int:
         (PKG_DATA_DIR / "catalog.schema.json", CANONICAL_SCHEMA.read_text(encoding="utf-8")),
         (PKG_DATA_DIR / "findings.json", CANONICAL_FINDINGS.read_text(encoding="utf-8")),
         *_module_reference_pairs(catalog_doc),
+        *_lazy_operation_pairs(catalog_doc, coverage_data),
     ]
 
     if args.check:
