@@ -19,8 +19,10 @@ REQUIRED_DOCS = [
     ROOT / "LICENSE",
     ROOT / "skills" / "smartup-api" / "SKILL.md",
     ROOT / "docs" / "en" / "architecture.md",
+    ROOT / "docs" / "en" / "contract-discrepancies.md",
     ROOT / "docs" / "en" / "migration-2026.md",
     ROOT / "docs" / "en" / "mcp-connector-analysis.md",
+    ROOT / "docs" / "en" / "phase02-verification-plan.md",
     ROOT / "docs" / "en" / "security-model.md",
     ROOT / "docs" / "en" / "verification-lifecycle.md",
 ]

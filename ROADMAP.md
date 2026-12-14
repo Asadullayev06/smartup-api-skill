@@ -5,7 +5,7 @@ This project follows a phased, verification-gated delivery plan. Later phases ar
 | Phase | Scope | Status | Exit Gate |
 | --- | --- | --- | --- |
 | **Phase 0.1** | Complete API discovery, official docs & MCP investigation, repo/CI/schema initialization, offline test suite | **Complete (`v0.2.0-alpha`)** | 97 official endpoints + 1 unsupported candidate cataloged; all offline tests, security checks, and CI gates passing |
-| **Phase 0.2** | API migration compatibility validation (`smartup.online` vs `app-api.smartup.online`, `project_code` header check) | **Next (Blocked on authorized tenant)** | Authorized read-only parity results before/after Dec 19, 2026 cutover |
+| **Phase 0.2** | API migration compatibility validation (`smartup.online` vs `app-api.smartup.online`, `F01`–`F10`, 54-read harness) | **In Progress (Harness ready; live run blocked on unset env/network secret)** | Authorized read-only parity results before/after Dec 19, 2026 cutover |
 | **Phase 1** | Comprehensive API knowledge base & full per-endpoint JSON Schemas | Planned | Field-level JSON schemas and synthetic fixtures for every documented module |
 | **Phase 2** | Core Python SDK, auth, TLS/redirect guardrails, quota tracking, & retry-safe transport | Planned | `httpx` transport, `limits` quota budgeter, redaction, and full unit/contract tests |
 | **Phase 3** | Verified read operations (`$export`, `$list`, `:export`, `v3`) | Planned | Authorized live read verification records in `verification_evidence[]` |

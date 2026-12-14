@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning prerelease tags.
 
+## [Unreleased] - Phase 0.2
+
+### Added
+- Added Antigravity proxy credential support (`SMARTUP_AUTH_MODE=proxy` via `SMARTUP_API_AUTH`, without requiring `SMARTUP_USERNAME`/`SMARTUP_PASSWORD`) and runtime environment diagnostics in `src/smartup/auth.py`.
+- Added bounded, read-only Phase 0.2 verification harness (`src/smartup/read_verifier.py`) and CLI (`tools/verify_reads.py`) with `httpx` (`verify=True`, `follow_redirects=False`), quota-floor protection, and strict `passed`/`failed`/`blocked`/`skipped`/`inconclusive` classification.
+- Formalized contract & migration findings `F01`–`F10` in `catalog/findings.json` and `docs/en/contract-discrepancies.md`.
+- Added `54`-operation Phase 0.2 read verification matrix (`catalog/read_verification_matrix.json`), verification plan (`docs/en/phase02-verification-plan.md`), and mock-transport regression tests.
+
 ## [0.2.0-alpha] - 2026-12-14
 
 ### Added

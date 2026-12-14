@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "phase": "0.2",
+  "updated_date": "2026-12-14",
+  "findings": [
+    {
+      "id": "F01",
+      "title": "project_code header vs URL path segment mismatch",
+      "severity": "high",
+      "affected_endpoints_count": 73,
+      "description": "Official guide pages require project_code to match the segment after /b/ (e.g., anor vs trade), whereas 73 endpoint documentation examples list project_code=trade on /b/anor/... paths.",
+      "resolution_status": "mitigated_in_harness_pending_live_probe",
+      "mitigation": "Added resolve_project_code(strategy='path'|'doc_example') in src/smartup/read_verifier.py and --project-code-strategy probe option in tools/verify_reads.py."
+    },
+    {
+      "id": "F02",
+      "title": "price_type$export response envelope discrepancy",
+      "severity": "medium",
+      "affected_endpoints_count": 1,
+      "description": "Third-party implementations expected {price_type[]}, while official docs (21.09.2026) specify {count, data} with no limits object.",
+      "resolution_status": "resolved_in_catalog_and_tests",
+      "mitigation": "Corrected primary_collection_key to 'data', has_limits_object to false, and added regression contract tests."
+    },
+    {
+      "id": "F03",
+      "title": "product_price$export envelope exception on /api/v2/ path",
+      "severity": "medium",
+      "affected_endpoints_count": 1,
+      "description": "Despite residing under /b/anor/api/v2/mkf/, product_price$export returns {inventory[]} without data/meta or limits.",
+      "resolution_status": "resolved_in_catalog_and_tests",
+      "mitigation": "Cataloged primary_collection_key='inventory', has_limits_object=false, and added regression tests."
+    },
+    {
+      "id": "F04",
+      "title": "Non-uniform presence of top-level limits object",
+      "severity": "medium",
+      "affected_endpoints_count": 17,
+      "description": "17 documented endpoints omit the top-level limits object (9 API v2 $list, 3 API v2 :export, marking_code$export, equipment_balance$export_data, price_type$export, product_price$export, visit:aggregated_export).",
+      "resolution_status": "resolved_in_catalog_and_verifier",
+      "mitigation": "Response verifier treats limits as optional per operation metadata and tracks left_limit_quant when present."
+    },
+    {
+      "id": "F05",
+      "title": "Silent 30-day default export window on selected exports",
+      "severity": "high",
+      "affected_endpoints_count": 5,
+      "description": "order$export, purchase$export, extra_cost$export, equipment_movement$export, and equipment_request$export silently restrict modified_on to 30 days when identifying filters are omitted.",
+      "resolution_status": "resolved_in_verifier_and_docs",
+      "mitigation": "build_bounded_read_payload always supplies explicit bounded date filters and documents affected vs exempt exports."
+    },
+    {
+      "id": "F06",
+      "title": "Head-organization sessions silently ignore external_id/_id filters",
+      "severity": "high",
+      "affected_endpoints_count": 12,
+      "description": "Classic exports called with head-organization credentials may ignore single-document ID filters and return multi-branch dumps without error.",
+      "resolution_status": "mitigated_by_branch_isolation_pending_live_check",
+      "mitigation": "Runtime config mandates explicit SMARTUP_FILIAL_ID and warns against branchless head-session queries."
+    },
+    {
+      "id": "F07",
+      "title": "External-access flag exemptions and blocked login lists",
+      "severity": "medium",
+      "affected_endpoints_count": 15,
+      "description": "13 endpoints skip the external-access user flag check, while mr/inventory and mkf/product_price block fixed login lists even when flagged.",
+      "resolution_status": "resolved_in_catalog_and_verifier",
+      "mitigation": "Documented per-endpoint flag behavior; verifier classifies 401/403 or access refusals as 'blocked'."
+    },
+    {
+      "id": "F08",
+      "title": "Date format outliers and raw date fields",
+      "severity": "medium",
+      "affected_endpoints_count": 6,
+      "description": "visit:aggregated_export requires DD/MM/YYYY slashes and reconciliation_acts:export requires yyyy-mm-ddThh24:mi:ss instead of dotted dd.mm.yyyy.",
+      "resolution_status": "resolved_in_verifier_and_tests",
+      "mitigation": "build_bounded_read_payload emits endpoint-specific date formats in configured SMARTUP_TIMEZONE."
+    },
+    {
+      "id": "F09",
+      "title": "HTTP-200 application errors and Skip-mode count mismatches",
+      "severity": "high",
+      "affected_endpoints_count": 97,
+      "description": "Business errors can arrive with HTTP 200 (JSON error_code/error/errors[] or plain text), and Skip duplicate mode omits rows from both successes[] and errors[].",
+      "resolution_status": "resolved_in_verifier_and_tests",
+      "mitigation": "classify_read_response rejects HTTP-200 error payloads and never marks empty collections as passed."
+    },
+    {
+      "id": "F10",
+      "title": "Legacy host retirement and HTTP-to-HTTPS redirect credential hazard",
+      "severity": "critical",
+      "affected_endpoints_count": 97,
+      "description": "api.smartup.online is NXDOMAIN, smartup.online retires 2026-12-19, and plain http://app-api.smartup.online emits 302 to https:// which can leak Basic Auth if followed from HTTP.",
+      "resolution_status": "resolved_in_security_and_auth",
+      "mitigation": "Enforced HTTPS-only allowlist, follow_redirects=False, retired-host blocking, and Antigravity proxy auth support."
+    }
+  ]
+}

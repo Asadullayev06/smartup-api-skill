@@ -5,6 +5,7 @@ All security controls are enforced in Python (`src/smartup/security.py` and `src
 ## Baseline controls
 - **Read-only by default:** Write and destructive operations are blocked unless explicitly enabled after sandbox verification and approval.
 - **Allowlist & host checks:** Only `https://app-api.smartup.online` (or explicitly approved on-premise `https://` hosts) is permitted. `http://`, retired hosts (`api.smartup.online`, `smartup.online`), and credential-bearing redirects are blocked.
+- **Proxy credential mode (`SMARTUP_AUTH_MODE=proxy`):** In Antigravity environments with host-scoped Network Secrets, pass `SMARTUP_API_AUTH` directly without `SMARTUP_USERNAME`/`SMARTUP_PASSWORD`, never base64-encode the placeholder manually, and never log `Authorization` headers.
 - **Tenant & branch isolation:** Explicit tenant and `filial_code` are mandatory; branchless head-session defaults are disallowed.
 - **Redaction & untrusted data:** Credentials, `Authorization` headers, and secret fields are redacted before logs/errors. API responses are wrapped as untrusted passive data with prompt-injection tag filtering.
 

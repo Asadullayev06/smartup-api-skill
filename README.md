@@ -32,7 +32,8 @@ This project solves that by combining:
 | Catalog & lifecycle governance validator | **Available** | JSON Schema + Pydantic + programmatic gate preventing status-only promotion |
 | Security primitives (`src/smartup/security.py`) | **Available** | Strict HTTPS host allowlist, redirect checks, credential redaction, untrusted-data framing, write-approval tokens |
 | Migration shape comparison (`src/smartup/migration.py`) | **Available** | Compares sanitized read captures offline; detects HTTP 200 errors and import envelopes |
-| Live HTTP client, CLI, & MCP server | **Planned (Phases 2–5)** | Intentionally omitted in Phase 0.1 until live compatibility & sandbox verification |
+| Phase 0.2 read-only verification harness (`tools/verify_reads.py`) | **Available** | Supports `SMARTUP_AUTH_MODE=proxy` (`SMARTUP_API_AUTH`), `F01`–`F10` mitigations, and `54`-read matrix |
+| Live HTTP client, CLI, & MCP server | **Planned (Phases 2–5)** | Intentionally omitted until live compatibility & sandbox verification |
 
 ## Installation
 
