@@ -7,12 +7,28 @@ from smartup.auth import (
     inspect_environment,
     load_runtime_config,
 )
-from smartup.catalog import load_catalog, validate_catalog_data, validate_catalog_file
-from smartup.migration import compare_captures, inspect_response_envelope
+from smartup.catalog import (
+    compute_operation_contract_hash,
+    compute_verification_evidence_hash,
+    load_catalog,
+    validate_catalog_data,
+    validate_catalog_file,
+)
+from smartup.contracts import (
+    ContractValidationReport,
+    validate_request_contract,
+    validate_response_contract,
+)
+from smartup.migration import (
+    compare_captures,
+    compare_captures_semantic,
+    inspect_response_envelope,
+)
 from smartup.models import (
     ApiVersion,
     CatalogDocument,
     EvidenceSource,
+    FieldSummary,
     OperationRisk,
     OperationSpec,
     SourceKind,
@@ -20,7 +36,14 @@ from smartup.models import (
     VerificationStatus,
 )
 from smartup.read_verifier import (
+    BOUNDED_PROBE_REGISTRY,
+    AuthOutcome,
+    BoundedProbeSpec,
     EndpointCheckResult,
+    ErrorClassification,
+    OrgScopeConfidence,
+    ProbeBlockedError,
+    VerificationConfidence,
     VerificationOutcome,
     assert_read_only_eligible,
     build_bounded_read_payload,
@@ -29,9 +52,14 @@ from smartup.read_verifier import (
     resolve_project_code,
     run_read_verification,
 )
+from smartup.resources import get_packaged_resource_path, load_packaged_json
 from smartup.security import (
     DEFAULT_BASE_URL,
+    LEGACY_HOST_CUTOFF_DATE,
     RETIRED_HOSTS,
+    ApprovalAuthority,
+    ApprovalRegistry,
+    MigrationDiagnosticPolicy,
     SecurityError,
     WriteApprovalToken,
     assert_operation_allowed,
@@ -43,22 +71,35 @@ from smartup.security import (
     validate_redirect_target,
 )
 
-__version__ = "0.2.0a1"
+__version__ = "0.2.1a1"
 
 __all__ = [
+    "BOUNDED_PROBE_REGISTRY",
+    "DEFAULT_BASE_URL",
+    "LEGACY_HOST_CUTOFF_DATE",
+    "RETIRED_HOSTS",
     "ApiVersion",
+    "ApprovalAuthority",
+    "ApprovalRegistry",
     "AuthConfigurationError",
     "AuthMode",
+    "AuthOutcome",
+    "BoundedProbeSpec",
     "CatalogDocument",
-    "DEFAULT_BASE_URL",
+    "ContractValidationReport",
     "EndpointCheckResult",
+    "ErrorClassification",
     "EvidenceSource",
+    "FieldSummary",
+    "MigrationDiagnosticPolicy",
     "OperationRisk",
     "OperationSpec",
-    "RETIRED_HOSTS",
+    "OrgScopeConfidence",
+    "ProbeBlockedError",
     "SecurityError",
     "SmartUpRuntimeConfig",
     "SourceKind",
+    "VerificationConfidence",
     "VerificationOutcome",
     "VerificationRecord",
     "VerificationStatus",
@@ -70,10 +111,15 @@ __all__ = [
     "canonical_payload_hash",
     "classify_read_response",
     "compare_captures",
+    "compare_captures_semantic",
+    "compute_operation_contract_hash",
+    "compute_verification_evidence_hash",
     "frame_untrusted_payload",
+    "get_packaged_resource_path",
     "inspect_environment",
     "inspect_response_envelope",
     "load_catalog",
+    "load_packaged_json",
     "load_runtime_config",
     "path_project_code",
     "redact_secrets",
@@ -84,4 +130,6 @@ __all__ = [
     "validate_catalog_data",
     "validate_catalog_file",
     "validate_redirect_target",
+    "validate_request_contract",
+    "validate_response_contract",
 ]

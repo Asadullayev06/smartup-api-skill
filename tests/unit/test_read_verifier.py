@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import base64
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -8,9 +10,17 @@ from zoneinfo import ZoneInfo
 import httpx
 import pytest
 
-from smartup.auth import load_runtime_config
+from smartup.auth import AuthConfigurationError, AuthMode, SmartUpRuntimeConfig, load_runtime_config
 from smartup.catalog import load_catalog
+from smartup.models import OperationRisk
 from smartup.read_verifier import (
+    BOUNDED_PROBE_REGISTRY,
+    AuthOutcome,
+    EndpointCheckResult,
+    ErrorClassification,
+    OrgScopeConfidence,
+    ProbeBlockedError,
+    VerificationConfidence,
     VerificationOutcome,
     build_bounded_read_payload,
     resolve_project_code,
@@ -21,20 +31,25 @@ from smartup.security import SecurityError
 ROOT = Path(__file__).resolve().parents[2]
 CANONICAL_CATALOG = ROOT / "catalog" / "catalog.json"
 
+sys.path.insert(0, str(ROOT / "tools"))
+from verify_reads import compute_exit_code  # noqa: E402
 
-def _make_config():
-    return load_runtime_config(
-        {
-            "SMARTUP_API_AUTH": "__PROXY_PLACEHOLDER__",
-            "SMARTUP_BASE_URL": "https://app-api.smartup.online",
-            "SMARTUP_FILIAL_ID": "SYN-FILIAL",
-            "SMARTUP_ENVIRONMENT": "sandbox",
-            "SMARTUP_LIVE_TESTS": "1",
-            "SMARTUP_ALLOW_WRITES": "false",
-            "SMARTUP_TIMEZONE": "Asia/Tashkent",
-            "SMARTUP_AUTH_MODE": "proxy",
-        }
-    )
+
+def _make_config(*, filial_code: str | None = None):
+    env = {
+        "SMARTUP_API_AUTH": "__PROXY_PLACEHOLDER__",
+        "SMARTUP_API_AUTH_USERNAME": "syn_proxy_user",
+        "SMARTUP_BASE_URL": "https://app-api.smartup.online",
+        "SMARTUP_FILIAL_ID": "101",
+        "SMARTUP_ENVIRONMENT": "sandbox",
+        "SMARTUP_LIVE_TESTS": "1",
+        "SMARTUP_ALLOW_WRITES": "false",
+        "SMARTUP_TIMEZONE": "Asia/Tashkent",
+        "SMARTUP_AUTH_MODE": "proxy",
+    }
+    if filial_code is not None:
+        env["SMARTUP_FILIAL_CODE"] = filial_code
+    return load_runtime_config(env)
 
 
 def test_verifier_refuses_writes_destructive_and_unsupported() -> None:
@@ -45,26 +60,51 @@ def test_verifier_refuses_writes_destructive_and_unsupported() -> None:
             run_read_verification(catalog, cfg, operation_ids=[bad_id])
 
 
-def test_project_code_resolution_strategies_f01() -> None:
+def test_library_enforces_live_opt_in_against_direct_config_f16() -> None:
+    catalog = load_catalog(CANONICAL_CATALOG)
+    cfg_no_opt_in = SmartUpRuntimeConfig(
+        base_url="https://app-api.smartup.online",
+        filial_id="101",
+        environment="sandbox",
+        timezone_name="Asia/Tashkent",
+        auth_mode=AuthMode.PROXY,
+        live_tests_enabled=False,
+        allow_writes=False,
+        _auth_header_value="Basic tok",
+    )
+    with pytest.raises(AuthConfigurationError, match="live_tests_enabled=True"):
+        run_read_verification(catalog, cfg_no_opt_in, operation_ids=["price_type"])
+
+
+def test_project_code_defaults_to_doc_example_f19() -> None:
     catalog = load_catalog(CANONICAL_CATALOG)
     by_id = {op.id: op for op in catalog.operations}
     price_type = by_id["price_type"]
-    assert resolve_project_code(price_type, strategy="path") == "anor"
+    assert resolve_project_code(price_type) == "trade"
     assert resolve_project_code(price_type, strategy="doc_example") == "trade"
+    assert resolve_project_code(price_type, strategy="path") == "anor"
 
 
-def test_bounded_payload_date_outliers_f05_f08() -> None:
+def test_bounded_probe_registry_covers_all_54_reads_and_blocks_unbounded_f14() -> None:
     catalog = load_catalog(CANONICAL_CATALOG)
-    by_id = {op.id: op for op in catalog.operations}
+    official_reads = [
+        op for op in catalog.operations if op.official_verified and op.risk == OperationRisk.READ
+    ]
+    assert len(official_reads) == 54
+    assert {op.id for op in official_reads}.issubset(set(BOUNDED_PROBE_REGISTRY))
+
+    by_id = {op.id: op for op in official_reads}
     ref_now = datetime(2026, 12, 14, 12, 0, tzinfo=ZoneInfo("Asia/Tashkent"))
 
     body_agg, _ = build_bounded_read_payload(
-        by_id["visit_aggregated_export"], reference_now=ref_now
+        by_id["visit_aggregated_export"], reference_now=ref_now, filial_id="101"
     )
-    assert body_agg == {"from": "13/12/2026", "to": "13/12/2026"}
+    assert body_agg == {"from": "13/12/2026", "to": "13/12/2026", "filial_id": 101}
 
     body_rec, _ = build_bounded_read_payload(
-        by_id["v2_reconciliation_act_export"], reference_now=ref_now
+        by_id["v2_reconciliation_act_export"],
+        reference_now=ref_now,
+        probe_inputs={"person_code": "SYN-P1", "currency_code": "860"},
     )
     assert body_rec["begin_date"] == "2026-12-13T00:00:00"
     assert body_rec["end_date"] == "2026-12-13T23:59:59"
@@ -73,34 +113,130 @@ def test_bounded_payload_date_outliers_f05_f08() -> None:
     assert body_list == {}
     assert hdr_list == {"limit": "1"}
 
+    # Missing required bounds must raise ProbeBlockedError instead of sending {}
+    for op_id in (
+        "product_price",
+        "marking_code_export",
+        "v2_order_products_list",
+        "v2_inventory_balance_export",
+        "v2_reconciliation_act_export",
+        "balance",
+    ):
+        with pytest.raises(ProbeBlockedError):
+            build_bounded_read_payload(by_id[op_id], reference_now=ref_now)
 
-def test_mock_transport_outcomes_and_quota_protection() -> None:
+
+def test_unbounded_probe_blocked_pre_transport_in_run_f14() -> None:
+    catalog = load_catalog(CANONICAL_CATALOG)
+    cfg = _make_config()
+    called = False
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal called
+        called = True
+        return httpx.Response(200, json={})
+
+    results = run_read_verification(
+        catalog,
+        cfg,
+        operation_ids=["product_price"],
+        max_requests=1,
+        transport=httpx.MockTransport(handler),
+    )
+    assert called is False
+    assert results[0].outcome == VerificationOutcome.BLOCKED
+    assert results[0].error_classification == ErrorClassification.PROBE_BLOCKED.value
+    assert results[0].auth_outcome == AuthOutcome.NOT_EXECUTED.value
+
+
+def test_field_level_row_validation_rejects_bad_rows_f13() -> None:
     catalog = load_catalog(CANONICAL_CATALOG)
     cfg = _make_config()
 
+    def handler(_request: httpx.Request) -> httpx.Response:
+        # Envelope matches {count, data}, but row lacks required 'name' and has wrong 'code' type
+        return httpx.Response(200, json={"count": "1", "data": [{"code": 999}]})
+
+    results = run_read_verification(
+        catalog,
+        cfg,
+        operation_ids=["price_type"],
+        max_requests=1,
+        transport=httpx.MockTransport(handler),
+    )
+    res = results[0]
+    assert res.outcome == VerificationOutcome.FAILED
+    assert res.auth_outcome == AuthOutcome.AUTHENTICATED.value
+    assert res.envelope_valid is True
+    assert res.field_contract_available is True
+    assert res.field_contract_valid is False
+    assert res.error_classification == ErrorClassification.FIELD_SCHEMA_MISMATCH.value
+    assert res.field_validation_errors
+
+
+def test_org_scope_multi_org_leak_and_mismatch_detected_f15_f18() -> None:
+    catalog = load_catalog(CANONICAL_CATALOG)
+    cfg = _make_config(filial_code="SYN-F1")
+
+    def leak_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "order": [
+                    {"filial_id": 101, "filial_code": "SYN-F1", "deal_id": 1},
+                    {"filial_id": 999, "filial_code": "OTHER-ORG", "deal_id": 2},
+                ],
+                "limits": {"has_limit": "Y", "left_limit_quant": 400},
+            },
+        )
+
+    results = run_read_verification(
+        catalog,
+        cfg,
+        operation_ids=["order_export", "price_type"],
+        max_requests=5,
+        transport=httpx.MockTransport(leak_handler),
+    )
+    assert results[0].outcome == VerificationOutcome.FAILED
+    assert results[0].org_scope_confidence == OrgScopeConfidence.MULTI_ORG_LEAK_DETECTED.value
+    assert results[0].error_classification == ErrorClassification.ORG_SCOPE_MISMATCH.value
+    # Ensure leaked org IDs/codes are NEVER published in result
+    assert "999" not in json.dumps(results[0].to_dict())
+    assert "OTHER-ORG" not in json.dumps(results[0].to_dict())
+    # F18: Halted remaining ops
+    assert results[1].outcome == VerificationOutcome.SKIPPED
+
+
+def test_mock_transport_outcomes_quota_and_unknown_quota_halt_f11_f18_f20() -> None:
+    catalog = load_catalog(CANONICAL_CATALOG)
+    cfg = _make_config()
+    expected_b64 = base64.b64encode(b"syn_proxy_user:__PROXY_PLACEHOLDER__").decode("ascii")
+
     def handler(request: httpx.Request) -> httpx.Response:
-        # Ensure proxy auth placeholder was sent untouched and never leaked
-        assert request.headers["Authorization"] == "Basic __PROXY_PLACEHOLDER__"
-        assert request.headers["filial_id"] == "SYN-FILIAL"
+        assert request.headers["Authorization"] == f"Basic {expected_b64}"
+        assert request.headers["filial_id"] == "101"
         if request.url.path.endswith("price_type$export"):
+            assert request.headers["project_code"] == "trade"
             return httpx.Response(
                 200,
-                json={"count": 1, "data": [{"code": "SYN-PT"}]},
+                json={"count": "1", "data": [{"code": "SYN-PT", "name": "Synthetic Price"}]},
             )
         if request.url.path.endswith("room$export"):
             return httpx.Response(
                 200,
                 json={
                     "room": [],
-                    "limits": {"has_limit": "Y", "left_limit_quant": 15},
+                    "limits": {
+                        "has_limit": "Y",
+                        "limit_quant": "500",
+                        "object_count": "500",
+                        "day_range_limit": "30",
+                        "request_quant": "485",
+                        "left_limit_quant": "15",
+                    },
                 },
             )
-        if request.url.path.endswith("order$export"):
-            return httpx.Response(
-                200,
-                json={"error_code": 400, "message": "Authorization: Basic leak_check"},
-            )
-        return httpx.Response(403, text="External access denied")
+        return httpx.Response(403, text="Forbidden")
 
     results = run_read_verification(
         catalog,
@@ -116,39 +252,117 @@ def test_mock_transport_outcomes_and_quota_protection() -> None:
         VerificationOutcome.INCONCLUSIVE,
         VerificationOutcome.SKIPPED,
     ]
-    # room returned left_limit_quant=15 <= 20, so order_export was skipped safely
-    assert results[0].has_limits_object is False
-    assert results[1].row_count == 0
+    assert results[0].auth_outcome == AuthOutcome.AUTHENTICATED.value
+    assert results[0].field_contract_valid is True
+    assert results[0].verification_confidence == VerificationConfidence.FULL_CONTRACT.value
+    assert results[0].auth_transport_mode == "mock_transport"
+    assert (
+        results[1].verification_confidence == VerificationConfidence.INCONCLUSIVE_EMPTY_ROWS.value
+    )
     assert results[1].left_limit_quant == 15
 
+    # Unknown quota state when has_limits_object=True halts subsequent ops (F18)
+    def missing_limits_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"room": []})
 
-def test_http_200_error_and_redirect_and_sanitization() -> None:
+    halted = run_read_verification(
+        catalog,
+        cfg,
+        operation_ids=["room", "price_type"],
+        max_requests=5,
+        require_known_quota=True,
+        transport=httpx.MockTransport(missing_limits_handler),
+    )
+    assert halted[0].outcome == VerificationOutcome.INCONCLUSIVE
+    assert halted[1].outcome == VerificationOutcome.SKIPPED
+    assert "unknown_quota_state" in halted[1].notes
+
+
+def test_raw_server_error_text_omitted_and_unsafe_conditions_halt_f17_f18() -> None:
     catalog = load_catalog(CANONICAL_CATALOG)
     cfg = _make_config()
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def err_handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("order$export"):
             return httpx.Response(
                 200,
-                json={"error_code": 500, "message": "Bad Authorization: Basic secret_xyz"},
+                json={
+                    "error_code": 500,
+                    "message": "ORA-00942 secret_tenant_table Authorization: Basic secret_xyz",
+                },
             )
-        if request.url.path.endswith("balance$export"):
-            return httpx.Response(
-                302,
-                headers={"Location": "https://evil.example.com/steal"},
-            )
-        return httpx.Response(200, text="Доступ запрещен к внешнему API")
+        return httpx.Response(500, text="Internal SQL trace for secret_user@corp")
 
-    results = run_read_verification(
+    res_err = run_read_verification(
         catalog,
         cfg,
-        operation_ids=["order_export", "balance", "producer"],
-        max_requests=5,
-        transport=httpx.MockTransport(handler),
+        operation_ids=["order_export"],
+        max_requests=2,
+        transport=httpx.MockTransport(err_handler),
     )
+    dumped = json.dumps(res_err[0].to_dict())
+    assert "ORA-00942" not in dumped
+    assert "secret_tenant_table" not in dumped
+    assert "secret_xyz" not in dumped
+    assert res_err[0].error_classification == ErrorClassification.APP_ERROR_JSON.value
 
-    assert results[0].outcome == VerificationOutcome.FAILED
-    assert "secret_xyz" not in json.dumps(results[0].to_dict())
-    assert results[1].outcome == VerificationOutcome.FAILED
-    assert "Redirect" in results[1].notes
-    assert results[2].outcome == VerificationOutcome.BLOCKED
+    # Redirect halts batch (F18)
+    def redirect_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(302, headers={"Location": "https://evil.example.com/steal"})
+
+    redir_res = run_read_verification(
+        catalog,
+        cfg,
+        operation_ids=["balance", "price_type"],
+        probe_inputs={"balance": {"filial_code": "SYN-F1"}},
+        max_requests=5,
+        transport=httpx.MockTransport(redirect_handler),
+    )
+    assert redir_res[0].outcome == VerificationOutcome.FAILED
+    assert redir_res[1].outcome == VerificationOutcome.SKIPPED
+
+    # 403 halts batch and omits raw server text (F17, F18)
+    def forbidden_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, text="User alice@secret_company denied access")
+
+    forb_res = run_read_verification(
+        catalog,
+        cfg,
+        operation_ids=["producer", "price_type"],
+        max_requests=5,
+        transport=httpx.MockTransport(forbidden_handler),
+    )
+    assert forb_res[0].outcome == VerificationOutcome.BLOCKED
+    assert "alice@secret_company" not in json.dumps(forb_res[0].to_dict())
+    assert forb_res[1].outcome == VerificationOutcome.SKIPPED
+
+
+def test_cli_exit_codes_never_report_blocked_or_inconclusive_as_success_f12() -> None:
+    def _mk(outcome: VerificationOutcome) -> EndpointCheckResult:
+        return EndpointCheckResult(
+            operation_id="price_type",
+            path="/b/anor/api/v2/mkr/price_type$export",
+            api_version="v2-export",
+            project_code_used="trade",
+            outcome=outcome,
+            http_status=200,
+            latency_ms=10,
+            row_count=0,
+            has_limits_object=False,
+            left_limit_quant=None,
+            envelope_keys=[],
+            notes="test",
+        )
+
+    assert compute_exit_code([]) == 3
+    assert compute_exit_code([_mk(VerificationOutcome.BLOCKED)]) == 2
+    assert compute_exit_code([_mk(VerificationOutcome.INCONCLUSIVE)]) == 3
+    assert compute_exit_code([_mk(VerificationOutcome.SKIPPED)]) == 3
+    assert compute_exit_code([_mk(VerificationOutcome.FAILED)]) == 1
+    assert (
+        compute_exit_code([_mk(VerificationOutcome.PASSED), _mk(VerificationOutcome.BLOCKED)]) == 2
+    )
+    assert (
+        compute_exit_code([_mk(VerificationOutcome.PASSED), _mk(VerificationOutcome.FAILED)]) == 1
+    )
+    assert compute_exit_code([_mk(VerificationOutcome.PASSED)]) == 0

@@ -3,13 +3,17 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning prerelease tags.
 
-## [Unreleased] - Phase 0.2
+## [Unreleased] - Phase 0.2 / 0.2.1
 
 ### Added
-- Added Antigravity proxy credential support (`SMARTUP_AUTH_MODE=proxy` via `SMARTUP_API_AUTH`, without requiring `SMARTUP_USERNAME`/`SMARTUP_PASSWORD`) and runtime environment diagnostics in `src/smartup/auth.py`.
-- Added bounded, read-only Phase 0.2 verification harness (`src/smartup/read_verifier.py`) and CLI (`tools/verify_reads.py`) with `httpx` (`verify=True`, `follow_redirects=False`), quota-floor protection, and strict `passed`/`failed`/`blocked`/`skipped`/`inconclusive` classification.
-- Formalized contract & migration findings `F01`–`F10` in `catalog/findings.json` and `docs/en/contract-discrepancies.md`.
-- Added `54`-operation Phase 0.2 read verification matrix (`catalog/read_verification_matrix.json`), verification plan (`docs/en/phase02-verification-plan.md`), and mock-transport regression tests.
+- Remediated all `F01`–`F20` review findings and separated API discrepancies into `API-D01`–`API-D11` in `catalog/findings.json` and `docs/en/contract-discrepancies.md`.
+- Upgraded `catalog/catalog.json` and `schemas/catalog.schema.json` with hierarchical nested request/response schemas (`F07`) and schema-valid synthetic fixtures (`F08`) for all `97` official operations, plus `src/smartup/contracts.py` recursive validation (`F13`).
+- Added `src/smartup/resources.py` and `src/smartup/_data/` packaged resources for wheel-safe loading (`F06`).
+- Added `MigrationDiagnosticPolicy` (`F02`), actor-bound HMAC `ApprovalAuthority` (`F03`/`F04`), SQLite durable `ApprovalRegistry` (`F04`), and contract-bound evidence digests (`F05`) in `src/smartup/security.py` and `src/smartup/catalog.py`.
+- Added `compare_captures_semantic()` (`F10`) in `src/smartup/migration.py` and `skills/smartup-api/scripts/compare_shapes.py`.
+- Overhauled `src/smartup/read_verifier.py` and `tools/verify_reads.py` with `BOUNDED_PROBE_REGISTRY` (`F14`), org-scope leak/mismatch detection (`F15`), library-level opt-in guards (`F16`), sanitized `ErrorClassification` reporting (`F17`), unsafe-condition halts (`F18`), `doc_example` `project_code` default (`F19`), strict exit codes (`F12`), and Antigravity Basic Auth proxy support (`F20`).
+- Expanded ecosystem documentation (`skills/smartup-api/SKILL.md`, `business-workflows.md`, `integration-blueprints.md`, `README.md`, `docs/en/architecture.md`, `ROADMAP.md`) with intent routing, progressive disclosure, offline knowledge utility, and blueprints for PostgreSQL sync, price bots, inventory dashboards, sales analytics, and order management apps.
+- Reconciled live sandbox read verification results across all `54` documented reads on `https://app-api.smartup.online` in `catalog/read_verification_matrix.json` (`8` passed full contract, `32` inconclusive empty-window, `11` blocked, `3` failed).
 
 ## [0.2.0-alpha] - 2026-12-14
 

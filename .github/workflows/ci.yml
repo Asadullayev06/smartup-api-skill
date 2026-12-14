@@ -51,7 +51,15 @@ jobs:
         run: uv run python tools/secret_scan.py
 
       - name: Run offline test suite
-        run: uv run pytest -v
+        env:
+          CI: "true"
+          SMARTUP_LIVE_TESTS: "0"
+          SMARTUP_API_AUTH: ""
+          SMARTUP_USERNAME: ""
+          SMARTUP_PASSWORD: ""
+        run: uv run pytest -m "not integration" -v
 
-      - name: Validate package build
-        run: uv build
+      - name: Validate package build & installed resource loading
+        run: |
+          uv build
+          python -c "import glob, zipfile; whl = glob.glob('dist/*.whl')[0]; names = zipfile.ZipFile(whl).namelist(); assert any(n.endswith('_data/catalog.json') for n in names), names"

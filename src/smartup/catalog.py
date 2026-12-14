@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -13,12 +14,14 @@ from pydantic import ValidationError
 from smartup.models import (
     CatalogDocument,
     OperationRisk,
+    OperationSpec,
     SourceKind,
+    VerificationRecord,
     VerificationStatus,
 )
+from smartup.resources import get_packaged_resource_path
 from smartup.security import DEFAULT_BASE_URL, RETIRED_HOSTS, SecurityError, validate_api_url
 
-_DEFAULT_SCHEMA_PATH = Path(__file__).resolve().parents[2] / "schemas" / "catalog.schema.json"
 _LIVE_ENABLED_STATUSES = {
     VerificationStatus.LIVE_READ_TESTED,
     VerificationStatus.SANDBOX_WRITE_TESTED,
@@ -26,6 +29,50 @@ _LIVE_ENABLED_STATUSES = {
 }
 _LIVE_EVIDENCE_KINDS = {"live-read-test", "sandbox-write-test", "production-observed"}
 _WRITE_EVIDENCE_KINDS = {"sandbox-write-test", "production-observed"}
+
+
+def compute_operation_contract_hash(operation: OperationSpec | dict[str, Any]) -> str:
+    """Compute deterministic SHA-256 digest of an operation's API contract (F05)."""
+    spec = (
+        operation
+        if isinstance(operation, OperationSpec)
+        else OperationSpec.model_validate(operation)
+    )
+    op_dict = spec.model_dump(mode="json")
+    material = {
+        "id": op_dict["id"],
+        "path": op_dict["path"],
+        "http_method": op_dict["http_method"],
+        "api_version": op_dict["api_version"],
+        "required_authentication": op_dict["required_authentication"],
+        "request_schema": op_dict["request_schema"],
+        "response_schema": op_dict["response_schema"],
+    }
+    serialized = json.dumps(material, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return "sha256:" + hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+
+def compute_verification_evidence_hash(record: VerificationRecord | dict[str, Any]) -> str:
+    """Compute deterministic SHA-256 digest over a verification evidence record (F05)."""
+    rec = (
+        record
+        if isinstance(record, VerificationRecord)
+        else VerificationRecord.model_validate(record)
+    )
+    rec_dict = rec.model_dump(mode="json")
+    material = {
+        "kind": rec_dict["kind"],
+        "date": rec_dict["date"],
+        "environment": rec_dict["environment"],
+        "actor": rec_dict["actor"],
+        "outcome": rec_dict["outcome"],
+        "summary": rec_dict["summary"],
+        "fixture_hash": rec_dict.get("fixture_hash"),
+        "contract_hash": rec_dict.get("contract_hash"),
+        "base_url": rec_dict.get("base_url"),
+    }
+    serialized = json.dumps(material, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return "sha256:" + hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
 
 def _validate_relative_path(path: str) -> str | None:
@@ -45,15 +92,21 @@ def validate_catalog_data(
 ) -> list[str]:
     """Validate raw catalog JSON against JSON Schema, Pydantic models, and governance rules."""
     errors: list[str] = []
-    resolved_schema = schema_path or _DEFAULT_SCHEMA_PATH
-    if resolved_schema.exists():
-        schema = json.loads(resolved_schema.read_text(encoding="utf-8"))
-        validator = Draft202012Validator(schema)
-        for err in sorted(validator.iter_errors(data), key=lambda e: list(e.path)):
-            loc = ".".join(str(p) for p in err.path) or "<root>"
-            errors.append(f"schema error at {loc}: {err.message}")
-    else:
-        errors.append(f"missing schema file: {resolved_schema}")
+    try:
+        resolved_schema = schema_path or get_packaged_resource_path("catalog.schema.json")
+    except FileNotFoundError as exc:
+        errors.append(str(exc))
+        resolved_schema = None
+
+    if resolved_schema is not None:
+        if resolved_schema.exists():
+            schema = json.loads(resolved_schema.read_text(encoding="utf-8"))
+            validator = Draft202012Validator(schema)
+            for err in sorted(validator.iter_errors(data), key=lambda e: list(e.path)):
+                loc = ".".join(str(p) for p in err.path) or "<root>"
+                errors.append(f"schema error at {loc}: {err.message}")
+        else:
+            errors.append(f"missing schema file: {resolved_schema}")
 
     if not isinstance(data, dict):
         return errors or ["catalog must be a JSON object"]
@@ -117,6 +170,34 @@ def validate_catalog_data(
                 "status 'discovered' or 'unsupported')"
             )
 
+        expected_contract_hash = compute_operation_contract_hash(op)
+        for rec in op.verification_evidence:
+            if rec.contract_hash is not None and rec.contract_hash != expected_contract_hash:
+                errors.append(
+                    prefix
+                    + "verification_evidence contract_hash mismatch (stale or unbound evidence)"
+                )
+            if (
+                rec.evidence_hash is not None
+                and rec.evidence_hash != compute_verification_evidence_hash(rec)
+            ):
+                errors.append(
+                    prefix + "verification_evidence evidence_hash mismatch (tampered record)"
+                )
+
+        def _is_bound_passing_live(
+            rec: VerificationRecord,
+            kinds: set[str],
+            contract_hash: str = expected_contract_hash,
+        ) -> bool:
+            return (
+                rec.kind in kinds
+                and rec.outcome == "passed"
+                and bool(rec.fixture_hash)
+                and rec.contract_hash == contract_hash
+                and rec.evidence_hash == compute_verification_evidence_hash(rec)
+            )
+
         # Changing verification_status manually must never suffice to enable an operation.
         if op.enabled:
             if op.risk == OperationRisk.UNKNOWN:
@@ -135,12 +216,13 @@ def validate_catalog_data(
             live_records = [
                 rec
                 for rec in op.verification_evidence
-                if rec.kind in _LIVE_EVIDENCE_KINDS and rec.outcome == "passed"
+                if _is_bound_passing_live(rec, _LIVE_EVIDENCE_KINDS)
             ]
             if not live_records:
                 errors.append(
                     prefix
-                    + "enabled operation requires passing live/sandbox verification_evidence record"
+                    + "enabled operation requires passing contract-bound live/sandbox "
+                    "verification_evidence record"
                 )
             if op.risk in (OperationRisk.WRITE, OperationRisk.DESTRUCTIVE):
                 if not (op.approval_required and op.sandbox_verified and op.readback_verified):
@@ -152,33 +234,34 @@ def validate_catalog_data(
                 write_records = [
                     rec
                     for rec in op.verification_evidence
-                    if rec.kind in _WRITE_EVIDENCE_KINDS and rec.outcome == "passed"
+                    if _is_bound_passing_live(rec, _WRITE_EVIDENCE_KINDS)
                 ]
                 if not write_records:
                     errors.append(
                         prefix
-                        + "write/destructive enabled operation requires passing "
+                        + "write/destructive enabled operation requires passing contract-bound "
                         "sandbox-write-test or production-observed evidence"
                     )
 
         if op.verification_status in _LIVE_ENABLED_STATUSES:
             has_matching_record = any(
-                rec.kind in _LIVE_EVIDENCE_KINDS and rec.outcome == "passed"
+                _is_bound_passing_live(rec, _LIVE_EVIDENCE_KINDS)
                 for rec in op.verification_evidence
             )
             if not has_matching_record:
                 errors.append(
                     prefix
                     + f"verification_status '{op.verification_status.value}' requires "
-                    "passing live/sandbox evidence in verification_evidence"
+                    "passing contract-bound live/sandbox evidence in verification_evidence"
                 )
 
     return errors
 
 
-def load_catalog(path: Path) -> CatalogDocument:
-    """Load and validate a catalog file, raising ValueError if invalid."""
-    raw = json.loads(path.read_text(encoding="utf-8"))
+def load_catalog(path: Path | None = None) -> CatalogDocument:
+    """Load and validate a catalog file (or packaged catalog if path is omitted)."""
+    resolved = path if path is not None else get_packaged_resource_path("catalog.json")
+    raw = json.loads(resolved.read_text(encoding="utf-8"))
     errors = validate_catalog_data(raw)
     if errors:
         raise ValueError("Invalid catalog:\n" + "\n".join(errors))

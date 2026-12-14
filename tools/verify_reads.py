@@ -1,8 +1,14 @@
-"""CLI runner for Phase 0.2 bounded, read-only SmartUp API verification.
+"""CLI runner for Phase 0.2+ bounded, read-only SmartUp API verification.
 
-Never prints credentials or raw tenant data. Live execution requires explicit opt-in
-environment variables (SMARTUP_LIVE_TESTS=1, SMARTUP_FILIAL_ID, and SMARTUP_API_AUTH
-in proxy mode).
+Never prints credentials, raw server errors, or tenant data. Live execution requires
+explicit opt-in environment variables (SMARTUP_LIVE_TESTS=1, SMARTUP_FILIAL_ID,
+SMARTUP_API_AUTH, and SMARTUP_API_AUTH_USERNAME in proxy Basic mode).
+
+Exit codes (F12):
+- 0: At least one operation verified ('passed') with 0 'failed' and 0 'blocked'.
+- 1: One or more operations failed verification.
+- 2: Configuration/auth error or one or more operations blocked.
+- 3: Completely inconclusive or skipped run (0 passed, 0 failed, 0 blocked).
 """
 
 from __future__ import annotations
@@ -11,17 +17,38 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 from smartup.auth import AuthConfigurationError, inspect_environment, load_runtime_config
 from smartup.catalog import load_catalog
-from smartup.read_verifier import VerificationOutcome, run_read_verification
+from smartup.read_verifier import (
+    EndpointCheckResult,
+    VerificationOutcome,
+    run_read_verification,
+)
 from smartup.security import SecurityError
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG_PATH = ROOT / "catalog" / "catalog.json"
 
 
-def main() -> int:
+def compute_exit_code(results: list[EndpointCheckResult]) -> int:
+    """Compute strict CLI exit code so blocked or inconclusive runs never return 0 (F12)."""
+    if not results:
+        return 3
+    summary = {
+        outcome: sum(r.outcome == outcome for r in results) for outcome in VerificationOutcome
+    }
+    if summary[VerificationOutcome.FAILED] > 0:
+        return 1
+    if summary[VerificationOutcome.BLOCKED] > 0:
+        return 2
+    if summary[VerificationOutcome.PASSED] == 0:
+        return 3
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--check-env",
@@ -41,9 +68,9 @@ def main() -> int:
     )
     parser.add_argument(
         "--project-code-strategy",
-        choices=["path", "doc_example"],
-        default="path",
-        help="Header project_code resolution strategy (F01)",
+        choices=["doc_example", "path"],
+        default="doc_example",
+        help="Header project_code resolution strategy (default: doc_example per F19)",
     )
     parser.add_argument(
         "--max-requests",
@@ -58,12 +85,23 @@ def main() -> int:
         help="Pause automatically if limits.left_limit_quant drops to or below this floor",
     )
     parser.add_argument(
+        "--allow-unknown-quota",
+        action="store_true",
+        help="Do not halt when an operation expecting limits omits left_limit_quant",
+    )
+    parser.add_argument(
+        "--probe-inputs",
+        type=Path,
+        default=None,
+        help="Optional local JSON file (outside git) mapping operation_id -> bounded filter inputs",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         default=None,
         help="Optional local path (outside git) for sanitized JSON verification report",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.check_env or not args.run:
         diag = inspect_environment()
@@ -77,7 +115,12 @@ def main() -> int:
         print(f"Blocked: {exc}", file=sys.stderr)
         return 2
 
-    catalog = load_catalog(CATALOG_PATH)
+    probe_inputs: dict[str, dict[str, Any]] | None = None
+    if args.probe_inputs is not None:
+        probe_inputs = json.loads(args.probe_inputs.read_text(encoding="utf-8"))
+
+    catalog_path = CATALOG_PATH if CATALOG_PATH.exists() else None
+    catalog = load_catalog(catalog_path)
     results = run_read_verification(
         catalog,
         config,
@@ -85,6 +128,8 @@ def main() -> int:
         project_code_strategy=args.project_code_strategy,
         max_requests=args.max_requests,
         min_remaining_quota=args.min_remaining_quota,
+        require_known_quota=not args.allow_unknown_quota,
+        probe_inputs=probe_inputs,
     )
 
     summary = {
@@ -103,7 +148,7 @@ def main() -> int:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
-    return 0 if summary["failed"] == 0 else 1
+    return compute_exit_code(results)
 
 
 if __name__ == "__main__":

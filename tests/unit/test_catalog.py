@@ -5,7 +5,13 @@ import json
 import sys
 from pathlib import Path
 
-from smartup.catalog import load_catalog, validate_catalog_data, validate_catalog_file
+from smartup.catalog import (
+    compute_operation_contract_hash,
+    compute_verification_evidence_hash,
+    load_catalog,
+    validate_catalog_data,
+    validate_catalog_file,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 CANONICAL_CATALOG = ROOT / "catalog" / "catalog.json"
@@ -19,8 +25,8 @@ def _load_raw_catalog() -> dict:
     return json.loads(CANONICAL_CATALOG.read_text(encoding="utf-8"))
 
 
-def _passing_read_evidence() -> dict:
-    return {
+def _passing_read_evidence(op: dict) -> dict:
+    rec = {
         "kind": "live-read-test",
         "date": "2026-12-20",
         "environment": "sandbox",
@@ -28,11 +34,15 @@ def _passing_read_evidence() -> dict:
         "outcome": "passed",
         "summary": "Verified read-only parity on synthetic sandbox tenant.",
         "fixture_hash": "sha256:synthetic",
+        "contract_hash": compute_operation_contract_hash(op),
+        "base_url": "https://app-api.smartup.online",
     }
+    rec["evidence_hash"] = compute_verification_evidence_hash(rec)
+    return rec
 
 
-def _passing_write_evidence() -> dict:
-    return {
+def _passing_write_evidence(op: dict) -> dict:
+    rec = {
         "kind": "sandbox-write-test",
         "date": "2026-12-20",
         "environment": "sandbox",
@@ -40,12 +50,21 @@ def _passing_write_evidence() -> dict:
         "outcome": "passed",
         "summary": "Verified draft creation and read-back in isolated sandbox.",
         "fixture_hash": "sha256:synthetic",
+        "contract_hash": compute_operation_contract_hash(op),
+        "base_url": "https://app-api.smartup.online",
     }
+    rec["evidence_hash"] = compute_verification_evidence_hash(rec)
+    return rec
 
 
 def test_canonical_catalog_valid() -> None:
     assert validate_catalog_file(CANONICAL_CATALOG) == []
     doc = load_catalog(CANONICAL_CATALOG)
+    assert len(doc.operations) == 98
+
+
+def test_packaged_catalog_loading_without_path_f06() -> None:
+    doc = load_catalog()
     assert len(doc.operations) == 98
 
 
@@ -76,7 +95,7 @@ def test_status_only_promotion_rejected() -> None:
     assert validate_catalog_data(cat)
 
 
-def test_enabled_read_requires_live_evidence() -> None:
+def test_enabled_read_requires_contract_bound_live_evidence_f05() -> None:
     cat = _load_raw_catalog()
     read_op = next(
         op for op in cat["operations"] if op["risk"] == "read" and op["official_verified"]
@@ -86,8 +105,20 @@ def test_enabled_read_requires_live_evidence() -> None:
     read_op["enabled"] = True
     assert validate_catalog_data(cat)  # Missing verification_evidence
 
-    read_op["verification_evidence"] = [_passing_read_evidence()]
+    # Unbound evidence (without contract_hash / evidence_hash) must be rejected
+    unbound = _passing_read_evidence(read_op)
+    unbound.pop("contract_hash")
+    unbound.pop("evidence_hash")
+    read_op["verification_evidence"] = [unbound]
+    assert validate_catalog_data(cat)
+
+    # Properly bound evidence passes
+    read_op["verification_evidence"] = [_passing_read_evidence(read_op)]
     assert validate_catalog_data(cat) == []
+
+    # Mutating operation contract invalidates stale evidence
+    read_op["response_schema"]["primary_collection_key"] = "mutated_key"
+    assert any("contract_hash mismatch" in err for err in validate_catalog_data(cat))
 
 
 def test_enabled_write_requires_controls_and_sandbox_evidence() -> None:
@@ -96,7 +127,7 @@ def test_enabled_write_requires_controls_and_sandbox_evidence() -> None:
     write_op["verification_status"] = "sandbox_write_tested"
     write_op["live_verified"] = True
     write_op["enabled"] = True
-    write_op["verification_evidence"] = [_passing_write_evidence()]
+    write_op["verification_evidence"] = [_passing_write_evidence(write_op)]
     assert validate_catalog_data(cat)  # Missing sandbox_verified & readback_verified
 
     write_op["sandbox_verified"] = True
@@ -111,7 +142,7 @@ def test_unknown_risk_cannot_be_enabled() -> None:
     op["verification_status"] = "live_read_tested"
     op["live_verified"] = True
     op["enabled"] = True
-    op["verification_evidence"] = [_passing_read_evidence()]
+    op["verification_evidence"] = [_passing_read_evidence(op)]
     assert validate_catalog_data(cat)
 
 

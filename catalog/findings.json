@@ -1,73 +1,255 @@
 {
-  "schema_version": 1,
-  "phase": "0.2",
+  "schema_version": 2,
+  "phase": "0.2.1",
   "updated_date": "2026-12-14",
   "findings": [
     {
       "id": "F01",
+      "title": "Functional live integration tests",
+      "severity": "high",
+      "scope": "tests/integration/test_live_opt_in.py, .github/workflows/ci.yml",
+      "description": "Live integration test previously passed on blocked/inconclusive outcomes and lacked functional auth, envelope, and field-level checks; offline CI needed explicit isolation even when credentials exist in environment.",
+      "resolution_status": "resolved",
+      "mitigation": "Added pyproject default '-m not integration', CI env sanitization, and functional assertions in test_live_opt_in.py failing loudly on blocked/failed/inconclusive probes."
+    },
+    {
+      "id": "F02",
+      "title": "Separate legacy-host migration diagnostic policy",
+      "severity": "high",
+      "scope": "src/smartup/security.py",
+      "description": "Legacy hosts (api.smartup.online, smartup.online) were unconditionally rejected in validate_api_url without an explicit, strictly gated read-only diagnostic policy for pre-cutoff migration checks.",
+      "resolution_status": "resolved",
+      "mitigation": "Added MigrationDiagnosticPolicy (opt-in only, read-only, pre-cutoff 2026-12-19, authenticated legacy reads disabled by default) separate from validate_api_url()."
+    },
+    {
+      "id": "F03",
+      "title": "Approval actor binding",
+      "severity": "critical",
+      "scope": "src/smartup/security.py",
+      "description": "WriteApprovalToken carried an actor field that ApprovalRegistry.verify_and_consume and assert_operation_allowed never verified.",
+      "resolution_status": "resolved",
+      "mitigation": "verify_and_consume and assert_operation_allowed now require explicit non-empty actor and enforce token.actor == actor."
+    },
+    {
+      "id": "F04",
+      "title": "Trusted approval issuance and durable replay protection",
+      "severity": "critical",
+      "scope": "src/smartup/security.py",
+      "description": "WriteApprovalToken could be constructed without a trusted signature, and ApprovalRegistry only tracked consumed IDs in volatile in-memory state.",
+      "resolution_status": "resolved",
+      "mitigation": "Added ApprovalAuthority (HMAC-SHA256 issuance/verification) and optional SQLite-backed durable ApprovalRegistry replay protection surviving process restarts."
+    },
+    {
+      "id": "F05",
+      "title": "Verification evidence integrity and contract binding",
+      "severity": "high",
+      "scope": "src/smartup/models.py, src/smartup/catalog.py",
+      "description": "VerificationRecord lacked cryptographic binding to operation contract_hash and record evidence_hash, allowing stale or manually crafted records to satisfy catalog validation.",
+      "resolution_status": "resolved",
+      "mitigation": "Added compute_operation_contract_hash(), compute_verification_evidence_hash(), and catalog.py checks rejecting unbound, stale, or tampered evidence."
+    },
+    {
+      "id": "F06",
+      "title": "Installed package resource loading",
+      "severity": "high",
+      "scope": "src/smartup/resources.py, src/smartup/catalog.py, pyproject.toml",
+      "description": "Default schema loading used Path(__file__).parents[2]/schemas which failed when installed from a wheel outside the repository checkout.",
+      "resolution_status": "resolved",
+      "mitigation": "Added src/smartup/_data/ packaged data files, importlib.resources loader in resources.py, sync verification, and wheel installation tests."
+    },
+    {
+      "id": "F07",
+      "title": "Hierarchical API contracts",
+      "severity": "high",
+      "scope": "src/smartup/models.py, schemas/catalog.schema.json, catalog/catalog.json",
+      "description": "Request and response FieldSummary definitions were flat lists, failing to capture nested objects, array item schemas, enums, formats, precision, and nullability.",
+      "resolution_status": "resolved",
+      "mitigation": "Extended FieldSummary and catalog.schema.json with recursive children/items, nullable, enum, format, precision, and constraints across all 97 official operations."
+    },
+    {
+      "id": "F08",
+      "title": "Schema-valid synthetic fixtures",
+      "severity": "medium",
+      "scope": "catalog/catalog.json, src/smartup/contracts.py, examples/synthetic/",
+      "description": "Synthetic request/response examples in catalog.json contained type mismatches and placeholder shapes rather than validating against operation schemas.",
+      "resolution_status": "resolved",
+      "mitigation": "Rebuilt synthetic_request_example and synthetic_response_example for all 97 official operations and validated all catalog and file fixtures via contracts.py."
+    },
+    {
+      "id": "F09",
+      "title": "Complete SmartUp ecosystem scope",
+      "severity": "medium",
+      "scope": "skills/smartup-api/, README.md, docs/en/architecture.md, ROADMAP.md",
+      "description": "Skill and project docs focused narrowly on Phase 0.1/0.2 verification rather than all 7 ecosystem missions, intent routing, and integration blueprints.",
+      "resolution_status": "resolved",
+      "mitigation": "Expanded SKILL.md, README.md, architecture.md, ROADMAP.md, and skill references with intent routing, blueprints, and knowledge-only guidance."
+    },
+    {
+      "id": "F10",
+      "title": "Semantic migration data comparison",
+      "severity": "medium",
+      "scope": "src/smartup/migration.py, skills/smartup-api/scripts/compare_shapes.py",
+      "description": "Migration capture comparison only checked row count and JSON structural shape, missing key-aligned record mismatches, numeric Decimal equivalence, and field-level semantic diffs.",
+      "resolution_status": "resolved",
+      "mitigation": "Added compare_captures_semantic() and upgraded compare_shapes.py with unique business-key alignment, Decimal/date normalization, and sanitized field-path diffs."
+    },
+    {
+      "id": "F11",
+      "title": "Live smoke test must not pass on blocked auth",
+      "severity": "critical",
+      "scope": "src/smartup/read_verifier.py, tests/integration/test_live_opt_in.py",
+      "description": "Live smoke test allowed VerificationOutcome.BLOCKED and INCONCLUSIVE as passing assertions and lacked separate auth/contract/scope/confidence status.",
+      "resolution_status": "resolved",
+      "mitigation": "Separated auth_outcome, envelope_valid, field_contract_valid, org_scope_confidence, and verification_confidence; live test fails on blocked/failed/inconclusive."
+    },
+    {
+      "id": "F12",
+      "title": "CLI exit codes on blocked or inconclusive runs",
+      "severity": "high",
+      "scope": "tools/verify_reads.py",
+      "description": "verify_reads.py returned exit code 0 whenever summary['failed'] == 0, treating 100% blocked or inconclusive runs as CLI success.",
+      "resolution_status": "resolved",
+      "mitigation": "Added compute_exit_code(): 0 only when passed > 0 with 0 failed and 0 blocked; 1 on failed; 2 on blocked; 3 on completely inconclusive/skipped."
+    },
+    {
+      "id": "F13",
+      "title": "Field-level response row contract validation",
+      "severity": "high",
+      "scope": "src/smartup/contracts.py, src/smartup/read_verifier.py",
+      "description": "classify_read_response marked any non-empty array as PASSED without checking row types, required fields, nested objects, enums, or date formats.",
+      "resolution_status": "resolved",
+      "mitigation": "Integrated validate_response_contract() into classify_read_response() to validate rows recursively against hierarchical contracts."
+    },
+    {
+      "id": "F14",
+      "title": "Endpoint-specific bounded probe definitions",
+      "severity": "critical",
+      "scope": "src/smartup/read_verifier.py",
+      "description": "Generic payload generation silently fell back to empty {} bodies on endpoints lacking modified_on or limit/offset, risking unbounded full exports.",
+      "resolution_status": "resolved",
+      "mitigation": "Replaced generic fallback with explicit BOUNDED_PROBE_REGISTRY for all 54 reads; operations lacking safe bounds raise ProbeBlockedError and are blocked pre-transport."
+    },
+    {
+      "id": "F15",
+      "title": "Organizational routing and scope verification",
+      "severity": "high",
+      "scope": "src/smartup/read_verifier.py, src/smartup/auth.py",
+      "description": "Sending a filial_id header alone was treated as isolation proof without inspecting response rows for multi-org leaks or org mismatches.",
+      "resolution_status": "resolved",
+      "mitigation": "Added _assess_org_scope() detecting multi_org_leak_detected and org_mismatch in memory without leaking raw org identifiers."
+    },
+    {
+      "id": "F16",
+      "title": "Library-level live opt-in and environment guards",
+      "severity": "critical",
+      "scope": "src/smartup/auth.py, src/smartup/read_verifier.py",
+      "description": "SmartUpRuntimeConfig had no __post_init__ checks and run_read_verification did not enforce live_tests_enabled or sandbox environment, allowing direct-construction bypasses.",
+      "resolution_status": "resolved",
+      "mitigation": "Enforced all URL, sandbox, allow_writes=False, filial_id, and live_tests_enabled invariants in SmartUpRuntimeConfig.__post_init__ and run_read_verification()."
+    },
+    {
+      "id": "F17",
+      "title": "Remove raw server error text from publishable reports",
+      "severity": "high",
+      "scope": "src/smartup/read_verifier.py",
+      "description": "EndpointCheckResult.notes previously included truncated raw HTTP error bodies, application messages, and exception strings.",
+      "resolution_status": "resolved",
+      "mitigation": "Replaced raw error snippets with structured ErrorClassification codes and identifier-free structural metadata only."
+    },
+    {
+      "id": "F18",
+      "title": "Halt verification on unsafe runtime conditions",
+      "severity": "high",
+      "scope": "src/smartup/read_verifier.py",
+      "description": "Run loop only paused on HTTP 401 and low left_limit_quant, continuing across 403, redirects, org mismatches, unknown quota, 429, 5xx, and transport errors.",
+      "resolution_status": "resolved",
+      "mitigation": "Added _should_halt_run() halting remaining probes cleanly as SKIPPED on 401, 403, access denials, 3xx, org mismatches, 429, low/unknown quota, 5xx, and transport errors."
+    },
+    {
+      "id": "F19",
+      "title": "Prefer documented project_code header values",
+      "severity": "medium",
+      "scope": "src/smartup/read_verifier.py, tools/verify_reads.py",
+      "description": "Default project_code strategy used URL path segment ('path') instead of documented endpoint header examples ('doc_example').",
+      "resolution_status": "resolved",
+      "mitigation": "Changed default project_code_strategy to 'doc_example' across resolve_project_code, run_read_verification, and verify_reads.py."
+    },
+    {
+      "id": "F20",
+      "title": "Verify actual Antigravity proxy Basic Auth behavior",
+      "severity": "high",
+      "scope": "src/smartup/auth.py, src/smartup/read_verifier.py, tests/integration/test_live_opt_in.py",
+      "description": "Proxy mode ignored SMARTUP_API_AUTH_USERNAME and MockTransport results were not distinguished from real Antigravity proxy Basic Auth.",
+      "resolution_status": "resolved",
+      "mitigation": "Updated AuthMode.PROXY to encode Basic base64(SMARTUP_API_AUTH_USERNAME:SMARTUP_API_AUTH) and tracked auth_transport_mode explicitly."
+    }
+  ],
+  "api_discrepancies": [
+    {
+      "id": "API-D01",
       "title": "project_code header vs URL path segment mismatch",
       "severity": "high",
       "affected_endpoints_count": 73,
       "description": "Official guide pages require project_code to match the segment after /b/ (e.g., anor vs trade), whereas 73 endpoint documentation examples list project_code=trade on /b/anor/... paths.",
       "resolution_status": "mitigated_in_harness_pending_live_probe",
-      "mitigation": "Added resolve_project_code(strategy='path'|'doc_example') in src/smartup/read_verifier.py and --project-code-strategy probe option in tools/verify_reads.py."
+      "mitigation": "Defaulted to documented project_code ('doc_example') while preserving explicit 'path' diagnostic comparison."
     },
     {
-      "id": "F02",
+      "id": "API-D02",
       "title": "price_type$export response envelope discrepancy",
       "severity": "medium",
       "affected_endpoints_count": 1,
       "description": "Third-party implementations expected {price_type[]}, while official docs (21.09.2026) specify {count, data} with no limits object.",
       "resolution_status": "resolved_in_catalog_and_tests",
-      "mitigation": "Corrected primary_collection_key to 'data', has_limits_object to false, and added regression contract tests."
+      "mitigation": "Corrected primary_collection_key to 'data', has_limits_object to false, and added hierarchical contract tests."
     },
     {
-      "id": "F03",
+      "id": "API-D03",
       "title": "product_price$export envelope exception on /api/v2/ path",
       "severity": "medium",
       "affected_endpoints_count": 1,
       "description": "Despite residing under /b/anor/api/v2/mkf/, product_price$export returns {inventory[]} without data/meta or limits.",
       "resolution_status": "resolved_in_catalog_and_tests",
-      "mitigation": "Cataloged primary_collection_key='inventory', has_limits_object=false, and added regression tests."
+      "mitigation": "Cataloged primary_collection_key='inventory', has_limits_object=false, and added hierarchical contract tests."
     },
     {
-      "id": "F04",
+      "id": "API-D04",
       "title": "Non-uniform presence of top-level limits object",
       "severity": "medium",
       "affected_endpoints_count": 17,
       "description": "17 documented endpoints omit the top-level limits object (9 API v2 $list, 3 API v2 :export, marking_code$export, equipment_balance$export_data, price_type$export, product_price$export, visit:aggregated_export).",
       "resolution_status": "resolved_in_catalog_and_verifier",
-      "mitigation": "Response verifier treats limits as optional per operation metadata and tracks left_limit_quant when present."
+      "mitigation": "Response verifier tracks has_limits_object per operation metadata and halts if an endpoint expecting limits omits left_limit_quant."
     },
     {
-      "id": "F05",
+      "id": "API-D05",
       "title": "Silent 30-day default export window on selected exports",
       "severity": "high",
       "affected_endpoints_count": 5,
       "description": "order$export, purchase$export, extra_cost$export, equipment_movement$export, and equipment_request$export silently restrict modified_on to 30 days when identifying filters are omitted.",
       "resolution_status": "resolved_in_verifier_and_docs",
-      "mitigation": "build_bounded_read_payload always supplies explicit bounded date filters and documents affected vs exempt exports."
+      "mitigation": "BOUNDED_PROBE_REGISTRY supplies explicit 1-day bounded date filters and blocks missing required bounds."
     },
     {
-      "id": "F06",
+      "id": "API-D06",
       "title": "Head-organization sessions silently ignore external_id/_id filters",
       "severity": "high",
       "affected_endpoints_count": 12,
       "description": "Classic exports called with head-organization credentials may ignore single-document ID filters and return multi-branch dumps without error.",
-      "resolution_status": "mitigated_by_branch_isolation_pending_live_check",
-      "mitigation": "Runtime config mandates explicit SMARTUP_FILIAL_ID and warns against branchless head-session queries."
+      "resolution_status": "mitigated_by_branch_isolation_and_scope_check",
+      "mitigation": "Runtime config mandates explicit SMARTUP_FILIAL_ID and verifier inspects response rows for multi-org leaks."
     },
     {
-      "id": "F07",
+      "id": "API-D07",
       "title": "External-access flag exemptions and blocked login lists",
       "severity": "medium",
       "affected_endpoints_count": 15,
       "description": "13 endpoints skip the external-access user flag check, while mr/inventory and mkf/product_price block fixed login lists even when flagged.",
       "resolution_status": "resolved_in_catalog_and_verifier",
-      "mitigation": "Documented per-endpoint flag behavior; verifier classifies 401/403 or access refusals as 'blocked'."
+      "mitigation": "Documented per-endpoint flag behavior; verifier classifies 401/403 or access refusals as 'blocked' and halts safely."
     },
     {
-      "id": "F08",
+      "id": "API-D08",
       "title": "Date format outliers and raw date fields",
       "severity": "medium",
       "affected_endpoints_count": 6,
@@ -76,22 +258,31 @@
       "mitigation": "build_bounded_read_payload emits endpoint-specific date formats in configured SMARTUP_TIMEZONE."
     },
     {
-      "id": "F09",
+      "id": "API-D09",
       "title": "HTTP-200 application errors and Skip-mode count mismatches",
       "severity": "high",
       "affected_endpoints_count": 97,
       "description": "Business errors can arrive with HTTP 200 (JSON error_code/error/errors[] or plain text), and Skip duplicate mode omits rows from both successes[] and errors[].",
       "resolution_status": "resolved_in_verifier_and_tests",
-      "mitigation": "classify_read_response rejects HTTP-200 error payloads and never marks empty collections as passed."
+      "mitigation": "classify_read_response rejects HTTP-200 error payloads and classifies 0-row responses as inconclusive."
     },
     {
-      "id": "F10",
+      "id": "API-D10",
       "title": "Legacy host retirement and HTTP-to-HTTPS redirect credential hazard",
       "severity": "critical",
       "affected_endpoints_count": 97,
       "description": "api.smartup.online is NXDOMAIN, smartup.online retires 2026-12-19, and plain http://app-api.smartup.online emits 302 to https:// which can leak Basic Auth if followed from HTTP.",
       "resolution_status": "resolved_in_security_and_auth",
-      "mitigation": "Enforced HTTPS-only allowlist, follow_redirects=False, retired-host blocking, and Antigravity proxy auth support."
+      "mitigation": "Enforced HTTPS-only allowlist, follow_redirects=False, separate MigrationDiagnosticPolicy, and Antigravity proxy Basic Auth support."
+    },
+    {
+      "id": "API-D11",
+      "title": "Oracle/Biruni numeric-string serialization and empty-string unlimited limits",
+      "severity": "high",
+      "affected_endpoints_count": 97,
+      "description": "Live probes on app-api.smartup.online revealed that documented 'number' fields (limits.* counters, price_type/equipment_balance count, and v2 $list *_id identifiers) are serialized as JSON numeric strings, and unlimited endpoints (limits.has_limit='N', e.g. tvt merchandising) return empty strings '' for quota fields.",
+      "resolution_status": "resolved_in_catalog_and_verifier",
+      "mitigation": "Added numeric_string contract type (allowing empty strings when nullable=True), updated limits/v2-$list/count schemas, and handled has_limit='N' cleanly in quota checks."
     }
   ]
 }

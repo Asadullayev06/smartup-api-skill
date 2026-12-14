@@ -117,6 +117,15 @@
         },
         "fixture_hash": {
           "type": ["string", "null"]
+        },
+        "contract_hash": {
+          "type": ["string", "null"]
+        },
+        "evidence_hash": {
+          "type": ["string", "null"]
+        },
+        "base_url": {
+          "type": ["string", "null"]
         }
       }
     },
@@ -136,6 +145,32 @@
         "required": {
           "type": "string",
           "enum": ["required", "optional", "conditional", "unknown"]
+        },
+        "nullable": {
+          "type": ["boolean", "null"]
+        },
+        "enum": {
+          "type": ["array", "null"],
+          "items": { "type": "string" }
+        },
+        "format": {
+          "type": ["string", "null"]
+        },
+        "precision": {
+          "type": ["string", "null"]
+        },
+        "constraints": {
+          "type": ["string", "null"]
+        },
+        "children": {
+          "type": ["array", "null"],
+          "items": { "$ref": "#/$defs/fieldSummary" }
+        },
+        "items": {
+          "anyOf": [
+            { "$ref": "#/$defs/fieldSummary" },
+            { "type": "null" }
+          ]
         },
         "notes": {
           "type": ["string", "null"]

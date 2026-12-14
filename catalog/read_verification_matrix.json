@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
-  "phase": "0.2",
+  "phase": "0.2.1",
   "checked_date": "2026-12-14",
   "base_url": "https://app-api.smartup.online",
   "total_read_operations": 54,
   "summary": {
-    "passed": 0,
-    "failed": 0,
-    "blocked": 54,
+    "passed": 8,
+    "failed": 3,
+    "blocked": 11,
     "skipped": 0,
-    "inconclusive": 0
+    "inconclusive": 32
   },
   "operations": [
     {
@@ -26,9 +26,17 @@
       "has_limits_object": true,
       "pagination_mode": "default-30-day-window",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "marking_code_export",
@@ -46,7 +54,15 @@
       "external_access_flag_required": false,
       "status": "blocked",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Blocked before transport: safe bounded request parameters unavailable",
+      "auth_outcome": "not_executed",
+      "http_status": null,
+      "error_classification": "probe_blocked",
+      "envelope_valid": null,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "blocked",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "return_export",
@@ -62,9 +78,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "visit_export",
@@ -80,9 +104,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "visit_aggregated_export",
@@ -98,9 +130,17 @@
       "has_limits_object": false,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "failed",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Unexpected HTTP 500 (http_server_error); raw body omitted",
+      "auth_outcome": "authenticated",
+      "http_status": 500,
+      "error_classification": "http_server_error",
+      "envelope_valid": null,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "failed",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "cross_organizational_movement_export",
@@ -116,9 +156,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "internal_movement_export",
@@ -134,9 +182,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "stocktaking_export",
@@ -152,9 +208,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": false,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "write_off_export",
@@ -170,9 +234,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "return_to_suppliers_export",
@@ -188,9 +260,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "receipts_to_warehouse_export",
@@ -206,9 +286,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "purchase_export",
@@ -224,9 +312,17 @@
       "has_limits_object": true,
       "pagination_mode": "default-30-day-window",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "extra_cost_export",
@@ -244,7 +340,15 @@
       "external_access_flag_required": true,
       "status": "blocked",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Blocked before transport: safe bounded request parameters unavailable",
+      "auth_outcome": "not_executed",
+      "http_status": null,
+      "error_classification": "probe_blocked",
+      "envelope_valid": null,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "blocked",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "warehouse_export",
@@ -260,9 +364,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "cashin",
@@ -278,9 +390,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "failed",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Transport failure (ReadTimeout); details omitted",
+      "auth_outcome": "unknown",
+      "http_status": null,
+      "error_classification": "transport_error",
+      "envelope_valid": null,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "failed",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "cash_operations_export",
@@ -296,9 +416,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "bank_statements_export",
@@ -314,9 +442,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": false,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "equipment_movement_export",
@@ -332,9 +468,17 @@
       "has_limits_object": true,
       "pagination_mode": "default-30-day-window",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "equipment_request_export",
@@ -350,9 +494,17 @@
       "has_limits_object": true,
       "pagination_mode": "default-30-day-window",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "equipment_balance_export",
@@ -368,9 +520,17 @@
       "has_limits_object": false,
       "pagination_mode": "offset-limit",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "logistics",
@@ -386,9 +546,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "inventory",
@@ -404,9 +572,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "product_price",
@@ -424,7 +600,15 @@
       "external_access_flag_required": true,
       "status": "blocked",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Blocked before transport: safe bounded request parameters unavailable",
+      "auth_outcome": "not_executed",
+      "http_status": null,
+      "error_classification": "probe_blocked",
+      "envelope_valid": null,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "blocked",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "price_type",
@@ -440,9 +624,17 @@
       "has_limits_object": false,
       "pagination_mode": "offset-limit",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "passed",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Authenticated response, envelope, and hierarchical row contract verified",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": true,
+      "org_scope_confidence": "header_only_unverified",
+      "verification_confidence": "full_contract",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "service_export",
@@ -458,9 +650,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "product_group",
@@ -476,9 +676,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "producer",
@@ -494,9 +702,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "legal_person",
@@ -512,9 +728,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "natural_person",
@@ -530,9 +754,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "persons_group_export",
@@ -548,9 +780,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "room",
@@ -566,9 +806,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "robot_export",
@@ -584,9 +832,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "contract",
@@ -602,9 +858,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "return_reason_export",
@@ -622,7 +886,15 @@
       "external_access_flag_required": false,
       "status": "blocked",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "External API access or endpoint permission denied (HTTP 403)",
+      "auth_outcome": "forbidden",
+      "http_status": 403,
+      "error_classification": "auth_forbidden",
+      "envelope_valid": null,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "blocked",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "displays_export",
@@ -638,9 +910,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "planned_visits_export",
@@ -656,9 +936,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "planograms_export",
@@ -674,9 +962,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "price_tags_export",
@@ -692,9 +988,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "shelf_shares_export",
@@ -710,9 +1014,17 @@
       "has_limits_object": true,
       "pagination_mode": "none",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "inconclusive",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Auth succeeded and envelope matched, but 0 rows returned; row schema unconfirmed",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "inconclusive_empty_rows",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "balance",
@@ -730,7 +1042,15 @@
       "external_access_flag_required": true,
       "status": "blocked",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Blocked before transport: safe bounded request parameters unavailable",
+      "auth_outcome": "not_executed",
+      "http_status": null,
+      "error_classification": "probe_blocked",
+      "envelope_valid": null,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "blocked",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "inventory_balance_export_by_currency",
@@ -748,7 +1068,15 @@
       "external_access_flag_required": false,
       "status": "blocked",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Blocked before transport: safe bounded request parameters unavailable",
+      "auth_outcome": "not_executed",
+      "http_status": null,
+      "error_classification": "probe_blocked",
+      "envelope_valid": null,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "blocked",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "v2_order_list",
@@ -764,9 +1092,17 @@
       "has_limits_object": false,
       "pagination_mode": "cursor-headers",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "failed",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Organizational scope check failed (org_mismatch)",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "org_scope_mismatch",
+      "envelope_valid": true,
+      "field_contract_valid": false,
+      "org_scope_confidence": "org_mismatch",
+      "verification_confidence": "failed",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "v2_order_products_list",
@@ -784,7 +1120,15 @@
       "external_access_flag_required": true,
       "status": "blocked",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Blocked before transport: safe bounded request parameters unavailable",
+      "auth_outcome": "not_executed",
+      "http_status": null,
+      "error_classification": "probe_blocked",
+      "envelope_valid": null,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "blocked",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "v2_inventory_list",
@@ -800,9 +1144,17 @@
       "has_limits_object": false,
       "pagination_mode": "cursor-headers",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "passed",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Authenticated response, envelope, and hierarchical row contract verified",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": true,
+      "org_scope_confidence": "header_only_unverified",
+      "verification_confidence": "full_contract",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "v2_legal_person_list",
@@ -818,9 +1170,17 @@
       "has_limits_object": false,
       "pagination_mode": "cursor-headers",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "passed",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Authenticated response, envelope, and hierarchical row contract verified",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": true,
+      "org_scope_confidence": "header_only_unverified",
+      "verification_confidence": "full_contract",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "v2_natural_person_list",
@@ -836,9 +1196,17 @@
       "has_limits_object": false,
       "pagination_mode": "cursor-headers",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "passed",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Authenticated response, envelope, and hierarchical row contract verified",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": true,
+      "org_scope_confidence": "header_only_unverified",
+      "verification_confidence": "full_contract",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "v2_person_group_list",
@@ -854,9 +1222,17 @@
       "has_limits_object": false,
       "pagination_mode": "cursor-headers",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "passed",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Authenticated response, envelope, and hierarchical row contract verified",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": true,
+      "org_scope_confidence": "header_only_unverified",
+      "verification_confidence": "full_contract",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "v2_person_type_list",
@@ -872,9 +1248,17 @@
       "has_limits_object": false,
       "pagination_mode": "cursor-headers",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "passed",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Authenticated response, envelope, and hierarchical row contract verified",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": true,
+      "org_scope_confidence": "header_only_unverified",
+      "verification_confidence": "full_contract",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "v2_product_group_list",
@@ -890,9 +1274,17 @@
       "has_limits_object": false,
       "pagination_mode": "cursor-headers",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "passed",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Authenticated response, envelope, and hierarchical row contract verified",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": true,
+      "org_scope_confidence": "header_only_unverified",
+      "verification_confidence": "full_contract",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "v2_product_type_list",
@@ -908,9 +1300,17 @@
       "has_limits_object": false,
       "pagination_mode": "cursor-headers",
       "external_access_flag_required": true,
-      "status": "blocked",
+      "status": "passed",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Authenticated response, envelope, and hierarchical row contract verified",
+      "auth_outcome": "authenticated",
+      "http_status": 200,
+      "error_classification": "none",
+      "envelope_valid": true,
+      "field_contract_valid": true,
+      "org_scope_confidence": "header_only_unverified",
+      "verification_confidence": "full_contract",
+      "project_code_used": "trade"
     },
     {
       "operation_id": "v2_action_export",
@@ -928,7 +1328,15 @@
       "external_access_flag_required": true,
       "status": "blocked",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Authentication failed or credentials rejected (HTTP 401)",
+      "auth_outcome": "unauthenticated",
+      "http_status": 401,
+      "error_classification": "auth_unauthenticated",
+      "envelope_valid": null,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "blocked",
+      "project_code_used": "anor"
     },
     {
       "operation_id": "v2_reconciliation_act_export",
@@ -946,7 +1354,15 @@
       "external_access_flag_required": true,
       "status": "blocked",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Blocked before transport: safe bounded request parameters unavailable",
+      "auth_outcome": "not_executed",
+      "http_status": null,
+      "error_classification": "probe_blocked",
+      "envelope_valid": null,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "blocked",
+      "project_code_used": "anor"
     },
     {
       "operation_id": "v2_inventory_balance_export",
@@ -964,7 +1380,15 @@
       "external_access_flag_required": true,
       "status": "blocked",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "Blocked before transport: safe bounded request parameters unavailable",
+      "auth_outcome": "not_executed",
+      "http_status": null,
+      "error_classification": "probe_blocked",
+      "envelope_valid": null,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "blocked",
+      "project_code_used": "anor"
     },
     {
       "operation_id": "v2_order_v3_export",
@@ -982,7 +1406,15 @@
       "external_access_flag_required": true,
       "status": "blocked",
       "last_checked": "2026-12-14",
-      "notes": "Blocked in current session: SMARTUP_API_AUTH, SMARTUP_FILIAL_ID, and SMARTUP_LIVE_TESTS are unset."
+      "notes": "External API access or endpoint permission denied (HTTP 403)",
+      "auth_outcome": "forbidden",
+      "http_status": 403,
+      "error_classification": "auth_forbidden",
+      "envelope_valid": null,
+      "field_contract_valid": null,
+      "org_scope_confidence": "unknown",
+      "verification_confidence": "blocked",
+      "project_code_used": "trade"
     }
   ]
 }

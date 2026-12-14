@@ -50,7 +50,7 @@ packages = ["src/smartup"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = "-q"
+addopts = "-q -m 'not integration'"
 markers = [
   "integration: opt-in live or sandbox tests requiring explicit authorization",
 ]

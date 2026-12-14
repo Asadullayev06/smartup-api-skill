@@ -77,16 +77,26 @@ class VerificationRecord(BaseModel):
     outcome: str = Field(pattern=r"^(passed|failed|partial)$")
     summary: str = Field(min_length=1)
     fixture_hash: str | None = None
+    contract_hash: str | None = None
+    evidence_hash: str | None = None
+    base_url: str | None = None
 
 
 class FieldSummary(BaseModel):
-    """Compact schema summary for a request or response parameter."""
+    """Hierarchical schema summary for a request or response parameter (F07)."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1)
     type: str = Field(min_length=1)
     required: str = Field(pattern=r"^(required|optional|conditional|unknown)$")
+    nullable: bool | None = None
+    enum: list[str] | None = None
+    format: str | None = None
+    precision: str | None = None
+    constraints: str | None = None
+    children: list[FieldSummary] | None = None
+    items: FieldSummary | None = None
     notes: str | None = None
 
 

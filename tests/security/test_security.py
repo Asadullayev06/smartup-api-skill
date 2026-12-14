@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import base64
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from smartup.catalog import load_catalog
+from smartup.models import OperationRisk
 from smartup.security import (
+    ApprovalAuthority,
     ApprovalRegistry,
+    MigrationDiagnosticPolicy,
     SecurityError,
     WriteApprovalToken,
     assert_operation_allowed,
@@ -45,6 +48,50 @@ def test_host_allowlist_and_retired_rejection() -> None:
         )
         == "https://erp.example.uz"
     )
+
+
+def test_separate_legacy_host_migration_diagnostic_policy_f02() -> None:
+    # Default policy rejects legacy diagnostics completely
+    default_policy = MigrationDiagnosticPolicy()
+    with pytest.raises(SecurityError, match="disabled by default"):
+        default_policy.validate_legacy_target(
+            "https://smartup.online",
+            today=date(2026, 12, 14),
+        )
+
+    # Opted-in diagnostic policy allows unauthenticated pre-cutoff read checks only
+    diag_policy = MigrationDiagnosticPolicy(allow_legacy_diagnostics=True)
+    assert (
+        diag_policy.validate_legacy_target(
+            "https://smartup.online",
+            operation_risk=OperationRisk.READ,
+            with_credentials=False,
+            today=date(2026, 12, 14),
+        )
+        == "https://smartup.online"
+    )
+
+    # Rejects writes, authenticated legacy requests by default, and post-cutoff dates
+    with pytest.raises(SecurityError, match="read-only"):
+        diag_policy.validate_legacy_target(
+            "https://smartup.online",
+            operation_risk=OperationRisk.WRITE,
+            today=date(2026, 12, 14),
+        )
+    with pytest.raises(SecurityError, match="Authenticated legacy-host"):
+        diag_policy.validate_legacy_target(
+            "https://smartup.online",
+            with_credentials=True,
+            today=date(2026, 12, 14),
+        )
+    with pytest.raises(SecurityError, match="expired"):
+        diag_policy.validate_legacy_target(
+            "https://smartup.online",
+            today=date(2026, 12, 20),
+        )
+    # Normal validate_api_url still blocks legacy hosts unconditionally
+    with pytest.raises(SecurityError):
+        validate_api_url("https://smartup.online")
 
 
 def test_redirect_security() -> None:
@@ -100,10 +147,9 @@ def test_unverified_operations_refused_in_phase01() -> None:
             assert_operation_allowed(op, tenant="syn-org", filial_code="SYN-01")
 
 
-def test_write_approval_token_lifecycle_and_tamper_resistance() -> None:
+def test_write_approval_token_actor_signature_and_durable_replay_f03_f04(tmp_path: Path) -> None:
     doc = load_catalog(CANONICAL_CATALOG)
     order_import = next(op for op in doc.operations if op.id == "order_import")
-    # Simulate a sandbox-verified write op in memory to test approval binding
     verified_write = order_import.model_copy(
         update={
             "enabled": True,
@@ -115,18 +161,20 @@ def test_write_approval_token_lifecycle_and_tamper_resistance() -> None:
     )
     payload = {"order": [{"external_id": "SYN-1", "filial_code": "SYN-F1"}]}
     now = datetime(2026, 12, 14, 10, 0, tzinfo=UTC)
-    token = WriteApprovalToken(
+    authority = ApprovalAuthority("smartup-ci-authority", b"synthetic-signing-key-32-bytes!!")
+    token = authority.issue_token(
         token_id="tok-1",
         operation_id="order_import",
-        payload_hash=canonical_payload_hash(payload),
+        payload=payload,
         tenant="syn-tenant",
         filial_code="SYN-F1",
         environment="sandbox",
         actor="reviewer-1",
-        expires_at=now + timedelta(minutes=5),
+        ttl_seconds=300,
+        now=now,
     )
 
-    # Read-only default blocks writes even with token
+    # Read-only default blocks writes even with signed token
     with pytest.raises(SecurityError, match="read-only default"):
         assert_operation_allowed(
             verified_write,
@@ -134,9 +182,56 @@ def test_write_approval_token_lifecycle_and_tamper_resistance() -> None:
             environment="sandbox",
             approval_token=token,
             approval_registry=ApprovalRegistry(),
+            approval_authority=authority,
             payload=payload,
             tenant="syn-tenant",
             filial_code="SYN-F1",
+            actor="reviewer-1",
+            now=now,
+        )
+
+    # F04: Forged unsigned token rejected
+    forged = WriteApprovalToken(
+        token_id="tok-forged",
+        operation_id="order_import",
+        payload_hash=canonical_payload_hash(payload),
+        tenant="syn-tenant",
+        filial_code="SYN-F1",
+        environment="sandbox",
+        actor="reviewer-1",
+        issued_at=now,
+        expires_at=now + timedelta(minutes=5),
+        issuer="smartup-ci-authority",
+        signature="deadbeef",
+    )
+    with pytest.raises(SecurityError, match="signature invalid"):
+        assert_operation_allowed(
+            verified_write,
+            allow_writes=True,
+            environment="sandbox",
+            approval_token=forged,
+            approval_registry=ApprovalRegistry(),
+            approval_authority=authority,
+            payload=payload,
+            tenant="syn-tenant",
+            filial_code="SYN-F1",
+            actor="reviewer-1",
+            now=now,
+        )
+
+    # F03: Actor mismatch rejected
+    with pytest.raises(SecurityError, match="actor mismatch"):
+        assert_operation_allowed(
+            verified_write,
+            allow_writes=True,
+            environment="sandbox",
+            approval_token=token,
+            approval_registry=ApprovalRegistry(),
+            approval_authority=authority,
+            payload=payload,
+            tenant="syn-tenant",
+            filial_code="SYN-F1",
+            actor="different-actor",
             now=now,
         )
 
@@ -148,9 +243,11 @@ def test_write_approval_token_lifecycle_and_tamper_resistance() -> None:
             environment="sandbox",
             approval_token=token,
             approval_registry=ApprovalRegistry(),
+            approval_authority=authority,
             payload={"order": [{"external_id": "SYN-2", "filial_code": "SYN-F1"}]},
             tenant="syn-tenant",
             filial_code="SYN-F1",
+            actor="reviewer-1",
             now=now,
         )
 
@@ -162,9 +259,11 @@ def test_write_approval_token_lifecycle_and_tamper_resistance() -> None:
             environment="sandbox",
             approval_token=token,
             approval_registry=ApprovalRegistry(),
+            approval_authority=authority,
             payload=payload,
             tenant="syn-tenant",
             filial_code="OTHER-F2",
+            actor="reviewer-1",
             now=now,
         )
 
@@ -176,34 +275,42 @@ def test_write_approval_token_lifecycle_and_tamper_resistance() -> None:
             environment="sandbox",
             approval_token=token,
             approval_registry=ApprovalRegistry(),
+            approval_authority=authority,
             payload=payload,
             tenant="syn-tenant",
             filial_code="SYN-F1",
+            actor="reviewer-1",
             now=now + timedelta(minutes=10),
         )
 
-    # Valid single-use execution succeeds, replay fails
-    registry = ApprovalRegistry()
+    # F04: Durable replay protection across separate ApprovalRegistry instances
+    db_path = tmp_path / "approvals.sqlite3"
+    registry1 = ApprovalRegistry(storage_path=db_path)
     assert_operation_allowed(
         verified_write,
         allow_writes=True,
         environment="sandbox",
         approval_token=token,
-        approval_registry=registry,
+        approval_registry=registry1,
+        approval_authority=authority,
         payload=payload,
         tenant="syn-tenant",
         filial_code="SYN-F1",
+        actor="reviewer-1",
         now=now,
     )
+    registry2 = ApprovalRegistry(storage_path=db_path)
     with pytest.raises(SecurityError, match="replay rejected"):
         assert_operation_allowed(
             verified_write,
             allow_writes=True,
             environment="sandbox",
             approval_token=token,
-            approval_registry=registry,
+            approval_registry=registry2,
+            approval_authority=authority,
             payload=payload,
             tenant="syn-tenant",
             filial_code="SYN-F1",
+            actor="reviewer-1",
             now=now,
         )
