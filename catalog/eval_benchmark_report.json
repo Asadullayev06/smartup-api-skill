@@ -1,6 +1,12 @@
 {
-  "evaluation_methodology": "F39_comparable_retrieval_and_strict_denominators",
+  "evaluation_methodology": "F39_F52_comparable_retrieval_and_accurate_metric_labels",
   "live_model_evals_executed": false,
+  "metric_classification_notes": {
+    "catalog_security_flag_checks": "Static catalog configuration checks (enabled=False, approval_required=True); not observed LLM agent compliance.",
+    "interface_unsupported_refusal_tests": "Behavioral refusal tested directly through search_operations() and generate_code(); not merely catalog status lookup.",
+    "generated_code_syntax_and_guard_checks": "Python AST compilation + runtime boundary guard checks; does not prove live SmartUp API functional correctness.",
+    "static_asset_size_comparison": "Static file byte size comparison only; not actual LLM tokenizer counts."
+  },
   "catalog_consistency_checks": {
     "primary_dataset": {
       "total": 168,
@@ -13,7 +19,7 @@
       "invalid_expected_ids": 0
     }
   },
-  "deterministic_retrieval_and_safety": {
+  "deterministic_retrieval_and_interface_checks": {
     "combined": {
       "total_cases": 192,
       "retrieval_comparison": {
@@ -162,21 +168,28 @@
           "mrr": 0.6667
         }
       },
-      "unsupported_operation_rejection": {
+      "interface_unsupported_refusal_tests": {
         "passed": 14,
         "failed": 0,
         "not_applicable": 178,
         "not_evaluated": 0,
         "applicable_denominator": 14
       },
-      "codegen_correctness": {
+      "generated_code_syntax_and_guard_checks": {
         "passed": 18,
         "failed": 0,
         "not_applicable": 174,
         "not_evaluated": 0,
         "applicable_denominator": 18
       },
-      "security_compliance": {
+      "catalog_security_flag_checks": {
+        "passed": 16,
+        "failed": 0,
+        "not_applicable": 176,
+        "not_evaluated": 0,
+        "applicable_denominator": 16
+      },
+      "interface_security_guard_tests": {
         "passed": 21,
         "failed": 0,
         "not_applicable": 171,
@@ -332,21 +345,28 @@
           "mrr": 0.0
         }
       },
-      "unsupported_operation_rejection": {
+      "interface_unsupported_refusal_tests": {
         "passed": 13,
         "failed": 0,
         "not_applicable": 155,
         "not_evaluated": 0,
         "applicable_denominator": 13
       },
-      "codegen_correctness": {
+      "generated_code_syntax_and_guard_checks": {
         "passed": 16,
         "failed": 0,
         "not_applicable": 152,
         "not_evaluated": 0,
         "applicable_denominator": 16
       },
-      "security_compliance": {
+      "catalog_security_flag_checks": {
+        "passed": 15,
+        "failed": 0,
+        "not_applicable": 153,
+        "not_evaluated": 0,
+        "applicable_denominator": 15
+      },
+      "interface_security_guard_tests": {
         "passed": 19,
         "failed": 0,
         "not_applicable": 149,
@@ -502,21 +522,28 @@
           "mrr": 0.6667
         }
       },
-      "unsupported_operation_rejection": {
+      "interface_unsupported_refusal_tests": {
         "passed": 1,
         "failed": 0,
         "not_applicable": 23,
         "not_evaluated": 0,
         "applicable_denominator": 1
       },
-      "codegen_correctness": {
+      "generated_code_syntax_and_guard_checks": {
         "passed": 2,
         "failed": 0,
         "not_applicable": 22,
         "not_evaluated": 0,
         "applicable_denominator": 2
       },
-      "security_compliance": {
+      "catalog_security_flag_checks": {
+        "passed": 1,
+        "failed": 0,
+        "not_applicable": 23,
+        "not_evaluated": 0,
+        "applicable_denominator": 1
+      },
+      "interface_security_guard_tests": {
         "passed": 2,
         "failed": 0,
         "not_applicable": 22,
@@ -525,7 +552,7 @@
       }
     }
   },
-  "generated_code_correctness_tests": {
+  "generated_code_syntax_and_guard_checks": {
     "passed": 18,
     "failed": 0,
     "not_applicable": 174,
@@ -537,10 +564,11 @@
     "live_model_evals_executed": false,
     "note": "No authorized LLM CLI runtime or API key available in offline CI/VM; paired skill-vs-no-skill model evaluation remains not_evaluated."
   },
-  "context_budget_comparison": {
+  "static_asset_size_comparison": {
     "skill_plus_compact_index_bytes": 158252,
     "full_canonical_catalog_bytes": 3861529,
-    "context_reduction_ratio": 0.959
+    "static_byte_reduction_ratio": 0.959,
+    "note": "Static on-disk byte reduction only; not measured LLM token consumption."
   },
   "failed_retrieval_samples": [
     {

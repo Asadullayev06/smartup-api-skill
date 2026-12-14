@@ -584,6 +584,9 @@ def _render_js_or_ts(
     is_global_js = "true" if org_model == OrgScopeModel.COMPANY_GLOBAL_REFERENCE.value else "false"
     supports_short_js = "true" if op.pagination.mode == "offset-limit" else "false"
 
+    target_base_url = (
+        "https://mock.smartup.invalid" if category == "mock_executable" else DEFAULT_BASE_URL
+    )
     type_block = (
         "\nexport interface SmartUpResponse {\n"
         f"  {collection_key}?: Array<Record<string, unknown>>;\n"
@@ -594,7 +597,8 @@ def _render_js_or_ts(
         "  errors?: unknown[];\n"
         "  [key: string]: unknown;\n"
         "}\n\n"
-        "export type MockFetchFn = (url: string, init: RequestInit) => Promise<Response>;\n\n"
+        "export type RawMockFetchFn = (url: string, init: RequestInit) => Promise<Response>;\n"
+        "export type MockFetchFn = RawMockFetchFn & { readonly isMockTransport: true };\n\n"
         "export interface ExportRunResult {\n"
         "  operationId: string;\n"
         "  completed: boolean;\n"
@@ -618,7 +622,7 @@ def _render_js_or_ts(
  * Write preparation helper for SmartUp `{op.id}` ({category}).
 {warning_block}
  */
-const BASE_URL = "{DEFAULT_BASE_URL}";
+const BASE_URL = "{target_base_url}";
 const ENDPOINT_PATH = "{op.path}";
 const PROJECT_CODE = "{project_code}";
 const WRITE_EXECUTION_ENABLED = false;
@@ -666,11 +670,13 @@ export const conceptual{fn_cap}Spec = {{
 }};
 '''
 
+    auth_sig = "  authorization?: unknown;\n" if category == "future_authorized" else ""
     sig = (
         "params: {\n"
         "  filialId: string;\n"
         "  payload: Record<string, unknown>;\n"
         "  fetchImpl?: MockFetchFn;\n"
+        f"{auth_sig}"
         "  allowedFilialIds?: string[];\n"
         "  maxPages?: number;\n"
         "  pageSize?: number;\n"
@@ -689,14 +695,38 @@ export const conceptual{fn_cap}Spec = {{
     str_arr_t = ": string[]" if typescript else ""
     set_str_t = "<string>" if typescript else ""
     rec_t = " as Record<string, unknown>" if typescript else ""
+    mock_fn_param = "handler: RawMockFetchFn" if typescript else "handler"
+    mock_fn_ret = ": MockFetchFn" if typescript else ""
+    const_cast = " as const" if typescript else ""
+    mock_flag_expr = (
+        "(fetchImpl as { isMockTransport?: boolean }).isMockTransport !== true"
+        if typescript
+        else "fetchImpl.isMockTransport !== true"
+    )
+    future_auth_destruct = (
+        "    authorization,\n" if category == "future_authorized" else ""
+    )
+    live_guard_js = (
+        "  if (!authorization) {\n"
+        '    throw new Error("Live execution requires LiveAuthorizationBoundary clearance.");\n'
+        "  }\n"
+        "  throw new Error(\n"
+        '    "Live SmartUp execution is disabled in v0.4.0-alpha "'
+        ' + "pending Phase 2+ SDK authorization."\n'
+        "  );\n"
+        if category == "future_authorized"
+        else ""
+    )
 
     return f'''/**
  * Operation-specific bounded read template for SmartUp `{op.id}` ({category}).
+ * Guardrail notice (F51): mock_executable destination/transport checks prevent accidental
+ * native fetch or live SmartUp requests and do not constitute a hardened JS security sandbox.
  * NOTE (F41 precision): Standard JSON.parse converts unquoted numbers into IEEE-754 floats;
  * only wire-quoted numeric strings preserve exact decimal digits and leading zeros here.
 {warning_block}
  */
-const BASE_URL = "{DEFAULT_BASE_URL}";
+const BASE_URL = "{target_base_url}";
 const ENDPOINT_PATH = "{op.path}";
 const PROJECT_CODE = "{project_code}";
 const PAGINATION_MODE{": string" if typescript else ""} = "{op.pagination.mode}";
@@ -710,6 +740,19 @@ const ALLOWED_ROOT_KEYS{": string[]" if typescript else ""} = {allowed_roots};
 {type_block}
 export function redactSecretHeader(raw{str_t}){str_t} {{
   return raw.replace(/(basic|bearer)\\s+[A-Za-z0-9+/=._-]+/gi, "$1 [REDACTED]");
+}}
+
+export function createMockTransport({mock_fn_param}){mock_fn_ret} {{
+  if (typeof handler !== "function") {{
+    throw new Error("Mock handler must be a function");
+  }}
+  if (typeof globalThis.fetch === "function" && handler === globalThis.fetch) {{
+    throw new Error("Native globalThis.fetch cannot be wrapped as a mock transport");
+  }}
+  if (String(handler).includes("[native code]")) {{
+    throw new Error("Native fetch implementations cannot be wrapped as a mock transport");
+  }}
+  return Object.assign(handler, {{ isMockTransport: true{const_cast} }});
 }}
 
 export function parseNumericStringPreservingDigits(raw{unk_t}){sn_t} {{
@@ -729,13 +772,27 @@ export async function fetch{fn_cap}({sig}){ret} {{
     filialId,
     payload,
     fetchImpl,
-    allowedFilialIds,
+{future_auth_destruct}    allowedFilialIds,
     maxPages = 5,
     pageSize = 100,
     quotaFloor = 0,
   }} = params;
+{live_guard_js}  if (BASE_URL.includes("smartup.online")) {{
+    throw new Error("mock_executable template must not target real SmartUp hosts");
+  }}
   if (typeof fetchImpl !== "function") {{
-    throw new Error("Live HTTP transport disabled in v0.4.0-alpha; supply mock fetchImpl.");
+    throw new Error(
+      "Live HTTP transport disabled in v0.4.0-alpha; pass createMockTransport(handler)."
+    );
+  }}
+  if (typeof globalThis.fetch === "function" && fetchImpl === globalThis.fetch) {{
+    throw new Error("Native globalThis.fetch is rejected by mock_executable template");
+  }}
+  if (String(fetchImpl).includes("[native code]")) {{
+    throw new Error("Native fetch implementations are rejected by mock_executable template");
+  }}
+  if ({mock_flag_expr}) {{
+    throw new Error("Mock transport contract required: pass createMockTransport(handler)");
   }}
   if (!BASE_URL.startsWith("https://")) throw new Error("HTTPS is required");
   if (!filialId || !filialId.trim()) throw new Error("filialId is required");
@@ -917,7 +974,6 @@ def _render_curl(
     sample_payload: Any,
     warnings: tuple[str, ...],
 ) -> str:
-    url = f"{DEFAULT_BASE_URL}{op.path}"
     payload_json = json.dumps(sample_payload, indent=2, ensure_ascii=False)
     warn_lines = "\n".join(f"# {w}" for w in warnings)
 
@@ -928,8 +984,47 @@ def _render_curl(
             f"cat <<'EOF'\n{payload_json}\nEOF\n"
         )
 
+    if category == "educational":
+        ref_url = f"{DEFAULT_BASE_URL}{op.path}"
+        return (
+            f"{warn_lines}\n"
+            "# EDUCATIONAL EXAMPLE ONLY (NON-EXECUTABLE — F48).\n"
+            "# Do NOT execute directly against SmartUp without an authorized Phase 2+ SDK.\n"
+            f"# Target specification: POST {ref_url}\n"
+            f"# Headers: Content-Type: application/json | filial_id: <YOUR_FILIAL_ID> "
+            f"| project_code: {project_code}\n"
+            "# Authorization: Basic <PROVIDED_VIA_SECURE_SECRET_STORE>\n"
+            "cat <<'SMARTUP_EDUCATIONAL_SPEC'\n"
+            f"{payload_json}\n"
+            "SMARTUP_EDUCATIONAL_SPEC\n"
+        )
+
+    if category == "future_authorized":
+        if shell_target == "powershell":
+            return (
+                f"{warn_lines}\n"
+                "# NON-EXECUTABLE STUB (F48): future_authorized cURL requires Phase 2+ "
+                "LiveAuthorizationBoundary.\n"
+                'throw "Live cURL execution to https://app-api.smartup.online is disabled in '
+                'v0.4.0-alpha."\n'
+            )
+        return (
+            f"{warn_lines}\n"
+            "# NON-EXECUTABLE STUB (F48): future_authorized cURL requires Phase 2+ "
+            "LiveAuthorizationBoundary.\n"
+            'echo "Blocked: live cURL execution to https://app-api.smartup.online is disabled '
+            'in v0.4.0-alpha." >&2\n'
+            "exit 1\n"
+        )
+
+    # category == "mock_executable": isolated local loopback test harness ONLY; never targets
+    # app-api.smartup.online, never loads --config/.curlrc, and bans redirects and -k/--insecure.
+    mock_url = f"http://127.0.0.1:18080{op.path}"
+    if not mock_url.startswith("http://127.0.0.1:"):
+        raise ValueError("mock_executable cURL target must be isolated loopback http://127.0.0.1")
+
     if shell_target == "powershell":
-        q_url = _powershell_single_quote(url)
+        q_url = _powershell_single_quote(mock_url)
         q_pc = _powershell_single_quote(f"project_code: {project_code}")
         cursor_hdr = (
             "  -H 'cursor: 0' `\n  -H 'limit: 10' `\n"
@@ -938,27 +1033,27 @@ def _render_curl(
         )
         return (
             f"{warn_lines}\n"
+            "# MOCK HARNESS ONLY (F48): targets isolated loopback mock server, not SmartUp.\n"
+            "# -q disables .curlrc; --config/redirects/insecure TLS/real credentials are omitted.\n"
             "# PowerShell single-quoted literals preserve $export/$import/$list verbatim.\n"
-            "# Supply Authorization header via secure config file ($env:SMARTUP_CURL_CONFIG).\n"
             f"$payload = @'\n{payload_json}\n'@\n"
-            "curl.exe --fail-with-body --show-error --silent `\n"
-            "  --proto '=https' --tlsv1.2 `\n"
-            "  --connect-timeout 10 --max-time 30 `\n"
-            "  --config $env:SMARTUP_CURL_CONFIG `\n"
+            "curl.exe -q --fail-with-body --show-error --silent `\n"
+            "  --proto '=http' --max-redirs 0 `\n"
+            "  --connect-timeout 5 --max-time 15 `\n"
             "  -X POST `\n"
             "  -H 'Content-Type: application/json' `\n"
-            "  -H 'filial_id: <SMARTUP_FILIAL_ID>' `\n"
+            "  -H 'Authorization: Basic [MOCK_HARNESS_ONLY]' `\n"
+            "  -H 'filial_id: <SYNTHETIC_FILIAL_ID>' `\n"
             f"  -H {q_pc} `\n"
             f"{cursor_hdr}"
             "  --data-raw $payload `\n"
             f"  {q_url}\n"
         )
 
-    # POSIX / Bash single-quoted escaping prevents $export/$import/$list variable expansion
-    # and keeps apostrophes, Unicode, backslashes, and multiline JSON byte-exact.
-    q_url = _posix_single_quote(url)
+    q_url = _posix_single_quote(mock_url)
     q_ct = _posix_single_quote("Content-Type: application/json")
-    q_fil = _posix_single_quote("filial_id: <SMARTUP_FILIAL_ID>")
+    q_auth = _posix_single_quote("Authorization: Basic [MOCK_HARNESS_ONLY]")
+    q_fil = _posix_single_quote("filial_id: <SYNTHETIC_FILIAL_ID>")
     q_pc = _posix_single_quote(f"project_code: {project_code}")
     q_body = _posix_single_quote(payload_json)
     extra = (
@@ -969,14 +1064,15 @@ def _render_curl(
     )
     return (
         f"{warn_lines}\n"
+        "# MOCK HARNESS ONLY (F48): targets isolated loopback mock server, not SmartUp.\n"
+        "# -q disables .curlrc; --config/redirects/insecure TLS/real credentials are omitted.\n"
         "# POSIX/Bash single-quoted args keep $export/$import/$list and UTF-8 bytes literal.\n"
-        "# Put basic auth in a 0600 header/config file (never pass raw -u secrets in CLI argv).\n"
-        "curl --fail-with-body --show-error --silent \\\n"
-        "  --proto '=https' --tlsv1.2 \\\n"
-        "  --connect-timeout 10 --max-time 30 \\\n"
-        '  --config "${SMARTUP_CURL_CONFIG:?Set path to 0600 curl header file}" \\\n'
+        "curl -q --fail-with-body --show-error --silent \\\n"
+        "  --proto '=http' --max-redirs 0 \\\n"
+        "  --connect-timeout 5 --max-time 15 \\\n"
         "  -X POST \\\n"
         f"  -H {q_ct} \\\n"
+        f"  -H {q_auth} \\\n"
         f"  -H {q_fil} \\\n"
         f"  -H {q_pc} \\\n"
         f"{extra}"

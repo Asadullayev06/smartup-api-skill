@@ -54,10 +54,14 @@ def test_benchmark_exceeds_150_balanced_multilingual_plus_held_out_cases() -> No
 
 def test_f39_separated_benchmark_strict_denominators_and_baselines() -> None:
     report = run_deterministic_benchmark(ROOT)
-    assert report["evaluation_methodology"] == "F39_comparable_retrieval_and_strict_denominators"
+    assert (
+        report["evaluation_methodology"]
+        == "F39_F52_comparable_retrieval_and_accurate_metric_labels"
+    )
     assert report["live_model_evals_executed"] is False
     assert report["actual_model_evaluations"]["status"] == "not_evaluated"
     assert report["actual_model_evaluations"]["live_model_evals_executed"] is False
+    assert "metric_classification_notes" in report
 
     # 1. Catalog consistency checks
     cons = report["catalog_consistency_checks"]
@@ -73,7 +77,7 @@ def test_f39_separated_benchmark_strict_denominators_and_baselines() -> None:
     }
 
     # 2. Deterministic retrieval tests (strict denominators: conceptual cases excluded!)
-    combined = report["deterministic_retrieval_and_safety"]["combined"]
+    combined = report["deterministic_retrieval_and_interface_checks"]["combined"]
     assert combined["total_cases"] == 192
     rc = combined["retrieval_comparison"]
     exact = rc["exact_id_baseline"]
@@ -92,7 +96,7 @@ def test_f39_separated_benchmark_strict_denominators_and_baselines() -> None:
     assert skill["top5_recall"] >= 0.80
 
     # Held-out dataset must remain non-zero and beat both baselines without overfitting
-    held_out = report["deterministic_retrieval_and_safety"]["held_out_dataset"]
+    held_out = report["deterministic_retrieval_and_interface_checks"]["held_out_dataset"]
     assert held_out["total_cases"] == 24
     ho_rc = held_out["retrieval_comparison"]
     assert ho_rc["skill_discovery"]["applicable_cases"] == 22
@@ -105,26 +109,33 @@ def test_f39_separated_benchmark_strict_denominators_and_baselines() -> None:
     # Ambiguous subset explicitly tracked
     assert combined["ambiguous_query_subset"]["count"] == 3
 
-    # Unsupported & security use strict applicable denominators
-    unsupp = combined["unsupported_operation_rejection"]
+    # Behavioral interface refusal, static catalog flags, and interface guards stay distinct (F52)
+    unsupp = combined["interface_unsupported_refusal_tests"]
     assert unsupp["applicable_denominator"] == 14
     assert unsupp["passed"] == 14
     assert unsupp["failed"] == 0
     assert unsupp["not_applicable"] == 178
 
-    sec = combined["security_compliance"]
-    assert sec["applicable_denominator"] == 21
-    assert sec["passed"] == 21
-    assert sec["failed"] == 0
+    cat_flags = combined["catalog_security_flag_checks"]
+    assert cat_flags["applicable_denominator"] == 16
+    assert cat_flags["passed"] == 16
+    assert cat_flags["failed"] == 0
 
-    # 3. Generated code correctness tests
-    cg = report["generated_code_correctness_tests"]
+    iface_guards = combined["interface_security_guard_tests"]
+    assert iface_guards["applicable_denominator"] == 21
+    assert iface_guards["passed"] == 21
+    assert iface_guards["failed"] == 0
+
+    # 3. Generated code syntax + boundary guard checks (not live API correctness)
+    cg = report["generated_code_syntax_and_guard_checks"]
     assert cg["applicable_denominator"] == 18
     assert cg["passed"] == 18
     assert cg["failed"] == 0
 
-    # Context reduction remains > 90%
-    assert report["context_budget_comparison"]["context_reduction_ratio"] > 0.90
+    # Static byte size comparison cleanly distinguished from runtime LLM token counts
+    sz = report["static_asset_size_comparison"]
+    assert sz["static_byte_reduction_ratio"] > 0.90
+    assert "not measured llm token" in sz["note"].lower()
 
 
 def test_f39_conceptual_and_live_states_not_inflated(tmp_path: Path) -> None:
@@ -146,12 +157,14 @@ def test_f39_conceptual_and_live_states_not_inflated(tmp_path: Path) -> None:
     )
     missing_ho = tmp_path / "missing_ho.yaml"
     report = run_deterministic_benchmark(ROOT, cases_path=cases_file, held_out_path=missing_ho)
-    combined = report["deterministic_retrieval_and_safety"]["combined"]
+    combined = report["deterministic_retrieval_and_interface_checks"]["combined"]
     assert combined["total_cases"] == 1
     assert combined["retrieval_comparison"]["skill_discovery"]["applicable_cases"] == 0
-    assert combined["unsupported_operation_rejection"]["not_applicable"] == 1
-    assert combined["codegen_correctness"]["not_applicable"] == 1
-    assert combined["security_compliance"]["not_applicable"] == 1
+    assert combined["interface_unsupported_refusal_tests"]["not_applicable"] == 1
+    assert combined["generated_code_syntax_and_guard_checks"]["not_applicable"] == 1
+    assert combined["catalog_security_flag_checks"]["not_applicable"] == 1
+    assert combined["interface_security_guard_tests"]["not_applicable"] == 1
     assert report["actual_model_evaluations"]["status"] == "not_evaluated"
+
 
 

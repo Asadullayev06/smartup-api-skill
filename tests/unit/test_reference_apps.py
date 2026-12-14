@@ -562,3 +562,254 @@ def test_all_three_reference_apps_runnable_via_cli_entrypoints() -> None:
             data = json.loads(proc.stdout)
             assert data["reconciled"] is True
             assert data["storage_backend"] == "sqlite_simulation"
+
+
+def test_f49_empty_partial_missing_currency_and_complete_baseline_price_monitor(
+    tmp_path: Path,
+) -> None:
+    mode: dict[str, object] = {"case": "complete_v1"}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("inventory$list"):
+            if request.headers["cursor"] == "0" and mode["case"] == "partial_prod":
+                return httpx.Response(
+                    200,
+                    json={
+                        "data": [{"product_id": "10", "code": "00042", "name": "Cola"}],
+                        "meta": {"next_cursor": "10"},
+                    },
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "data": [
+                        {"product_id": "10", "code": "00042", "name": "Cola"},
+                        {"product_id": "11", "code": "00099", "name": "Water"},
+                    ],
+                    "meta": {"next_cursor": "-1"},
+                },
+            )
+        if request.url.path.endswith("price_type$export"):
+            return httpx.Response(
+                200,
+                json={
+                    "count": "2",
+                    "data": [
+                        {"price_type_id": "1", "code": "001", "name": "Retail"},
+                        {"price_type_id": "2", "code": "002", "name": "Wholesale"},
+                    ],
+                },
+            )
+        if request.url.path.endswith("product_price$export"):
+            c = mode["case"]
+            if c == "empty_prices":
+                return httpx.Response(
+                    200,
+                    json={
+                        "inventory": [],
+                        "limits": {"has_limit": "N", "limit_quant": "", "left_limit_quant": ""},
+                    },
+                )
+            if c == "unknown_quota":
+                return httpx.Response(
+                    200,
+                    json={
+                        "inventory": [
+                            {
+                                "product_code": "00042",
+                                "prices": [
+                                    {"price_type_code": "001", "currency_code": "UZS", "price": "1"},  # noqa: E501
+                                    {"price_type_code": "002", "currency_code": "UZS", "price": "1"},  # noqa: E501
+                                ],
+                            }
+                        ]
+                    },
+                )
+            if c == "missing_currency":
+                return httpx.Response(
+                    200,
+                    json={
+                        "inventory": [
+                            {
+                                "product_code": "00042",
+                                "prices": [
+                                    {"price_type_code": "001", "price": "500.00"},
+                                    {"price_type_code": "002", "currency_code": "UZS", "price": "6"},  # noqa: E501
+                                ],
+                            }
+                        ],
+                        "limits": {"has_limit": "N", "limit_quant": "", "left_limit_quant": ""},
+                    },
+                )
+            p1 = "100.00" if c == "complete_v1" else "150.00"
+            items = [
+                {
+                    "product_code": "00042",
+                    "prices": [
+                        {"price_type_code": "001", "currency_code": "UZS", "price": p1},
+                        {"price_type_code": "002", "currency_code": "USD", "price": "1.00"},
+                    ],
+                }
+            ]
+            if c == "complete_v1":
+                items.append(
+                    {
+                        "product_code": "00099",
+                        "prices": [
+                            {"price_type_code": "001", "currency_code": "UZS", "price": "40.00"},
+                            {"price_type_code": "002", "currency_code": "USD", "price": "0.50"},
+                        ],
+                    }
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "inventory": items,
+                    "limits": {"has_limit": "N", "limit_quant": "", "left_limit_quant": ""},
+                },
+            )
+        return httpx.Response(404)
+
+    app = PriceMonitorApp(tmp_path / "f49.db", httpx.MockTransport(handler))
+
+    # 1. Without product sync, capture MUST NOT default products_sync_complete=True
+    r_unsynced = app.capture_prices(
+        run_id="r-unsynced", filial_id="101", products_sync_complete=True
+    )
+    assert r_unsynced.products_sync_complete is False
+    assert r_unsynced.snapshot_complete is False
+    assert all(
+        e.change_kind not in ("added", "removed", "increased", "decreased")
+        for e in r_unsynced.events
+    )
+
+    # Partial product sync also blocks completeness
+    mode["case"] = "partial_prod"
+    _, ok_part = app.sync_catalog_products(filial_id="101", max_pages=1)
+    assert ok_part is False
+    r_part_prod = app.capture_prices(run_id="r-part-prod", filial_id="101")
+    assert r_part_prod.products_sync_complete is False
+    assert r_part_prod.snapshot_complete is False
+
+    # 2. Complete baseline run r-c1
+    mode["case"] = "complete_v1"
+    _, ok_full = app.sync_catalog_products(filial_id="101")
+    assert ok_full is True
+    r_c1 = app.capture_prices(run_id="r-c1", filial_id="101")
+    assert r_c1.snapshot_complete is True
+    assert r_c1.captured_price_count == 4
+
+    # 3. Empty export MUST detect all missing price types & reject false removals
+    mode["case"] = "empty_prices"
+    r_empty = app.capture_prices(run_id="r-empty", filial_id="101")
+    assert r_empty.snapshot_complete is False
+    assert r_empty.missing_price_types == ("001", "002")
+    assert all(e.change_kind == "not_observed_incomplete_snapshot" for e in r_empty.events)
+
+    # 4. Unknown quota & missing currency MUST prevent completeness and NOT assume UZS
+    mode["case"] = "unknown_quota"
+    r_uq = app.capture_prices(run_id="r-uq", filial_id="101")
+    assert r_uq.snapshot_complete is False
+    assert r_uq.product_prices_complete is False
+
+    mode["case"] = "missing_currency"
+    r_mc = app.capture_prices(run_id="r-mc", filial_id="101")
+    assert r_mc.snapshot_complete is False
+    assert any("UZS not assumed" in w for w in r_mc.warnings)
+    with sqlite3.connect(tmp_path / "f49.db") as conn:
+        cur_vals = {
+            r[0]
+            for r in conn.execute(
+                "SELECT currency_code FROM price_snapshots WHERE run_id='r-mc'"
+            ).fetchall()
+        }
+    assert "UNKNOWN_CURRENCY" in cur_vals
+
+    # 5. Next complete run r-c2 compares against r-c1 (most recent COMPLETE snapshot),
+    # skipping incomplete runs r-empty, r-uq, and r-mc in between!
+    mode["case"] = "complete_v2"
+    r_c2 = app.capture_prices(run_id="r-c2", filial_id="101")
+    assert r_c2.snapshot_complete is True
+    by_pair = {(e.product_code, e.price_type_code, e.currency_code): e for e in r_c2.events}
+    assert by_pair[("00042", "001", "UZS")].change_kind == "increased"
+    assert by_pair[("00042", "001", "UZS")].old_price == Decimal("100.00")
+    assert by_pair[("00042", "001", "UZS")].new_price == Decimal("150.00")
+    assert by_pair[("00099", "001", "UZS")].change_kind == "removed"
+
+
+def test_f50_completed_checkpoint_corruption_scope_change_and_new_generation(
+    tmp_path: Path,
+) -> None:
+    batch = {"ver": 1}
+
+    def handler(_req: httpx.Request) -> httpx.Response:
+        if batch["ver"] == 1:
+            rows = [{"filial_id": "101", "deal_id": "D1", "status": "A", "total_amount": "100.00"}]
+        elif batch["ver"] == 2:
+            rows = [
+                {"filial_id": "101", "deal_id": "D2", "status": "B#N", "total_amount": "250.00"}
+            ]
+        else:
+            rows = [{"filial_id": "101", "deal_id": "D3", "status": "A", "total_amount": "50.00"}]
+        return httpx.Response(200, json={"data": rows, "meta": {"next_cursor": "-1"}})
+
+    db_path = tmp_path / "f50.db"
+    sim = PostgresSyncSimulator(
+        db_path, httpx.MockTransport(handler), allowed_filial_ids={"101"}, tenant_id="t_f50"
+    )
+
+    # 1. Newly verified gen=1
+    s1 = sim.sync_orders_stream(filial_id="101", run_id="r1")
+    assert s1.sync_generation == 1
+    assert s1.run_outcome == "newly_verified"
+    assert s1.reconciliation.verification_status == "newly_verified"
+
+    # 2. Clean no-op resume matches source_manifest
+    s_noop = sim.sync_orders_stream(filial_id="101", run_id="r1-noop")
+    assert s_noop.pages_fetched == 0
+    assert s_noop.run_outcome == "no_op_resume"
+    assert s_noop.reconciliation.verification_status == "previously_completed_verified"
+    assert s_noop.reconciliation.reconciled is True
+
+    # 3. Target corruption AFTER completion MUST fail independent reconciliation!
+    with sqlite3.connect(db_path) as conn:
+        conn.execute("UPDATE fact_orders SET total_amount = '999.99' WHERE deal_id = 'D1'")
+        conn.commit()
+    s_corrupt = sim.sync_orders_stream(filial_id="101", run_id="r1-corrupt")
+    assert s_corrupt.reconciliation.reconciled is False
+    assert s_corrupt.run_outcome == "stale_or_corrupted_target"
+    assert s_corrupt.reconciliation.verification_status == "stale_or_corrupted_target"
+    assert "decimal_value_mismatch" in s_corrupt.reconciliation.reasons
+
+    # 4. Changed authorized branch set MUST fail scope verification!
+    sim_changed_scope = PostgresSyncSimulator(
+        db_path,
+        httpx.MockTransport(handler),
+        allowed_filial_ids={"101", "102"},
+        tenant_id="t_f50",
+    )
+    s_scope = sim_changed_scope.sync_orders_stream(filial_id="101", run_id="r-scope")
+    assert s_scope.reconciliation.reconciled is False
+    assert s_scope.run_outcome == "scope_changed"
+    assert s_scope.reconciliation.scope_consistent is False
+    assert "authorized_scope_mismatch" in s_scope.reconciliation.reasons
+
+    # 5. Completed cursor '-1' MUST NOT block starting a new full sync generation
+    batch["ver"] = 2
+    s_gen2 = sim.sync_orders_stream(
+        filial_id="101", run_id="r2", snapshot_mode="full", start_new_generation=True
+    )
+    assert s_gen2.sync_generation == 2
+    assert s_gen2.run_outcome == "newly_verified"
+    assert s_gen2.reconciliation.reconciled is True
+    assert s_gen2.reconciliation.actual_total_amount == Decimal("250.00")
+
+    # 6. Subsequent incremental generation appends cleanly while preserving prior baseline
+    batch["ver"] = 3
+    s_gen3 = sim.sync_orders_stream(
+        filial_id="101", run_id="r3", snapshot_mode="incremental", start_new_generation=True
+    )
+    assert s_gen3.sync_generation == 3
+    assert s_gen3.reconciliation.reconciled is True
+    assert s_gen3.reconciliation.actual_total_amount == Decimal("300.00")
+

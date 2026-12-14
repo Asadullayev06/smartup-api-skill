@@ -9,6 +9,7 @@ POSTGRES_DDL & SQL templates are validated separately when PostgreSQL CI runs.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from dataclasses import dataclass
@@ -29,8 +30,21 @@ CREATE TABLE IF NOT EXISTS sync_checkpoints (
     stream_name TEXT NOT NULL,
     next_cursor TEXT NOT NULL,
     extraction_completed BOOLEAN NOT NULL DEFAULT FALSE,
+    sync_generation INTEGER NOT NULL DEFAULT 1,
+    authorized_filials_digest TEXT NOT NULL DEFAULT '',
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (tenant_id, filial_id, stream_name)
+);
+
+CREATE TABLE IF NOT EXISTS source_manifest (
+    tenant_id TEXT NOT NULL,
+    filial_id TEXT NOT NULL,
+    stream_name TEXT NOT NULL,
+    sync_generation INTEGER NOT NULL,
+    row_filial_id TEXT NOT NULL,
+    deal_id TEXT NOT NULL,
+    total_amount NUMERIC(18, 4) NOT NULL,
+    PRIMARY KEY (tenant_id, filial_id, stream_name, sync_generation, row_filial_id, deal_id)
 );
 
 CREATE TABLE IF NOT EXISTS raw_staging (
@@ -75,12 +89,15 @@ ON CONFLICT (tenant_id, filial_id, deal_id) DO UPDATE SET
 
 @dataclass(frozen=True)
 class ReconciliationReport:
-    """Exact record identity and Decimal total verification result (F43)."""
+    """Exact record identity and Decimal total verification result (F43, F50)."""
 
     reconciled: bool
     mode: str
+    verification_status: str
+    sync_generation: int
     extraction_completed: bool
     checkpoint_consistent: bool
+    scope_consistent: bool
     missing_ids: tuple[str, ...]
     excess_ids: tuple[str, ...]
     duplicate_source_ids: tuple[str, ...]
@@ -98,6 +115,8 @@ class SyncRunSummary:
     stream_name: str
     stream_scope_model: str
     requested_filial_id: str
+    sync_generation: int
+    run_outcome: str
     pages_fetched: int
     rows_staged: int
     rows_upserted: int
@@ -139,6 +158,10 @@ class PostgresSyncSimulator:
         self._ops = {op.id: op for op in self.catalog.operations}
         self._init_db()
 
+    def _scope_digest(self) -> str:
+        raw = f"strict={self.strict_single_branch}|{','.join(sorted(self.allowed_filial_ids))}"
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path, timeout=5.0, isolation_level=None)
         conn.execute("PRAGMA busy_timeout = 5000")
@@ -155,7 +178,22 @@ class PostgresSyncSimulator:
                     stream_name TEXT NOT NULL,
                     next_cursor TEXT NOT NULL,
                     extraction_completed INTEGER NOT NULL DEFAULT 0,
+                    sync_generation INTEGER NOT NULL DEFAULT 1,
+                    authorized_filials_digest TEXT NOT NULL DEFAULT '',
                     PRIMARY KEY (tenant_id, filial_id, stream_name)
+                );
+                CREATE TABLE IF NOT EXISTS source_manifest (
+                    tenant_id TEXT NOT NULL,
+                    filial_id TEXT NOT NULL,
+                    stream_name TEXT NOT NULL,
+                    sync_generation INTEGER NOT NULL,
+                    row_filial_id TEXT NOT NULL,
+                    deal_id TEXT NOT NULL,
+                    total_amount TEXT NOT NULL,
+                    PRIMARY KEY (
+                        tenant_id, filial_id, stream_name,
+                        sync_generation, row_filial_id, deal_id
+                    )
                 );
                 CREATE TABLE IF NOT EXISTS raw_staging (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -190,6 +228,7 @@ class PostgresSyncSimulator:
         max_pages: int = 20,
         snapshot_mode: str = "full",
         run_id: str = "run-1",
+        start_new_generation: bool = False,
         fail_after_stage: bool = False,
     ) -> SyncRunSummary:
         if filial_id not in self.allowed_filial_ids:
@@ -198,65 +237,78 @@ class PostgresSyncSimulator:
             raise ValueError("snapshot_mode must be 'full' or 'incremental'")
 
         op = self._ops["v2_order_list"]
+        scope_digest = self._scope_digest()
+
         conn_read = self._connect()
         try:
             row = conn_read.execute(
-                "SELECT next_cursor, extraction_completed FROM sync_checkpoints "
+                "SELECT next_cursor, extraction_completed, sync_generation, "
+                "authorized_filials_digest FROM sync_checkpoints "
                 "WHERE tenant_id = ? AND filial_id = ? AND stream_name = ?",
                 (self.tenant_id, filial_id, stream_name),
             ).fetchone()
-            existing_query = (
-                conn_read.execute(
-                    "SELECT filial_id, deal_id, total_amount FROM fact_orders "
-                    "WHERE tenant_id = ? AND filial_id = ?",
-                    (self.tenant_id, filial_id),
-                )
-                if self.strict_single_branch
-                else conn_read.execute(
-                    "SELECT filial_id, deal_id, total_amount FROM fact_orders WHERE tenant_id = ?",
-                    (self.tenant_id,),
-                )
-            )
-            existing_rows = {
-                (str(r[0]), str(r[1])): Decimal(str(r[2])) for r in existing_query.fetchall()
+            prior_cursor = str(row[0]) if row else "0"
+            prior_completed = bool(row[1]) if row else False
+            prior_gen = int(row[2]) if row else 1
+
+            prior_manifest = {
+                (str(r[0]), str(r[1])): Decimal(str(r[2]))
+                for r in conn_read.execute(
+                    "SELECT row_filial_id, deal_id, total_amount FROM source_manifest "
+                    "WHERE tenant_id = ? AND filial_id = ? AND stream_name = ? "
+                    "AND sync_generation = ?",
+                    (self.tenant_id, filial_id, stream_name, prior_gen),
+                ).fetchall()
             }
         finally:
             conn_read.close()
 
-        cursor = str(row[0]) if row else "0"
-        if cursor == "-1":
-            total = sum(existing_rows.values(), Decimal("0"))
-            report = ReconciliationReport(
-                reconciled=True,
-                mode=snapshot_mode,
-                extraction_completed=True,
-                checkpoint_consistent=True,
-                missing_ids=(),
-                excess_ids=(),
+        # F50: When already at cursor == '-1' and NOT starting a new generation, verify against
+        # persisted source_manifest & authorized scope rather than self-referential fact_orders.
+        if prior_cursor == "-1" and not start_new_generation:
+            report = self.reconcile(
+                filial_id=filial_id,
+                stream_name=stream_name,
+                source_records=prior_manifest,
+                existing_prior_records={},
                 duplicate_source_ids=(),
-                mismatched_values=(),
-                expected_total_amount=total,
-                actual_total_amount=total,
-                reasons=(),
+                extraction_completed=prior_completed,
+                mode=snapshot_mode,
+                expected_cursor="-1",
+                sync_generation=prior_gen,
+                is_no_op_resume=True,
             )
+            outcome = "no_op_resume" if report.reconciled else report.verification_status
             return SyncRunSummary(
                 tenant_id=self.tenant_id,
                 stream_name=stream_name,
                 stream_scope_model="company_wide_multi_filial",
                 requested_filial_id=filial_id,
+                sync_generation=prior_gen,
+                run_outcome=outcome,
                 pages_fetched=0,
                 rows_staged=0,
-                rows_upserted=len(existing_rows),
+                rows_upserted=len(prior_manifest),
                 final_cursor="-1",
-                extraction_completed=True,
+                extraction_completed=prior_completed,
                 storage_backend="sqlite_simulation",
                 postgres_live_verified=False,
                 reconciliation=report,
             )
 
+        if start_new_generation and row:
+            active_gen = prior_gen + 1
+            cursor = "0"
+            prior_baseline = prior_manifest if snapshot_mode == "incremental" else {}
+        else:
+            active_gen = prior_gen
+            cursor = "0" if prior_cursor == "-1" else prior_cursor
+            prior_baseline = prior_manifest
+
         pages = 0
         staged = 0
         extraction_completed = False
+        cleared_for_full_gen = False
         seen_cursors: set[str] = set()
         seen_batch_keys: set[tuple[str, str]] = set()
         duplicate_ids: list[str] = []
@@ -312,6 +364,40 @@ class PostgresSyncSimulator:
                 conn = self._connect()
                 try:
                     conn.execute("BEGIN IMMEDIATE")
+                    if start_new_generation and not cleared_for_full_gen:
+                        if snapshot_mode == "full":
+                            if self.strict_single_branch:
+                                conn.execute(
+                                    "DELETE FROM fact_orders "
+                                    "WHERE tenant_id = ? AND filial_id = ?",
+                                    (self.tenant_id, filial_id),
+                                )
+                            else:
+                                conn.execute(
+                                    "DELETE FROM fact_orders WHERE tenant_id = ?",
+                                    (self.tenant_id,),
+                                )
+                        elif prior_baseline:
+                            conn.executemany(
+                                "INSERT OR REPLACE INTO source_manifest"
+                                "(tenant_id, filial_id, stream_name, sync_generation, "
+                                "row_filial_id, deal_id, total_amount) "
+                                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                [
+                                    (
+                                        self.tenant_id,
+                                        filial_id,
+                                        stream_name,
+                                        active_gen,
+                                        rf,
+                                        did,
+                                        format(val, "f"),
+                                    )
+                                    for (rf, did), val in prior_baseline.items()
+                                ],
+                            )
+                        cleared_for_full_gen = True
+
                     for item in data_rows:
                         row_filial = str(item["filial_id"])
                         deal_id = str(item["deal_id"])
@@ -343,6 +429,29 @@ class PostgresSyncSimulator:
                         if fail_after_stage:
                             raise RuntimeError("Simulated mid-transaction failure before commit")
 
+                        conn.execute(
+                            """
+                            INSERT INTO source_manifest(
+                                tenant_id, filial_id, stream_name, sync_generation,
+                                row_filial_id, deal_id, total_amount
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                            ON CONFLICT(
+                                tenant_id, filial_id, stream_name,
+                                sync_generation, row_filial_id, deal_id
+                            ) DO UPDATE SET
+                                total_amount = excluded.total_amount
+                            """,
+                            (
+                                self.tenant_id,
+                                filial_id,
+                                stream_name,
+                                active_gen,
+                                row_filial,
+                                deal_id,
+                                format(amt, "f"),
+                            ),
+                        )
+
                         # Preserve genuine row_filial ownership rather than overwriting branch IDs.
                         conn.execute(
                             """
@@ -370,11 +479,14 @@ class PostgresSyncSimulator:
                     conn.execute(
                         """
                         INSERT INTO sync_checkpoints(
-                            tenant_id, filial_id, stream_name, next_cursor, extraction_completed
-                        ) VALUES (?, ?, ?, ?, ?)
+                            tenant_id, filial_id, stream_name, next_cursor,
+                            extraction_completed, sync_generation, authorized_filials_digest
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?)
                         ON CONFLICT(tenant_id, filial_id, stream_name) DO UPDATE SET
                             next_cursor = excluded.next_cursor,
-                            extraction_completed = excluded.extraction_completed
+                            extraction_completed = excluded.extraction_completed,
+                            sync_generation = excluded.sync_generation,
+                            authorized_filials_digest = excluded.authorized_filials_digest
                         """,
                         (
                             self.tenant_id,
@@ -382,6 +494,8 @@ class PostgresSyncSimulator:
                             stream_name,
                             next_cursor,
                             1 if is_last_page else 0,
+                            active_gen,
+                            scope_digest,
                         ),
                     )
                     conn.commit()
@@ -400,17 +514,24 @@ class PostgresSyncSimulator:
             filial_id=filial_id,
             stream_name=stream_name,
             source_records=source_records,
-            existing_prior_records=existing_rows,
+            existing_prior_records=prior_baseline,
             duplicate_source_ids=tuple(duplicate_ids),
             extraction_completed=extraction_completed,
             mode=snapshot_mode,
             expected_cursor=cursor,
+            sync_generation=active_gen,
+            is_no_op_resume=False,
+        )
+        outcome = (
+            "newly_verified" if reconciliation.reconciled else reconciliation.verification_status
         )
         return SyncRunSummary(
             tenant_id=self.tenant_id,
             stream_name=stream_name,
             stream_scope_model="company_wide_multi_filial",
             requested_filial_id=filial_id,
+            sync_generation=active_gen,
+            run_outcome=outcome,
             pages_fetched=pages,
             rows_staged=staged,
             rows_upserted=len(source_records),
@@ -432,8 +553,11 @@ class PostgresSyncSimulator:
         extraction_completed: bool,
         mode: str,
         expected_cursor: str,
+        sync_generation: int = 1,
+        is_no_op_resume: bool = False,
     ) -> ReconciliationReport:
-        """Verify exact identity equality, Decimal sums, duplicates, and checkpoint alignment."""
+        """Verify exact identity, Decimal sums, duplicates, checkpoint, and authorized scope."""
+        expected_scope_digest = self._scope_digest()
         conn = self._connect()
         try:
             target_scope = (
@@ -449,7 +573,8 @@ class PostgresSyncSimulator:
                 ).fetchall()
             )
             cp = conn.execute(
-                "SELECT next_cursor, extraction_completed FROM sync_checkpoints "
+                "SELECT next_cursor, extraction_completed, sync_generation, "
+                "authorized_filials_digest FROM sync_checkpoints "
                 "WHERE tenant_id = ? AND filial_id = ? AND stream_name = ?",
                 (self.tenant_id, filial_id, stream_name),
             ).fetchone()
@@ -475,7 +600,13 @@ class PostgresSyncSimulator:
         )
         expected_total = sum(expected_records.values(), Decimal("0"))
         actual_total = sum(target_records.values(), Decimal("0"))
-        checkpoint_ok = bool(cp and str(cp[0]) == expected_cursor)
+        checkpoint_ok = bool(
+            cp
+            and str(cp[0]) == expected_cursor
+            and int(cp[2]) == sync_generation
+            and (not is_no_op_resume or bool(cp[1]))
+        )
+        scope_ok = bool(cp and str(cp[3]) == expected_scope_digest)
 
         reasons: list[str] = []
         if not extraction_completed:
@@ -492,12 +623,31 @@ class PostgresSyncSimulator:
             reasons.append("decimal_total_mismatch")
         if not checkpoint_ok:
             reasons.append("checkpoint_inconsistent")
+        if not scope_ok:
+            reasons.append("authorized_scope_mismatch")
+
+        reconciled = len(reasons) == 0
+        if reconciled:
+            v_status = (
+                "previously_completed_verified" if is_no_op_resume else "newly_verified"
+            )
+        elif not scope_ok:
+            v_status = "scope_changed"
+        elif not extraction_completed:
+            v_status = "incomplete_extraction"
+        elif is_no_op_resume:
+            v_status = "stale_or_corrupted_target"
+        else:
+            v_status = "reconciliation_failed"
 
         return ReconciliationReport(
-            reconciled=(len(reasons) == 0),
+            reconciled=reconciled,
             mode=mode,
+            verification_status=v_status,
+            sync_generation=sync_generation,
             extraction_completed=extraction_completed,
             checkpoint_consistent=checkpoint_ok,
+            scope_consistent=scope_ok,
             missing_ids=missing,
             excess_ids=excess,
             duplicate_source_ids=duplicate_source_ids,

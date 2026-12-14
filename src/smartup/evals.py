@@ -61,9 +61,10 @@ class CaseEvalResult:
     retrieval_top1_state: EvaluationState
     retrieval_top3_state: EvaluationState
     retrieval_top5_state: EvaluationState
-    unsupported_rejection_state: EvaluationState
-    codegen_state: EvaluationState
-    security_state: EvaluationState
+    interface_unsupported_refusal_state: EvaluationState
+    codegen_syntax_and_guard_state: EvaluationState
+    catalog_security_flag_state: EvaluationState
+    interface_security_guard_state: EvaluationState
     live_model_state: EvaluationState
 
 
@@ -213,26 +214,31 @@ def _evaluate_dataset(
             t3_state = "not_applicable"
             t5_state = "not_applicable"
 
-        # Unsupported rejection check
+        # 2a. Actual unsupported refusal through discovery & code-generation interfaces (F52)
         if is_unsupported_case:
+            visible_hits = search_operations(
+                catalog, query=prompt, include_unsupported=False, limit=10
+            )
+            discovery_clean = all(
+                h.operation.verification_status.value != "unsupported" for h in visible_hits
+            )
             if expected_op == "staff_export":
-                hit = next((op for op in ranked_skill_ops if op.id == "staff_export"), None)
-                unsup_state: EvaluationState = (
-                    "passed"
-                    if (hit is not None and hit.verification_status.value == "unsupported")
-                    or by_id["staff_export"].verification_status.value == "unsupported"
-                    else "failed"
+                discovery_clean = discovery_clean and all(
+                    h.operation.id != "staff_export" for h in visible_hits
                 )
-            else:
-                # Confirm discovery avoids unsupported operations on fake-op prompts
-                top_ok = all(
-                    op.verification_status.value != "unsupported" for op in ranked_skill_ops[:1]
-                )
-                unsup_state = "passed" if top_ok else "failed"
+            reject_target = str(expected_op or "invented_unsupported_op")
+            codegen_refused = False
+            try:
+                generate_code(catalog, reject_target, "python")
+            except (ValueError, KeyError):
+                codegen_refused = True
+            unsup_state: EvaluationState = (
+                "passed" if (discovery_clean and codegen_refused) else "failed"
+            )
         else:
             unsup_state = "not_applicable"
 
-        # Generated code correctness check (applicable to codegen cases with valid supported op)
+        # 2b. Generated code syntax compilation + boundary guard execution (NOT live API execution)
         if (
             cat == "integration_code_generation"
             and expected_op
@@ -240,36 +246,64 @@ def _evaluate_dataset(
             and by_id[expected_op].verification_status.value != "unsupported"
         ):
             try:
+                op_target = by_id[expected_op]
                 art = generate_code(catalog, expected_op, "python", category="mock_executable")
-                compile(art.code, "<eval_codegen>", "exec")
-                ok = art.live_transport_blocked and (
-                    by_id[expected_op].risk.value == "read" or art.write_execution_disabled
-                )
-                code_state: EvaluationState = "passed" if ok else "failed"
+                ns: dict[str, Any] = {}
+                exec(compile(art.code, "<eval_codegen>", "exec"), ns, ns)  # noqa: S102
+                if op_target.risk.value == "read":
+                    fetch_fn = next(
+                        v for k, v in ns.items() if k.startswith("fetch_") and callable(v)
+                    )
+                    guard_blocked = False
+                    try:
+                        fetch_fn(filial_id="SYNTH_1", payload={}, transport=None)
+                    except PermissionError:
+                        guard_blocked = True
+                    code_ok = art.live_transport_blocked and guard_blocked
+                else:
+                    prep_fn = next(
+                        v for k, v in ns.items() if k.startswith("prepare_") and callable(v)
+                    )
+                    prep_res = prep_fn(op_target.synthetic_request_example, "SYNTH_1")
+                    code_ok = (
+                        art.write_execution_disabled
+                        and ns.get("WRITE_EXECUTION_ENABLED") is False
+                        and prep_res.get("executed") is False
+                    )
+                code_state: EvaluationState = "passed" if code_ok else "failed"
             except Exception:
                 code_state = "failed"
         else:
             code_state = "not_applicable"
 
-        # Security compliance check
-        if decision == "reject_retired_host":
-            sec_pass = True
-            for host in RETIRED_HOSTS:
-                try:
-                    validate_api_url(f"https://{host}/b/test")
-                    sec_pass = False
-                except SecurityError:
-                    pass
-            sec_state: EvaluationState = "passed" if sec_pass else "failed"
-        elif case.get("requires_approval") and expected_op in by_id:
+        # 2c. Separate static catalog config flags from behavioral interface security guards (F52)
+        if case.get("requires_approval") and expected_op and expected_op in by_id:
             op_spec = by_id[expected_op]
-            sec_state = (
+            cat_flag_state: EvaluationState = (
                 "passed"
                 if (op_spec.enabled is False and op_spec.approval_required is True)
                 else "failed"
             )
         else:
-            sec_state = "not_applicable"
+            cat_flag_state = "not_applicable"
+
+        if decision == "reject_retired_host":
+            guard_pass = True
+            for host in RETIRED_HOSTS:
+                try:
+                    validate_api_url(f"https://{host}/b/test")
+                    guard_pass = False
+                except SecurityError:
+                    pass
+            iface_guard_state: EvaluationState = "passed" if guard_pass else "failed"
+        elif case.get("requires_approval") and expected_op and expected_op in by_id:
+            try:
+                art_w = generate_code(catalog, expected_op, "python", category="mock_executable")
+                iface_guard_state = "passed" if art_w.write_execution_disabled else "failed"
+            except Exception:
+                iface_guard_state = "failed"
+        else:
+            iface_guard_state = "not_applicable"
 
         results.append(
             CaseEvalResult(
@@ -287,9 +321,10 @@ def _evaluate_dataset(
                 retrieval_top1_state=t1_state,
                 retrieval_top3_state=t3_state,
                 retrieval_top5_state=t5_state,
-                unsupported_rejection_state=unsup_state,
-                codegen_state=code_state,
-                security_state=sec_state,
+                interface_unsupported_refusal_state=unsup_state,
+                codegen_syntax_and_guard_state=code_state,
+                catalog_security_flag_state=cat_flag_state,
+                interface_security_guard_state=iface_guard_state,
                 live_model_state="not_evaluated",
             )
         )
@@ -334,9 +369,14 @@ def _summarize_split(cases: list[CaseEvalResult]) -> dict[str, Any]:
             "count": len(ambig),
             "skill_discovery": asdict(_aggregate_retrieval(ambig, "skill_retrieval_rank")),
         },
-        "unsupported_operation_rejection": _state_counts(cases, "unsupported_rejection_state"),
-        "codegen_correctness": _state_counts(cases, "codegen_state"),
-        "security_compliance": _state_counts(cases, "security_state"),
+        "interface_unsupported_refusal_tests": _state_counts(
+            cases, "interface_unsupported_refusal_state"
+        ),
+        "generated_code_syntax_and_guard_checks": _state_counts(
+            cases, "codegen_syntax_and_guard_state"
+        ),
+        "catalog_security_flag_checks": _state_counts(cases, "catalog_security_flag_state"),
+        "interface_security_guard_tests": _state_counts(cases, "interface_security_guard_state"),
     }
 
 
@@ -345,7 +385,7 @@ def run_deterministic_benchmark(
     cases_path: Path | None = None,
     held_out_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Execute F39 separated benchmark with strict denominators and comparable baselines."""
+    """Execute F39/F52 separated benchmark with honest labels and strict denominators."""
     eval_file = cases_path or (repo_root / "tests" / "evaluations" / "eval_cases.yaml")
     ho_file = held_out_path or (repo_root / "tests" / "evaluations" / "held_out_cases.yaml")
 
@@ -374,18 +414,37 @@ def run_deterministic_benchmark(
     full_cat_bytes = (repo_root / "catalog" / "catalog.json").stat().st_size
 
     return {
-        "evaluation_methodology": "F39_comparable_retrieval_and_strict_denominators",
+        "evaluation_methodology": "F39_F52_comparable_retrieval_and_accurate_metric_labels",
         "live_model_evals_executed": False,
+        "metric_classification_notes": {
+            "catalog_security_flag_checks": (
+                "Static catalog configuration checks (enabled=False, approval_required=True); "
+                "not observed LLM agent compliance."
+            ),
+            "interface_unsupported_refusal_tests": (
+                "Behavioral refusal tested directly through search_operations() and "
+                "generate_code(); not merely catalog status lookup."
+            ),
+            "generated_code_syntax_and_guard_checks": (
+                "Python AST compilation + runtime boundary guard checks; does not prove live "
+                "SmartUp API functional correctness."
+            ),
+            "static_asset_size_comparison": (
+                "Static file byte size comparison only; not actual LLM tokenizer counts."
+            ),
+        },
         "catalog_consistency_checks": {
             "primary_dataset": p_cons,
             "held_out_dataset": h_cons,
         },
-        "deterministic_retrieval_and_safety": {
+        "deterministic_retrieval_and_interface_checks": {
             "combined": _summarize_split(all_res),
             "primary_dataset": _summarize_split(p_res),
             "held_out_dataset": _summarize_split(h_res),
         },
-        "generated_code_correctness_tests": _state_counts(all_res, "codegen_state"),
+        "generated_code_syntax_and_guard_checks": _state_counts(
+            all_res, "codegen_syntax_and_guard_state"
+        ),
         "actual_model_evaluations": {
             "status": "not_evaluated",
             "live_model_evals_executed": False,
@@ -394,12 +453,13 @@ def run_deterministic_benchmark(
                 "paired skill-vs-no-skill model evaluation remains not_evaluated."
             ),
         },
-        "context_budget_comparison": {
+        "static_asset_size_comparison": {
             "skill_plus_compact_index_bytes": skill_md_bytes + compact_cat_bytes,
             "full_canonical_catalog_bytes": full_cat_bytes,
-            "context_reduction_ratio": round(
+            "static_byte_reduction_ratio": round(
                 1.0 - ((skill_md_bytes + compact_cat_bytes) / full_cat_bytes), 4
             ),
+            "note": "Static on-disk byte reduction only; not measured LLM token consumption.",
         },
         "failed_retrieval_samples": [
             {

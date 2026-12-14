@@ -36,23 +36,24 @@ Tracks `(tenant_id, filial_id)`-isolated products (`v2_inventory_list`), paginat
 uv run python -m smartup.apps.price_monitor --tenant-id synth_tenant --filial-id SYNTH_101
 ```
 
-- **Expected output:** Markdown report starting with `# Synthetic Price Change Report`, listing `SNAPSHOT_COMPLETE` and Decimal price rows (`001 | UZS | 00042 | 12500.50`).
-- **Failure / safety cases tested:**
-  - Partial `product_price` or incomplete `price_types` / `products` sync sets `snapshot_complete=False`, emits `WARNING: INCOMPLETE/PARTIAL SNAPSHOT — removals NOT confirmed`, and classifies unreturned items as `not_observed_incomplete_snapshot` instead of `removed`.
+- **Expected output:** Markdown report starting with `# Synthetic Price Change Report`, listing `COMPLETE SNAPSHOT` and Decimal price rows (`001 | UZS | 00042 | 12500.50`).
+- **Failure / safety cases tested (`F49`):**
+  - Requires persisted `product_sync_runs` completeness (never defaults `products_sync_complete=True`); detects missing price types on empty exports; blocks completeness on unknown quota or missing currency (`UNKNOWN_CURRENCY`, never assuming `UZS`).
+  - Partial/incomplete exports emit `WARNING: INCOMPLETE/PARTIAL SNAPSHOT — removals NOT confirmed`, compare against the most recent complete baseline only, and suppress confirmed additions/removals/price changes.
   - Cross-branch payload leaks raise `PermissionError`; duplicate `run_id` or malformed prices raise `ValueError`.
 
 ---
 
 ## 4. Application C — PostgreSQL Sync Simulator (`smartup.apps.postgres_sync`)
 
-Demonstrates `(tenant_id, filial_id, stream_name)` checkpoint isolation, `raw_staging` + `fact_orders` upserts (`NUMERIC(18, 4)`), company-wide multi-filial `v2_order_list` modeling (`strict_single_branch` toggle), cursor-cycle/duplicate guards, transactional rollback, and exact F43 record-set + Decimal sum reconciliation.
+Demonstrates `(tenant_id, filial_id, stream_name)` checkpoint isolation, `source_manifest` + `raw_staging` + `fact_orders` upserts (`NUMERIC(18, 4)`), company-wide multi-filial `v2_order_list` modeling (`strict_single_branch` toggle), authorized-branch digest checks, generation tracking (`start_new_generation`), cursor-cycle/duplicate guards, transactional rollback, and exact F43/F50 reconciliation.
 
 ```bash
 uv run python -m smartup.apps.postgres_sync --tenant-id synth_tenant --filial-id SYNTH_101
 ```
 
 - **Expected output:** JSON summary with `"storage_backend": "sqlite_simulation"`, `"postgres_live_verified": false`, `"reconciled": true`, `"actual_total_amount": "12500.50"`.
-- **Failure cases tested:** Unauthorized `filial_id` or sibling branch leak raises `PermissionError`; cursor loops raise `RuntimeError`; missing/excess target rows, incomplete `max_pages` runs, duplicates, or corrupted Decimal sums return `reconciled: False` with explicit `reasons`.
+- **Failure cases tested (`F42`, `F43`, `F50`):** Unauthorized `filial_id` or sibling branch leak raises `PermissionError`; cursor loops raise `RuntimeError`; post-completion `fact_orders` corruption returns `stale_or_corrupted_target`, changed branch sets return `scope_changed`, and incomplete/excess/mismatched totals return `reconciled: False` with explicit `reasons`.
 
 ---
 
