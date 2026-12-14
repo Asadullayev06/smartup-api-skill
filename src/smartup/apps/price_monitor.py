@@ -98,6 +98,13 @@ class PriceMonitorApp:
                     inventory_kind TEXT,
                     PRIMARY KEY (tenant_id, filial_id, product_id)
                 );
+                CREATE TABLE IF NOT EXISTS product_sync_runs (
+                    tenant_id TEXT NOT NULL,
+                    filial_id TEXT NOT NULL,
+                    complete INTEGER NOT NULL,
+                    product_count INTEGER NOT NULL,
+                    PRIMARY KEY (tenant_id, filial_id)
+                );
                 CREATE TABLE IF NOT EXISTS price_runs (
                     tenant_id TEXT NOT NULL,
                     filial_id TEXT NOT NULL,
@@ -202,6 +209,16 @@ class PriceMonitorApp:
                 """,
                 rows_to_write,
             )
+            conn.execute(
+                """
+                INSERT INTO product_sync_runs(tenant_id, filial_id, complete, product_count)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(tenant_id, filial_id) DO UPDATE SET
+                    complete = excluded.complete,
+                    product_count = excluded.product_count
+                """,
+                (self.tenant_id, filial_id, 1 if complete else 0, count),
+            )
             conn.commit()
         except Exception:
             conn.rollback()
@@ -216,16 +233,19 @@ class PriceMonitorApp:
         run_id: str,
         filial_id: str,
         max_price_type_pages: int = 10,
-        products_sync_complete: bool = True,
+        products_sync_complete: bool | None = None,
+        expected_price_type_codes: set[str] | frozenset[str] | None = None,
+        allow_empty_snapshot: bool = False,
         require_unique_run_id: bool = True,
     ) -> PriceMonitorRunResult:
-        """Capture currency- and branch-scoped prices with completeness & rollback safety."""
+        """Capture currency- and branch-scoped prices with strict F49 completeness checks."""
         if not run_id.strip():
             raise ValueError("run_id must be non-empty")
 
-        # 1. Paginate price_type completely using offset-limit
+        # 1. Paginate price_type completely using offset-limit and verify declared total count
         price_types: dict[str, str] = {}
         price_types_complete = False
+        declared_pt_total: int | None = None
         offset = 0
         limit = 10
         for _ in range(max_price_type_pages):
@@ -234,6 +254,10 @@ class PriceMonitorApp:
                 filial_id=filial_id,
                 payload={"limit": limit, "offset": offset},
             )
+            if pt_page.get("count") not in (None, ""):
+                declared_pt_total = int(
+                    normalize_decimal_value(pt_page["count"], field_name="count")
+                )
             pt_rows = pt_page.get("data", [])
             for pt in pt_rows:
                 price_types[str(pt["code"])] = str(pt.get("name", pt["code"]))
@@ -242,7 +266,10 @@ class PriceMonitorApp:
                 break
             offset += limit
 
-        # 2. Fetch product_price ({inventory[]} quirk) and validate monetary + branch fields
+        if declared_pt_total is not None and len(price_types) < declared_pt_total:
+            price_types_complete = False
+
+        # 2. Fetch product_price ({inventory[]} quirk) and validate quota, currency, and rows
         pp_page = self._post_mock(
             "product_price",
             filial_id=filial_id,
@@ -250,22 +277,25 @@ class PriceMonitorApp:
         )
         inv_rows = pp_page.get("inventory", [])
         limits_obj = pp_page.get("limits")
-        quota_halted = (
-            isinstance(limits_obj, dict)
-            and str(limits_obj.get("has_limit", "")).upper() == "Y"
-            and (
-                limits_obj.get("left_limit_quant") in (None, "")
-                or normalize_decimal_value(
-                    limits_obj.get("left_limit_quant"), field_name="left_limit_quant"
-                )
-                <= 0
-            )
-        )
-        product_prices_complete = not quota_halted
+        quota_halted = False
+        quota_unknown = False
+        if not isinstance(limits_obj, dict):
+            quota_unknown = True
+        else:
+            has_limit = str(limits_obj.get("has_limit", "")).upper()
+            if has_limit not in ("Y", "N"):
+                quota_unknown = True
+            elif has_limit == "Y":
+                raw_left = limits_obj.get("left_limit_quant")
+                if raw_left in (None, "") or (
+                    normalize_decimal_value(raw_left, field_name="left_limit_quant") <= 0
+                ):
+                    quota_halted = True
 
         current_rows: dict[tuple[str, str, str], Decimal] = {}
         duplicate_keys: list[str] = []
         observed_pt_codes: set[str] = set()
+        missing_currency_count = 0
         for item in inv_rows:
             if not isinstance(item, dict):
                 raise ValueError("product_price.inventory element must be an object")
@@ -277,9 +307,14 @@ class PriceMonitorApp:
                 raise ValueError("product_price item missing product_code")
             for p_entry in item.get("prices", []):
                 pt_code = str(p_entry.get("price_type_code") or "")
-                curr = str(p_entry.get("currency_code") or "UZS")
                 if not pt_code:
                     raise ValueError("price entry missing price_type_code")
+                curr_raw = p_entry.get("currency_code") or p_entry.get("currency")
+                if not curr_raw or not str(curr_raw).strip():
+                    curr = "UNKNOWN_CURRENCY"
+                    missing_currency_count += 1
+                else:
+                    curr = str(curr_raw).strip()
                 observed_pt_codes.add(pt_code)
                 price_dec = normalize_decimal_value(p_entry.get("price"), field_name="price")
                 k = (pt_code, p_code, curr)
@@ -287,26 +322,16 @@ class PriceMonitorApp:
                     duplicate_keys.append(f"{pt_code}:{p_code}:{curr}")
                 current_rows[k] = price_dec
 
-        missing_pt = tuple(sorted(set(price_types) - observed_pt_codes)) if current_rows else ()
-        snapshot_complete = bool(
-            products_sync_complete
-            and price_types_complete
-            and product_prices_complete
-            and not missing_pt
-            and not duplicate_keys
+        expected_pt_set = set(price_types) | set(expected_price_type_codes or ())
+        missing_pt = tuple(sorted(expected_pt_set - observed_pt_codes))
+        empty_export = len(inv_rows) == 0 or len(current_rows) == 0 or len(price_types) == 0
+        empty_blocked = empty_export and not allow_empty_snapshot
+        product_prices_complete = (
+            not quota_halted
+            and not quota_unknown
+            and missing_currency_count == 0
+            and not empty_blocked
         )
-
-        warnings: list[str] = []
-        if not products_sync_complete:
-            warnings.append("Product catalog sync incomplete; removals suppressed.")
-        if not price_types_complete:
-            warnings.append("Price type pagination incomplete.")
-        if quota_halted:
-            warnings.append("Quota floor/exhaustion triggered on product_price.")
-        if missing_pt:
-            warnings.append(f"Missing price types in export: {list(missing_pt)}")
-        if duplicate_keys:
-            warnings.append(f"Duplicate price rows detected: {duplicate_keys}")
 
         events: list[PriceChangeEvent] = []
         conn = self._connect()
@@ -320,15 +345,60 @@ class PriceMonitorApp:
                 if dup_run:
                     raise ValueError(f"Duplicate run_id '{run_id}' for filial '{filial_id}'")
 
+            ps_row = conn.execute(
+                "SELECT complete FROM product_sync_runs WHERE tenant_id = ? AND filial_id = ?",
+                (self.tenant_id, filial_id),
+            ).fetchone()
+            persisted_products_ok = bool(ps_row and ps_row[0] == 1)
+            effective_products_complete = persisted_products_ok and (
+                products_sync_complete is not False
+            )
+
+            snapshot_complete = bool(
+                effective_products_complete
+                and price_types_complete
+                and product_prices_complete
+                and not missing_pt
+                and not duplicate_keys
+            )
+
+            warnings: list[str] = []
+            if not persisted_products_ok:
+                warnings.append(
+                    "Product catalog sync missing or incomplete in DB; completeness denied."
+                )
+            elif products_sync_complete is False:
+                warnings.append("Product catalog sync incomplete; removals suppressed.")
+            if not price_types_complete:
+                warnings.append("Price type pagination incomplete.")
+            if quota_halted:
+                warnings.append("Quota floor/exhaustion triggered on product_price.")
+            if quota_unknown:
+                warnings.append("Quota state unknown (missing/invalid limits object).")
+            if empty_blocked:
+                warnings.append(
+                    "Empty price or price_type export is inconclusive without authoritative "
+                    "empty-catalog evidence."
+                )
+            if missing_currency_count > 0:
+                warnings.append(
+                    f"Missing currency_code on {missing_currency_count} row(s); UZS not assumed."
+                )
+            if missing_pt:
+                warnings.append(f"Missing price types in export: {list(missing_pt)}")
+            if duplicate_keys:
+                warnings.append(f"Duplicate price rows detected: {duplicate_keys}")
+
+            # Use ONLY the most recent comparable COMPLETE snapshot as baseline.
             prev_row = conn.execute(
-                "SELECT run_id, snapshot_complete FROM price_runs "
-                "WHERE tenant_id = ? AND filial_id = ? ORDER BY seq DESC LIMIT 1",
+                "SELECT run_id FROM price_runs "
+                "WHERE tenant_id = ? AND filial_id = ? AND snapshot_complete = 1 "
+                "ORDER BY seq DESC LIMIT 1",
                 (self.tenant_id, filial_id),
             ).fetchone()
             previous: dict[tuple[str, str, str], Decimal] = {}
-            prev_complete = False
+            prev_complete = prev_row is not None
             if prev_row:
-                prev_complete = bool(prev_row[1])
                 for pt_c, pr_c, curr_c, p_txt in conn.execute(
                     "SELECT price_type_code, product_code, currency_code, price_text "
                     "FROM price_snapshots "
@@ -375,22 +445,23 @@ class PriceMonitorApp:
         finally:
             conn.close()
 
-        can_infer_removed = snapshot_complete and prev_complete
+        can_confirm_changes = snapshot_complete and (prev_complete or not previous)
         for pt_c, pr_c, curr_c in sorted(set(previous) | set(current_rows)):
             key = (pt_c, pr_c, curr_c)
             old_v = previous.get(key)
             new_v = current_rows.get(key)
             if old_v == new_v:
                 continue
-            if old_v is None:
-                kind = "added"
-            elif new_v is None:
-                # Never classify a price as removed when either snapshot was partial/incomplete.
+            if not can_confirm_changes:
                 kind = (
                     "not_observed_incomplete_snapshot"
-                    if not can_infer_removed
-                    else "removed"
+                    if new_v is None
+                    else "unconfirmed_incomplete_snapshot"
                 )
+            elif old_v is None:
+                kind = "added"
+            elif new_v is None:
+                kind = "removed"
             elif new_v > old_v:
                 kind = "increased"
             else:
@@ -415,7 +486,7 @@ class PriceMonitorApp:
             tenant_id=self.tenant_id,
             filial_id=filial_id,
             snapshot_complete=snapshot_complete,
-            products_sync_complete=products_sync_complete,
+            products_sync_complete=effective_products_complete,
             price_types_complete=price_types_complete,
             product_prices_complete=product_prices_complete,
             captured_price_count=len(current_rows),
@@ -510,21 +581,24 @@ def main(argv: list[str] | None = None) -> int:
                 "inventory": [
                     {
                         "product_code": "00042",
-                        "prices": [{"price_type_code": "001", "price": "12500.50"}],
+                        "prices": [
+                            {
+                                "price_type_code": "001",
+                                "currency_code": "UZS",
+                                "price": "12500.50",
+                            }
+                        ],
                     }
-                ]
+                ],
+                "limits": {"has_limit": "N", "limit_quant": "", "left_limit_quant": ""},
             },
         )
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         db = args.db_path or (Path(tmp_dir) / "price_monitor_demo.db")
         app = PriceMonitorApp(db, httpx.MockTransport(_demo_handler), tenant_id=args.tenant_id)
-        _cnt, products_ok = app.sync_catalog_products(filial_id=args.filial_id)
-        result = app.capture_prices(
-            run_id="demo-run-1",
-            filial_id=args.filial_id,
-            products_sync_complete=products_ok,
-        )
+        _cnt, _products_ok = app.sync_catalog_products(filial_id=args.filial_id)
+        result = app.capture_prices(run_id="demo-run-1", filial_id=args.filial_id)
         print(app.render_markdown_report(result))
     return 0
 

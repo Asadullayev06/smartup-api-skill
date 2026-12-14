@@ -3,7 +3,13 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning prerelease tags.
 
-## [0.4.0-alpha] - Phase 1 & Phase 1.1 (Knowledge Intelligence, Developer Experience & Acceptance)
+## [0.4.0-alpha] - Phase 1, 1.1 & 1.2 (Knowledge Intelligence, Developer Experience & Acceptance)
+
+### Phase 1.2 Final Acceptance Fixes (`F48`–`F52`)
+- **F48 & F51 (`src/smartup/codegen.py`, `tests/unit/test_codegen.py`):** Converted `educational` and `future_authorized` cURL outputs to non-executable templates/stubs; locked `mock_executable` cURL to loopback `http://127.0.0.1:18080` with `-q --proto '=http' --max-redirs 0` and zero `--config`/secrets; pointed `mock_executable` JS/TS templates to `https://mock.smartup.invalid` with `createMockTransport()` and explicit rejection of native `globalThis.fetch` and unmarked callables (documented as preventive guardrails, not a security sandbox).
+- **F49 (`src/smartup/apps/price_monitor.py`):** Persisted `product_sync_runs` instead of defaulting `products_sync_complete=True`; detected missing price types even on empty exports; rejected unknown quota states and missing currencies (`UNKNOWN_CURRENCY`, never assuming `UZS`); anchored comparisons strictly to the most recent `snapshot_complete = 1` run and suppressed confirmed deltas on incomplete snapshots.
+- **F50 (`src/smartup/apps/postgres_sync.py`):** Persisted independent `source_manifest`, `sync_generation`, and `authorized_filials_digest` metadata; replaced self-referential `cursor == "-1"` reconciliation with manifest + scope verification (`no_op_resume` vs `newly_verified` vs `stale_or_corrupted_target` vs `scope_changed`), and supported `start_new_generation=True` re-synchronization.
+- **F52 & Dependency Audit (`src/smartup/evals.py`, `docs/en/evaluation-benchmark.md`):** Separated static catalog flag checks (`16/16`), behavioral interface refusal (`14/14` via `search_operations`/`generate_code`), interface security guards (`21/21`), Python syntax + boundary guard execution (`18/18`), and on-disk asset bytes (`95.9%`) from LLM evaluations (`not_evaluated`); ran `pip-audit 2.10.1` against OSV (`0` known vulnerabilities across `31` locked packages).
 
 ### Phase 1.1 Acceptance Fixes (`F38`–`F47`)
 - **F38 (`src/smartup/codegen.py`):** Separated generated clients into `educational`, `mock_executable`, and `future_authorized` templates; enforced pre-network `MockTransport` / `LiveAuthorizationBoundary` checks and kept `WRITE_EXECUTION_ENABLED = False`.

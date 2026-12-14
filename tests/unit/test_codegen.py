@@ -301,7 +301,7 @@ def test_f41_generated_python_generations_validation_dates_quota_and_errors() ->
     assert rl_res["incomplete_reason"] == "rate_limited_429"
 
 
-def test_f40_curl_shell_safe_bash_execution_and_powershell(tmp_path: Path) -> None:
+def test_f40_f48_curl_shell_safe_execution_and_boundaries(tmp_path: Path) -> None:
     catalog = load_catalog(ROOT / "catalog" / "catalog.json")
     special_payload = {
         "note": "O'zbek $export price\\path\nline2 — Маҳсулот",
@@ -312,6 +312,7 @@ def test_f40_curl_shell_safe_bash_execution_and_powershell(tmp_path: Path) -> No
         catalog,
         "price_type",
         "curl",
+        category="mock_executable",
         shell_target="bash",
         payload_override=special_payload,
     )
@@ -321,11 +322,16 @@ def test_f40_curl_shell_safe_bash_execution_and_powershell(tmp_path: Path) -> No
     ]
     joined = " ".join(ln.rstrip("\\").strip() for ln in cmd_lines)
     assert "-u " not in joined
-    assert "'https://app-api.smartup.online/b/anor/api/v2/mkr/price_type$export'" in bash_art.code
+    assert "--config" not in joined
+    assert "--max-redirs 0" in joined
+    assert "app-api.smartup.online" not in joined
+    assert "'http://127.0.0.1:18080/b/anor/api/v2/mkr/price_type$export'" in bash_art.code
 
     # Verify literal URL preservation via shlex parsing
     tokens = shlex.split(joined)
-    assert tokens[-1] == "https://app-api.smartup.online/b/anor/api/v2/mkr/price_type$export"
+    assert tokens[-1] == "http://127.0.0.1:18080/b/anor/api/v2/mkr/price_type$export"
+    assert "-q" in tokens
+    assert "-k" not in tokens and "--insecure" not in tokens and "-L" not in tokens
 
     # Execute actual Bash against a mocked `curl` script capturing exact argv bytes (POSIX)
     if os.name == "posix" and Path("/bin/bash").exists():
@@ -339,36 +345,61 @@ def test_f40_curl_shell_safe_bash_execution_and_powershell(tmp_path: Path) -> No
             encoding="utf-8",
         )
         mock_curl.chmod(0o755)
-        cfg_file = tmp_path / "auth.cfg"
-        cfg_file.write_text('header = "Authorization: Basic [MOCK]"\n', encoding="utf-8")
+        env = {**os.environ, "PATH": f"{tmp_path}:{os.environ.get('PATH', '')}"}
 
         script_file = tmp_path / "run.sh"
         script_file.write_text(bash_art.code, encoding="utf-8")
-        env = {
-            **os.environ,
-            "PATH": f"{tmp_path}:{os.environ.get('PATH', '')}",
-            "SMARTUP_CURL_CONFIG": str(cfg_file),
-        }
         proc = subprocess.run(  # noqa: S603
             ["/bin/bash", str(script_file)], env=env, capture_output=True, text=True, check=False
         )
         assert proc.returncode == 0, proc.stderr
         captured = json.loads(captured_args_file.read_text(encoding="utf-8"))
-        assert captured[-1] == "https://app-api.smartup.online/b/anor/api/v2/mkr/price_type$export"
+        assert captured[-1] == "http://127.0.0.1:18080/b/anor/api/v2/mkr/price_type$export"
         raw_idx = captured.index("--data-raw") + 1
         assert json.loads(captured[raw_idx]) == special_payload
 
-    # PowerShell target preserves literal $export & escaped '' apostrophes
+        # F48: educational and future_authorized cURL templates MUST NEVER invoke curl
+        for non_exec_cat, exp_rc in (("educational", 0), ("future_authorized", 1)):
+            captured_args_file.unlink(missing_ok=True)
+            art = generate_code(
+                catalog, "price_type", "curl", category=non_exec_cat, shell_target="bash"
+            )
+            non_comment = "\n".join(
+                ln for ln in art.code.splitlines() if ln.strip() and not ln.lstrip().startswith("#")
+            )
+            assert "--config" not in non_comment
+            assert "curl " not in non_comment
+            sfile = tmp_path / f"{non_exec_cat}.sh"
+            sfile.write_text(art.code, encoding="utf-8")
+            run_p = subprocess.run(  # noqa: S603
+                ["/bin/bash", str(sfile)], env=env, capture_output=True, text=True, check=False
+            )
+            assert run_p.returncode == exp_rc
+            assert not captured_args_file.exists()
+
+    # PowerShell target preserves literal $export & enforces F48 boundaries
     ps_art = generate_code(
         catalog,
         "price_type",
         "curl",
+        category="mock_executable",
         shell_target="powershell",
         payload_override=special_payload,
     )
     assert ps_art.shell_target == "powershell"
-    assert "'https://app-api.smartup.online/b/anor/api/v2/mkr/price_type$export'" in ps_art.code
+    ps_non_comment = "\n".join(
+        ln for ln in ps_art.code.splitlines() if ln.strip() and not ln.lstrip().startswith("#")
+    )
+    assert "'http://127.0.0.1:18080/b/anor/api/v2/mkr/price_type$export'" in ps_art.code
+    assert "app-api.smartup.online" not in ps_non_comment
+    assert "--config" not in ps_non_comment
     assert "$payload = @'" in ps_art.code
+
+    ps_fut = generate_code(
+        catalog, "price_type", "curl", category="future_authorized", shell_target="powershell"
+    )
+    assert "curl.exe" not in ps_fut.code
+    assert "throw " in ps_fut.code
 
 
 def test_generated_write_templates_disable_execution_and_validate_locally() -> None:
@@ -404,6 +435,8 @@ def test_f46_javascript_and_typescript_node_runtime_execution(tmp_path: Path) ->
         ("order_import", "typescript", "ts"),
     ):
         art = generate_code(catalog, op_id, lang)  # type: ignore[arg-type]
+        assert 'const BASE_URL = "https://mock.smartup.invalid";' in art.code
+        assert 'const BASE_URL = "https://app-api.smartup.online";' not in art.code
         out_file = tmp_path / f"{op_id}.{ext}"
         out_file.write_text(art.code, encoding="utf-8")
         if ext == "mjs":
@@ -412,24 +445,76 @@ def test_f46_javascript_and_typescript_node_runtime_execution(tmp_path: Path) ->
             )
             assert chk.returncode == 0, chk.stderr
 
+    # Also test future_authorized JS template refuses live calls even with authorization
+    fut_js = generate_code(
+        catalog, "v2_inventory_list", "javascript", category="future_authorized"
+    )
+    (tmp_path / "v2_inventory_list_fut.mjs").write_text(fut_js.code, encoding="utf-8")
+
     # Execute actual JS AND TS harness in Node 22 (--experimental-strip-types handles .ts)
     harness = tmp_path / "runner.mjs"
     harness.write_text(
         """
 import assert from "node:assert/strict";
 import {
+  createMockTransport,
   fetchV2InventoryList,
   parseNumericStringPreservingDigits,
 } from "./v2_inventory_list.mjs";
-import { fetchPriceType } from "./price_type.mjs";
-import { fetchV2OrderV3Export, redactSecretHeader } from "./v2_order_v3_export.mjs";
+import { createMockTransport as createPtMock, fetchPriceType } from "./price_type.mjs";
+import {
+  createMockTransport as createV3Mock,
+  fetchV2OrderV3Export,
+  redactSecretHeader,
+} from "./v2_order_v3_export.mjs";
 import { prepareOrderImport } from "./order_import.mjs";
-import { fetchV2InventoryList as fetchV2InventoryListTs } from "./v2_inventory_list.ts";
+import {
+  createMockTransport as createTsMock,
+  fetchV2InventoryList as fetchV2InventoryListTs,
+} from "./v2_inventory_list.ts";
+import {
+  createMockTransport as createFutMock,
+  fetchV2InventoryList as fetchFutInv,
+} from "./v2_inventory_list_fut.mjs";
 
-// 1. Live fetchImpl missing rejected before network
+// 1. Missing fetchImpl, native globalThis.fetch, and unmarked callable rejected (F51)
 await assert.rejects(
   () => fetchV2InventoryList({ filialId: "101", payload: {} }),
-  /Mock fetchImpl|disabled/i
+  /createMockTransport|disabled/i
+);
+await assert.rejects(
+  () => fetchV2InventoryList({ filialId: "101", payload: {}, fetchImpl: globalThis.fetch }),
+  /Native globalThis\\.fetch is rejected/
+);
+await assert.rejects(
+  () =>
+    fetchV2InventoryListTs({ filialId: "101", payload: {}, fetchImpl: globalThis.fetch }),
+  /Native globalThis\\.fetch is rejected/
+);
+assert.throws(
+  () => createMockTransport(globalThis.fetch),
+  /Native globalThis\\.fetch cannot be wrapped/
+);
+await assert.rejects(
+  () =>
+    fetchV2InventoryList({
+      filialId: "101",
+      payload: {},
+      fetchImpl: async () => new Response("{}", { status: 200 }),
+    }),
+  /Mock transport contract required/
+);
+
+// Future-authorized refuses execution in v0.4.0-alpha even with mock + authorization
+await assert.rejects(
+  () =>
+    fetchFutInv({
+      filialId: "101",
+      payload: {},
+      authorization: { issued: true },
+      fetchImpl: createFutMock(async () => new Response("{}")),
+    }),
+  /disabled in v0\\.4\\.0-alpha/
 );
 
 // 2. Numeric float lossy check & leading zero preservation
@@ -437,8 +522,9 @@ assert.equal(parseNumericStringPreservingDigits("0042.50"), "0042.50");
 assert.throws(() => parseNumericStringPreservingDigits(42.5), /IEEE-754/);
 assert.equal(redactSecretHeader("Basic YWJj"), "Basic [REDACTED]");
 
-// 3. Cursor pagination + duplicate detection + TS parity
-const mockInvFetch = async (_url, init) => {
+// 3. Cursor pagination + synthetic destination URL check + TS parity
+const mockHandler = async (url, init) => {
+  assert.ok(url.startsWith("https://mock.smartup.invalid/"));
   const cur = init.headers.cursor;
   if (cur === "0") {
     return new Response(
@@ -451,13 +537,17 @@ const mockInvFetch = async (_url, init) => {
     { status: 200 }
   );
 };
-const jsInv = await fetchV2InventoryList({ filialId: "101", payload: {}, fetchImpl: mockInvFetch });
+const jsInv = await fetchV2InventoryList({
+  filialId: "101",
+  payload: {},
+  fetchImpl: createMockTransport(mockHandler),
+});
 assert.equal(jsInv.completed, true);
 assert.equal(jsInv.rows.length, 2);
 const tsInv = await fetchV2InventoryListTs({
   filialId: "101",
   payload: {},
-  fetchImpl: mockInvFetch,
+  fetchImpl: createTsMock(mockHandler),
 });
 assert.equal(tsInv.completed, true);
 assert.equal(tsInv.rows.length, 2);
@@ -466,15 +556,17 @@ assert.equal(tsInv.rows.length, 2);
 const ptRes = await fetchPriceType({
   filialId: "101",
   payload: { limit: 10, offset: 0 },
-  fetchImpl: async () =>
-    new Response(
-      JSON.stringify({
-        count: "10",
-        data: [{ code: "001" }],
-        limits: { has_limit: "Y", left_limit_quant: "0" },
-      }),
-      { status: 200 }
-    ),
+  fetchImpl: createPtMock(
+    async () =>
+      new Response(
+        JSON.stringify({
+          count: "10",
+          data: [{ code: "001" }],
+          limits: { has_limit: "Y", left_limit_quant: "0" },
+        }),
+        { status: 200 }
+      )
+  ),
 });
 assert.equal(ptRes.completed, false);
 assert.equal(ptRes.incompleteReason, "quota_floor_reached");
@@ -484,7 +576,7 @@ let pCount = 0;
 const v3Res = await fetchV2OrderV3Export({
   filialId: "101",
   payload: { filial_code: "101" },
-  fetchImpl: async (_u, init) => {
+  fetchImpl: createV3Mock(async (_u, init) => {
     pCount += 1;
     const b = JSON.parse(init.body);
     return new Response(
@@ -495,7 +587,7 @@ const v3Res = await fetchV2OrderV3Export({
       }),
       { status: 200 }
     );
-  },
+  }),
 });
 assert.equal(pCount, 2);
 assert.equal(v3Res.completed, true);
@@ -506,8 +598,10 @@ await assert.rejects(
     fetchV2InventoryList({
       filialId: "101",
       payload: {},
-      fetchImpl: async () =>
-        new Response(JSON.stringify({ error_code: "99", message: "bad" }), { status: 200 }),
+      fetchImpl: createMockTransport(
+        async () =>
+          new Response(JSON.stringify({ error_code: "99", message: "bad" }), { status: 200 })
+      ),
     }),
   /HTTP 200 application error/
 );
@@ -516,14 +610,14 @@ await assert.rejects(
     fetchV2InventoryList({
       filialId: "101",
       payload: {},
-      fetchImpl: async () => ({ status: 302, ok: false }),
+      fetchImpl: createMockTransport(async () => ({ status: 302, ok: false })),
     }),
   /redirect/
 );
 const rlJs = await fetchV2InventoryList({
   filialId: "101",
   payload: {},
-  fetchImpl: async () => new Response("{}", { status: 429 }),
+  fetchImpl: createMockTransport(async () => new Response("{}", { status: 429 })),
 });
 assert.equal(rlJs.completed, false);
 assert.equal(rlJs.incompleteReason, "rate_limited_429");
@@ -533,11 +627,17 @@ await assert.rejects(
     fetchV2OrderV3Export({
       filialId: "101",
       payload: { filial_code: "101" },
-      fetchImpl: async () =>
-        new Response(
-          JSON.stringify({ order: [{ filial_id: "999", deal_id: "X" }], metadata: {}, limits: {} }),
-          { status: 200 }
-        ),
+      fetchImpl: createV3Mock(
+        async () =>
+          new Response(
+            JSON.stringify({
+              order: [{ filial_id: "999", deal_id: "X" }],
+              metadata: {},
+              limits: {},
+            }),
+            { status: 200 }
+          )
+      ),
     }),
   /Organization scope mismatch/
 );
