@@ -1,6 +1,6 @@
 """Bounded, read-only live verification harness for SmartUp API Phase 0.2+.
 
-Implements F11-F20 safeguards:
+Implements F11-F22 safeguards:
 - F11: Separates auth success, contract validation, blocked access, and inconclusive data.
 - F13: Validates actual response rows against hierarchical field-level contracts.
 - F14: Uses explicitly reviewed, endpoint-specific bounded probe definitions (blocks unbounded).
@@ -10,16 +10,24 @@ Implements F11-F20 safeguards:
 - F18: Halts on auth errors, denials, redirects, org mismatches, quota/rate limits, 5xx.
 - F19: Prefers documented project_code header values ('doc_example') by default.
 - F20: Distinguishes MockTransport from real Antigravity proxy Basic Auth.
+- F21: Persists fail-closed local org-scope incident lock on mismatch across runs/processes.
+- F22: Tracks 10 independent verification dimensions and separates global vs org-scoped refs.
 """
 
 from __future__ import annotations
 
+import fcntl
 import json
+import os
+import tempfile
 import time
-from collections.abc import Mapping
+import uuid
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -28,7 +36,7 @@ import httpx
 from smartup.auth import AuthMode, SmartUpRuntimeConfig
 from smartup.contracts import validate_response_contract
 from smartup.models import CatalogDocument, OperationRisk, OperationSpec
-from smartup.security import SecurityError, validate_api_url
+from smartup.security import SecurityError, sanitize_error_message, validate_api_url
 
 
 class VerificationOutcome(StrEnum):
@@ -86,6 +94,16 @@ class OrgScopeConfidence(StrEnum):
     UNKNOWN = "unknown"
 
 
+class OrgScopeModel(StrEnum):
+    """Official organizational scope taxonomy separating global refs from filial data (F22)."""
+
+    COMPANY_GLOBAL_REFERENCE = "company_global_reference"
+    MULTI_FILIAL_COMPANY_STREAM = "multi_filial_company_stream"
+    ORG_SCOPED_ECHOED = "org_scoped_echoed"
+    ORG_SCOPED_HEADER_ONLY = "org_scoped_header_only"
+    UNKNOWN = "unknown"
+
+
 class VerificationConfidence(StrEnum):
     """Confidence separating envelope checks from full field-level verification (F11, F13)."""
 
@@ -100,6 +118,181 @@ class VerificationConfidence(StrEnum):
 
 class ProbeBlockedError(SecurityError):
     """Raised when safe bounded request parameters cannot be constructed (F14)."""
+
+
+class OrgScopeSuspensionError(SecurityError):
+    """Raised when persistent organization-scope incident lock suspends live checks (F21)."""
+
+
+_COMPANY_GLOBAL_REF_OPS: frozenset[str] = frozenset(
+    {
+        "price_type",
+        "inventory",
+        "product_group",
+        "producer",
+        "service_export",
+        "legal_person",
+        "natural_person",
+        "persons_group_export",
+        "return_reason_export",
+        "v2_inventory_list",
+        "v2_legal_person_list",
+        "v2_natural_person_list",
+        "v2_person_group_list",
+        "v2_person_type_list",
+        "v2_product_group_list",
+        "v2_product_type_list",
+    }
+)
+
+_MULTI_FILIAL_STREAM_OPS: frozenset[str] = frozenset(
+    {
+        "v2_order_list",
+        "v2_order_products_list",
+    }
+)
+
+
+def resolve_incident_state_path(path: Path | None = None) -> Path:
+    """Resolve private local path (never inside git-tracked directories) for F21 lock."""
+    if path is not None:
+        return path
+    env_override = os.environ.get("SMARTUP_INCIDENT_STATE_PATH", "").strip()
+    if env_override:
+        return Path(env_override)
+    return Path.home() / ".cache" / "smartup-api-skill" / "org_scope_incident_lock.json"
+
+
+@contextmanager
+def _incident_file_lock(state_path: Path) -> Iterator[None]:
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = state_path.with_name(f"{state_path.name}.lock")
+    with lock_path.open("a+", encoding="utf-8") as lock_fh:
+        fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
+
+
+def _atomic_write_json(target: Path, payload: dict[str, Any]) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".incident_", suffix=".tmp", dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+        os.replace(tmp_name, target)
+    except Exception:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+        raise
+
+
+def load_org_scope_incident(path: Path | None = None) -> dict[str, Any] | None:
+    """Read persisted sanitized organization-scope incident marker, if present."""
+    state_path = resolve_incident_state_path(path)
+    if not state_path.exists():
+        return None
+    with _incident_file_lock(state_path):
+        if not state_path.exists():
+            return None
+        data = json.loads(state_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {"suspended": True, "corrupt_state": True}
+
+
+def assert_no_org_scope_suspension(path: Path | None = None) -> None:
+    """Fail closed if an unresolved organization-scope mismatch incident is active (F21)."""
+    state_path = resolve_incident_state_path(path)
+    if not state_path.exists():
+        return
+    with _incident_file_lock(state_path):
+        if not state_path.exists():
+            return
+        try:
+            data = json.loads(state_path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            raise OrgScopeSuspensionError(
+                "Live verification suspended: private incident marker unreadable "
+                "(operator review required before clearing)"
+            ) from exc
+        if not isinstance(data, dict) or data.get("suspended", True) is True:
+            incident_id = (
+                str(data.get("incident_id", "unknown")) if isinstance(data, dict) else "unknown"
+            )
+            op_id = (
+                str(data.get("operation_id", "unknown")) if isinstance(data, dict) else "unknown"
+            )
+            raise OrgScopeSuspensionError(
+                f"Live verification suspended (incident_id={incident_id}, operation_id={op_id}); "
+                "explicit authorized operator clearance required before resumption"
+            )
+
+
+def record_org_scope_incident(
+    *,
+    operation_id: str,
+    path: str,
+    classification: str,
+    auth_transport_mode: str,
+    notes: str,
+    incident_state_path: Path | None = None,
+) -> dict[str, Any]:
+    """Persist a sanitized fail-closed org-scope suspension marker in private local state (F21)."""
+    state_path = resolve_incident_state_path(incident_state_path)
+    incident: dict[str, Any] = {
+        "schema_version": 1,
+        "suspended": True,
+        "incident_id": f"ORG-INC-{uuid.uuid4().hex[:12].upper()}",
+        "recorded_at_utc": datetime.now(UTC).isoformat(),
+        "operation_id": operation_id,
+        "path": path,
+        "classification": classification,
+        "assessment": (
+            "potential_org_scope_mismatch_pending_investigation; "
+            "not_confirmed_unauthorized_disclosure"
+        ),
+        "auth_transport_mode": auth_transport_mode,
+        "sanitized_summary": sanitize_error_message(notes),
+        "investigation_status": "pending_operator_review",
+    }
+    with _incident_file_lock(state_path):
+        _atomic_write_json(state_path, incident)
+    return incident
+
+
+def clear_org_scope_suspension(
+    *,
+    operator_id: str,
+    review_note: str,
+    isolation_confirmed: bool,
+    incident_state_path: Path | None = None,
+) -> dict[str, Any]:
+    """Clear F21 org-scope suspension only after explicit authorized operator review."""
+    if isolation_confirmed is not True:
+        raise OrgScopeSuspensionError(
+            "Refusing to clear suspension: isolation_confirmed must be explicitly True"
+        )
+    if not operator_id.strip() or not review_note.strip():
+        raise OrgScopeSuspensionError(
+            "Refusing to clear suspension: operator_id and review_note are required"
+        )
+    state_path = resolve_incident_state_path(incident_state_path)
+    with _incident_file_lock(state_path):
+        existing: dict[str, Any] = {}
+        if state_path.exists():
+            loaded = json.loads(state_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                existing = loaded
+        updated = {
+            **existing,
+            "suspended": False,
+            "investigation_status": "cleared_by_authorized_operator",
+            "cleared_at_utc": datetime.now(UTC).isoformat(),
+            "cleared_by": operator_id.strip(),
+            "operator_review_note": sanitize_error_message(review_note.strip()),
+        }
+        _atomic_write_json(state_path, updated)
+    return updated
 
 
 @dataclass(frozen=True)
@@ -276,15 +469,191 @@ class EndpointCheckResult:
     field_contract_valid: bool | None = None
     field_validation_errors: list[str] = field(default_factory=list)
     org_scope_confidence: str = OrgScopeConfidence.UNKNOWN.value
+    org_scope_model: str = OrgScopeModel.UNKNOWN.value
     pagination_observed: str | None = None
     verification_confidence: str = VerificationConfidence.FAILED.value
     auth_transport_mode: str = "unknown"
     limits_has_limit: str | None = None
+    dimensions: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["outcome"] = self.outcome.value
         return data
+
+
+def classify_org_scope_model(operation: OperationSpec) -> OrgScopeModel:
+    """Classify whether an endpoint is global company reference or org-scoped (F22)."""
+    if operation.id in _COMPANY_GLOBAL_REF_OPS:
+        return OrgScopeModel.COMPANY_GLOBAL_REFERENCE
+    if operation.id in _MULTI_FILIAL_STREAM_OPS:
+        return OrgScopeModel.MULTI_FILIAL_COMPANY_STREAM
+    has_org_field = False
+
+    def _has_org(fields: list[Any]) -> bool:
+        for f in fields:
+            if f.name in ("filial_id", "filial_code"):
+                return True
+            if f.children and _has_org(f.children):
+                return True
+            if f.items and f.items.children and _has_org(f.items.children):
+                return True
+        return False
+
+    has_org_field = _has_org(operation.response_schema.fields)
+    if has_org_field:
+        return OrgScopeModel.ORG_SCOPED_ECHOED
+    if operation.risk == OperationRisk.READ:
+        return OrgScopeModel.ORG_SCOPED_HEADER_ONLY
+    return OrgScopeModel.UNKNOWN
+
+
+def compute_verification_dimensions(
+    operation: OperationSpec,
+    result: EndpointCheckResult,
+) -> dict[str, str]:
+    """Compute all 10 independent F22 verification dimensions without collapsing them."""
+    scope_model = classify_org_scope_model(operation)
+
+    if result.http_status == 200:
+        http_dim = "ok_200"
+    elif result.http_status is None:
+        http_dim = (
+            "transport_error"
+            if result.error_classification == ErrorClassification.TRANSPORT_ERROR.value
+            else "not_executed"
+        )
+    elif 300 <= result.http_status < 400:
+        http_dim = "redirect_blocked"
+    elif result.http_status >= 500:
+        http_dim = "server_error"
+    else:
+        http_dim = "client_error"
+
+    if result.envelope_valid is True:
+        env_dim = "valid"
+    elif result.envelope_valid is False:
+        env_dim = "invalid"
+    else:
+        env_dim = "not_evaluated"
+
+    if result.field_contract_valid is True:
+        field_dim = "passed"
+    elif result.field_contract_valid is False:
+        field_dim = "failed"
+    elif result.verification_confidence == VerificationConfidence.INCONCLUSIVE_EMPTY_ROWS.value:
+        field_dim = "inconclusive_empty"
+    elif (
+        result.verification_confidence
+        == VerificationConfidence.INCONCLUSIVE_MISSING_CONTRACT.value
+        or not result.field_contract_available
+    ):
+        field_dim = "missing_contract"
+    else:
+        field_dim = "not_evaluated"
+
+    if result.error_classification == ErrorClassification.PROBE_BLOCKED.value:
+        req_dim = "probe_blocked"
+    elif result.http_status is not None or (
+        result.error_classification == ErrorClassification.TRANSPORT_ERROR.value
+    ):
+        req_dim = "bounded_spec_validated"
+    else:
+        req_dim = "not_evaluated"
+
+    def _has_unknown_presence(fields: list[Any]) -> bool:
+        for f in fields:
+            if f.required == "unknown":
+                return True
+            if f.children and _has_unknown_presence(f.children):
+                return True
+        return False
+
+    if not operation.response_schema.fields:
+        comp_dim = "missing"
+    elif _has_unknown_presence(operation.response_schema.fields):
+        comp_dim = "partial_unknowns"
+    elif operation.official_verified:
+        comp_dim = "source_reconciled"
+    else:
+        comp_dim = "unreconciled"
+
+    org_dim = f"{scope_model.value}:{result.org_scope_confidence}"
+
+    if result.error_classification == ErrorClassification.PROBE_BLOCKED.value:
+        pag_dim = "unbounded_blocked"
+    elif result.row_count == 0:
+        pag_dim = "window_empty"
+    elif result.pagination_observed and "has_more=True" in result.pagination_observed:
+        pag_dim = "cursor_only_first_page"
+    elif result.pagination_observed:
+        pag_dim = "single_page_verified"
+    else:
+        pag_dim = "not_evaluated"
+
+    if result.outcome == VerificationOutcome.PASSED:
+        biz_dim = "semantics_documented_live_sample_only"
+    elif result.outcome == VerificationOutcome.INCONCLUSIVE:
+        biz_dim = "inconclusive"
+    else:
+        biz_dim = "unverified"
+
+    if result.auth_outcome == AuthOutcome.FORBIDDEN.value:
+        perm_dim = "forbidden"
+    elif result.auth_outcome == AuthOutcome.UNAUTHENTICATED.value:
+        perm_dim = "unauthenticated"
+    elif result.auth_outcome == AuthOutcome.AUTHENTICATED.value:
+        perm_dim = "authorized"
+    else:
+        perm_dim = "unknown"
+
+    return {
+        "authentication": result.auth_outcome,
+        "http_transport": http_dim,
+        "response_envelope": env_dim,
+        "sampled_field_validation": field_dim,
+        "request_contract": req_dim,
+        "response_contract_completeness": comp_dim,
+        "organization_scope": org_dim,
+        "pagination_completeness": pag_dim,
+        "business_semantics": biz_dim,
+        "permissions": perm_dim,
+    }
+
+
+def _finalize_check_result(
+    operation: OperationSpec,
+    result: EndpointCheckResult,
+) -> EndpointCheckResult:
+    scope_model = classify_org_scope_model(operation).value
+    dims = compute_verification_dimensions(operation, result)
+    return EndpointCheckResult(
+        operation_id=result.operation_id,
+        path=result.path,
+        api_version=result.api_version,
+        project_code_used=result.project_code_used,
+        outcome=result.outcome,
+        http_status=result.http_status,
+        latency_ms=result.latency_ms,
+        row_count=result.row_count,
+        has_limits_object=result.has_limits_object,
+        left_limit_quant=result.left_limit_quant,
+        envelope_keys=result.envelope_keys,
+        notes=result.notes,
+        auth_outcome=result.auth_outcome,
+        error_classification=result.error_classification,
+        envelope_valid=result.envelope_valid,
+        field_contract_available=result.field_contract_available,
+        field_contract_valid=result.field_contract_valid,
+        field_validation_errors=result.field_validation_errors,
+        org_scope_confidence=result.org_scope_confidence,
+        org_scope_model=scope_model,
+        pagination_observed=result.pagination_observed,
+        verification_confidence=result.verification_confidence,
+        auth_transport_mode=result.auth_transport_mode,
+        limits_has_limit=result.limits_has_limit,
+        dimensions=dims,
+    )
 
 
 def path_project_code(path: str) -> str:
@@ -525,7 +894,31 @@ def classify_read_response(
     expected_filial_code: str | None = None,
     auth_transport_mode: str = "unknown",
 ) -> EndpointCheckResult:
-    """Classify an HTTP response strictly with sanitized classifications (F11, F13, F15, F17)."""
+    """Classify an HTTP response strictly with sanitized classifications and 10 dimensions."""
+    result = _classify_read_response_inner(
+        operation,
+        http_status=http_status,
+        raw_text=raw_text,
+        project_code_used=project_code_used,
+        latency_ms=latency_ms,
+        expected_filial_id=expected_filial_id,
+        expected_filial_code=expected_filial_code,
+        auth_transport_mode=auth_transport_mode,
+    )
+    return _finalize_check_result(operation, result)
+
+
+def _classify_read_response_inner(
+    operation: OperationSpec,
+    *,
+    http_status: int,
+    raw_text: str,
+    project_code_used: str,
+    latency_ms: int | None = None,
+    expected_filial_id: str | None = None,
+    expected_filial_code: str | None = None,
+    auth_transport_mode: str = "unknown",
+) -> EndpointCheckResult:
     if 300 <= http_status < 400:
         return EndpointCheckResult(
             operation_id=operation.id,
@@ -1081,10 +1474,12 @@ def run_read_verification(
     probe_inputs: Mapping[str, Mapping[str, Any]] | None = None,
     timeout_seconds: float = 20.0,
     transport: httpx.BaseTransport | None = None,
+    incident_state_path: Path | None = None,
 ) -> list[EndpointCheckResult]:
     """Execute bounded read-only checks over selected read endpoints with safety halts."""
     config.assert_live_verification_allowed()
     validate_api_url(config.base_url)
+    assert_no_org_scope_suspension(incident_state_path)
 
     auth_transport_mode = (
         "mock_transport"
@@ -1118,26 +1513,35 @@ def run_read_verification(
     ) as client:
         for op in selected:
             proj = resolve_project_code(op, strategy=project_code_strategy)
+            if halt_reason is None and requests_sent < max_requests:
+                try:
+                    assert_no_org_scope_suspension(incident_state_path)
+                except OrgScopeSuspensionError:
+                    halt_reason = "org_scope_suspension_active"
+
             if halt_reason is not None or requests_sent >= max_requests:
                 reason = halt_reason or "request_budget_reached"
                 results.append(
-                    EndpointCheckResult(
-                        operation_id=op.id,
-                        path=op.path,
-                        api_version=op.api_version.value,
-                        project_code_used=proj,
-                        outcome=VerificationOutcome.SKIPPED,
-                        http_status=None,
-                        latency_ms=None,
-                        row_count=None,
-                        has_limits_object=None,
-                        left_limit_quant=None,
-                        envelope_keys=[],
-                        notes=f"Skipped due to safety halt ({reason})",
-                        auth_outcome=AuthOutcome.NOT_EXECUTED.value,
-                        error_classification=ErrorClassification.SKIPPED_BY_HALT.value,
-                        verification_confidence=VerificationConfidence.SKIPPED.value,
-                        auth_transport_mode=auth_transport_mode,
+                    _finalize_check_result(
+                        op,
+                        EndpointCheckResult(
+                            operation_id=op.id,
+                            path=op.path,
+                            api_version=op.api_version.value,
+                            project_code_used=proj,
+                            outcome=VerificationOutcome.SKIPPED,
+                            http_status=None,
+                            latency_ms=None,
+                            row_count=None,
+                            has_limits_object=None,
+                            left_limit_quant=None,
+                            envelope_keys=[],
+                            notes=f"Skipped due to safety halt ({reason})",
+                            auth_outcome=AuthOutcome.NOT_EXECUTED.value,
+                            error_classification=ErrorClassification.SKIPPED_BY_HALT.value,
+                            verification_confidence=VerificationConfidence.SKIPPED.value,
+                            auth_transport_mode=auth_transport_mode,
+                        ),
                     )
                 )
                 continue
@@ -1153,26 +1557,29 @@ def run_read_verification(
                 )
             except ProbeBlockedError:
                 results.append(
-                    EndpointCheckResult(
-                        operation_id=op.id,
-                        path=op.path,
-                        api_version=op.api_version.value,
-                        project_code_used=proj,
-                        outcome=VerificationOutcome.BLOCKED,
-                        http_status=None,
-                        latency_ms=None,
-                        row_count=None,
-                        has_limits_object=None,
-                        left_limit_quant=None,
-                        envelope_keys=[],
-                        notes=(
-                            "Blocked before transport: "
-                            "safe bounded request parameters unavailable"
+                    _finalize_check_result(
+                        op,
+                        EndpointCheckResult(
+                            operation_id=op.id,
+                            path=op.path,
+                            api_version=op.api_version.value,
+                            project_code_used=proj,
+                            outcome=VerificationOutcome.BLOCKED,
+                            http_status=None,
+                            latency_ms=None,
+                            row_count=None,
+                            has_limits_object=None,
+                            left_limit_quant=None,
+                            envelope_keys=[],
+                            notes=(
+                                "Blocked before transport: "
+                                "safe bounded request parameters unavailable"
+                            ),
+                            auth_outcome=AuthOutcome.NOT_EXECUTED.value,
+                            error_classification=ErrorClassification.PROBE_BLOCKED.value,
+                            verification_confidence=VerificationConfidence.BLOCKED.value,
+                            auth_transport_mode=auth_transport_mode,
                         ),
-                        auth_outcome=AuthOutcome.NOT_EXECUTED.value,
-                        error_classification=ErrorClassification.PROBE_BLOCKED.value,
-                        verification_confidence=VerificationConfidence.BLOCKED.value,
-                        auth_transport_mode=auth_transport_mode,
                     )
                 )
                 continue
@@ -1186,23 +1593,26 @@ def run_read_verification(
             except httpx.HTTPError as exc:
                 elapsed_ms = int((time.monotonic() - started) * 1000)
                 requests_sent += 1
-                res = EndpointCheckResult(
-                    operation_id=op.id,
-                    path=op.path,
-                    api_version=op.api_version.value,
-                    project_code_used=proj,
-                    outcome=VerificationOutcome.FAILED,
-                    http_status=None,
-                    latency_ms=elapsed_ms,
-                    row_count=None,
-                    has_limits_object=None,
-                    left_limit_quant=None,
-                    envelope_keys=[],
-                    notes=f"Transport failure ({type(exc).__name__}); details omitted",
-                    auth_outcome=AuthOutcome.UNKNOWN.value,
-                    error_classification=ErrorClassification.TRANSPORT_ERROR.value,
-                    verification_confidence=VerificationConfidence.FAILED.value,
-                    auth_transport_mode=auth_transport_mode,
+                res = _finalize_check_result(
+                    op,
+                    EndpointCheckResult(
+                        operation_id=op.id,
+                        path=op.path,
+                        api_version=op.api_version.value,
+                        project_code_used=proj,
+                        outcome=VerificationOutcome.FAILED,
+                        http_status=None,
+                        latency_ms=elapsed_ms,
+                        row_count=None,
+                        has_limits_object=None,
+                        left_limit_quant=None,
+                        envelope_keys=[],
+                        notes=f"Transport failure ({type(exc).__name__}); details omitted",
+                        auth_outcome=AuthOutcome.UNKNOWN.value,
+                        error_classification=ErrorClassification.TRANSPORT_ERROR.value,
+                        verification_confidence=VerificationConfidence.FAILED.value,
+                        auth_transport_mode=auth_transport_mode,
+                    ),
                 )
                 results.append(res)
                 halt_reason = "upstream_or_transport_error"
@@ -1219,6 +1629,16 @@ def run_read_verification(
                 auth_transport_mode=auth_transport_mode,
             )
             results.append(res)
+
+            if res.error_classification == ErrorClassification.ORG_SCOPE_MISMATCH.value:
+                record_org_scope_incident(
+                    operation_id=op.id,
+                    path=op.path,
+                    classification=res.org_scope_confidence,
+                    auth_transport_mode=auth_transport_mode,
+                    notes=res.notes,
+                    incident_state_path=incident_state_path,
+                )
 
             halt_reason = _should_halt_run(
                 op,

@@ -182,6 +182,96 @@
       "description": "Proxy mode ignored SMARTUP_API_AUTH_USERNAME and MockTransport results were not distinguished from real Antigravity proxy Basic Auth.",
       "resolution_status": "resolved",
       "mitigation": "Updated AuthMode.PROXY to encode Basic base64(SMARTUP_API_AUTH_USERNAME:SMARTUP_API_AUTH) and tracked auth_transport_mode explicitly."
+    },
+    {
+      "id": "F21",
+      "title": "Persistent fail-closed organization mismatch suspension",
+      "severity": "critical",
+      "scope": "src/smartup/read_verifier.py, tools/verify_reads.py, docs/en/org-isolation-and-suspension.md",
+      "description": "v2_order_list returned a row with a mismatched filial_id; subsequent verification runs needed persistent fail-closed suspension across batches and processes.",
+      "resolution_status": "resolved",
+      "mitigation": "Added file-locked sanitized incident marker in private local state blocking subsequent runs and concurrent threads/processes until explicit authorized operator clearance."
+    },
+    {
+      "id": "F22",
+      "title": "Independent 10-dimension verification and global vs org-scoped separation",
+      "severity": "high",
+      "scope": "src/smartup/read_verifier.py, docs/en/org-isolation-and-suspension.md",
+      "description": "Eight passing reference endpoints lacked response filial_id ('header_only_unverified') and verification results needed orthogonal dimensions.",
+      "resolution_status": "resolved",
+      "mitigation": "Added OrgScopeModel taxonomy separating company_global_reference vs multi_filial_company_stream vs org_scoped endpoints and 10 independent EndpointCheckResult dimensions."
+    },
+    {
+      "id": "F23",
+      "title": "Source-verified hierarchical contracts reacquired from official portal",
+      "severity": "high",
+      "scope": "src/smartup/models.py, schemas/catalog.schema.json, tools/reconcile_catalog.py, catalog/catalog.json",
+      "description": "Previous catalog schema generation used sequential heuristics that dropped nested paths on 38 requests and 23 responses.",
+      "resolution_status": "resolved",
+      "mitigation": "Reacquired official 21.09.2026 portal structures locally into gitignored raw_captures/ and rebuilt all 97 official endpoints from official JSON trees and parameter tables with provenance."
+    },
+    {
+      "id": "F24",
+      "title": "Endpoint-specific wire serialization and Decimal/leading-zero safety",
+      "severity": "high",
+      "scope": "src/smartup/models.py, src/smartup/contracts.py, catalog/catalog.json",
+      "description": "443 fields were blanket-converted to numeric_string without endpoint-level evidence.",
+      "resolution_status": "resolved",
+      "mitigation": "Added WireTypeSpec recording documented_type, observed_wire_type, supported_wire_variants, business type, and evidence_source; added exact Decimal normalization and identifier string preservation."
+    },
+    {
+      "id": "F25",
+      "title": "Independent presence, nullability, empty-string, and missing-field semantics",
+      "severity": "high",
+      "scope": "src/smartup/models.py, src/smartup/contracts.py, catalog/catalog.json",
+      "description": "Unknown response requirements were previously collapsed to 'optional' and conflated with nullability.",
+      "resolution_status": "resolved",
+      "mitigation": "Tracked presence, nullable, empty_string_accepted, and missing_field_behavior independently; preserved explicit 'unknown' on 2136 unstated response fields."
+    },
+    {
+      "id": "F26",
+      "title": "Canonical verification evidence ingestion distinguishing integrity from authenticity",
+      "severity": "high",
+      "scope": "src/smartup/evidence.py, catalog/verification_evidence.json",
+      "description": "Zero canonical evidence records existed and local hashes could be confused with proof of live server execution.",
+      "resolution_status": "resolved",
+      "mitigation": "Built ingest_captures_evidence() reconciling 54 sanitized captures and 44 unavailable ops into catalog/verification_evidence.json with digest checks plus explicit operator-review gating."
+    },
+    {
+      "id": "F27",
+      "title": "Complete approval token binding without confirmed default and boundary separation",
+      "severity": "critical",
+      "scope": "src/smartup/security.py, tests/security/test_security.py",
+      "description": "WriteApprovalToken defaulted is_write_confirmed=True and omitted api_origin, project_code, filial_id, contract_hash, method, path, nonce, revocation, and trusted boundary.",
+      "resolution_status": "resolved",
+      "mitigation": "Removed True defaults, separated prepare_write_approval -> TrustedApprovalBoundary.issue_from_prepared -> ApprovalRegistry.verify_and_consume/revoke_token, and bound all execution context."
+    },
+    {
+      "id": "F28",
+      "title": "Runtime authorization enforcement aligned with canonical catalog activation",
+      "severity": "critical",
+      "scope": "src/smartup/catalog.py, src/smartup/security.py",
+      "description": "assert_operation_allowed() only checked top-level booleans, allowing directly constructed or mutated OperationSpec instances to bypass evidence verification.",
+      "resolution_status": "resolved",
+      "mitigation": "Shared validate_operation_activation() across catalog validation and assert_operation_allowed(), rejecting missing/stale/offline-mock/sandbox-for-prod/unapproved evidence and unsupported ops."
+    },
+    {
+      "id": "F29",
+      "title": "Six independent contract test classes and product_photo_import audit",
+      "severity": "medium",
+      "scope": "tests/contract/test_independent_contracts.py, catalog/coverage_matrix.json",
+      "description": "Self-generated fixtures validated against self-generated schemas gave circular assurance and product_photo_import lacked a request example.",
+      "resolution_status": "resolved",
+      "mitigation": "Split contract tests into 6 independent classes with authored fixtures, fixed top-level array request contract for product_photo_import, and tracked 8 separate coverage dimensions."
+    },
+    {
+      "id": "F30",
+      "title": "Prerelease version consistency (v0.3.0-alpha / 0.3.0a1) and release packaging",
+      "severity": "medium",
+      "scope": "pyproject.toml, uv.lock, src/smartup/__init__.py, SKILL.md, README.md, CHANGELOG.md, catalog/",
+      "description": "Version strings diverged across pyproject.toml (0.2.0a1), __init__.py (0.2.1a1), and SKILL.md (0.2.1-alpha).",
+      "resolution_status": "resolved",
+      "mitigation": "Synchronized PEP 440 0.3.0a1 and tag/doc version v0.3.0-alpha / 0.3.0-alpha across all files and prepared wheel, sdist, Agent Skill ZIP, and SHA-256 checksums without publishing."
     }
   ],
   "api_discrepancies": [

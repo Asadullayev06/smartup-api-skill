@@ -757,7 +757,7 @@ wheels = [
 
 [[package]]
 name = "smartup-api-skill"
-version = "0.2.0a1"
+version = "0.3.0a1"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },

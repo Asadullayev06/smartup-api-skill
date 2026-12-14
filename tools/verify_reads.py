@@ -23,7 +23,10 @@ from smartup.auth import AuthConfigurationError, inspect_environment, load_runti
 from smartup.catalog import load_catalog
 from smartup.read_verifier import (
     EndpointCheckResult,
+    OrgScopeSuspensionError,
     VerificationOutcome,
+    clear_org_scope_suspension,
+    load_org_scope_incident,
     run_read_verification,
 )
 from smartup.security import SecurityError
@@ -54,6 +57,25 @@ def main(argv: list[str] | None = None) -> int:
         "--check-env",
         action="store_true",
         help="Inspect non-sensitive Phase 0.2 environment readiness and exit",
+    )
+    parser.add_argument(
+        "--incident-status",
+        action="store_true",
+        help="Show sanitized F21 org-scope suspension status without exposing secrets or org IDs",
+    )
+    parser.add_argument(
+        "--clear-incident",
+        action="store_true",
+        help="Clear persistent org-scope suspension after explicit authorized operator review",
+    )
+    parser.add_argument("--operator-id", default="", help="Authorized operator identifier")
+    parser.add_argument(
+        "--review-note", default="", help="Sanitized operator isolation review note"
+    )
+    parser.add_argument(
+        "--confirm-isolation",
+        action="store_true",
+        help="Explicit attestation that account/org isolation has been verified",
     )
     parser.add_argument(
         "--run",
@@ -103,34 +125,55 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    if args.incident_status:
+        incident = load_org_scope_incident()
+        payload = {"suspended": bool(incident and incident.get("suspended")), "incident": incident}
+        print(json.dumps(payload, indent=2))
+        return 0 if not (incident and incident.get("suspended")) else 2
+
+    if args.clear_incident:
+        try:
+            updated = clear_org_scope_suspension(
+                operator_id=args.operator_id,
+                review_note=args.review_note,
+                isolation_confirmed=bool(args.confirm_isolation),
+            )
+            print(json.dumps(updated, indent=2))
+            return 0
+        except OrgScopeSuspensionError as exc:
+            print(f"Blocked: {exc}", file=sys.stderr)
+            return 2
+
     if args.check_env or not args.run:
         diag = inspect_environment()
+        diag["org_scope_suspended"] = bool(
+            (inc := load_org_scope_incident()) and inc.get("suspended")
+        )
         print(json.dumps(diag, indent=2))
         if not args.run:
             return 0
 
     try:
         config = load_runtime_config(require_live_opt_in=True)
+        probe_inputs: dict[str, dict[str, Any]] | None = None
+        if args.probe_inputs is not None:
+            probe_inputs = json.loads(args.probe_inputs.read_text(encoding="utf-8"))
+
+        catalog_path = CATALOG_PATH if CATALOG_PATH.exists() else None
+        catalog = load_catalog(catalog_path)
+        results = run_read_verification(
+            catalog,
+            config,
+            operation_ids=args.ops,
+            project_code_strategy=args.project_code_strategy,
+            max_requests=args.max_requests,
+            min_remaining_quota=args.min_remaining_quota,
+            require_known_quota=not args.allow_unknown_quota,
+            probe_inputs=probe_inputs,
+        )
     except (AuthConfigurationError, SecurityError) as exc:
         print(f"Blocked: {exc}", file=sys.stderr)
         return 2
-
-    probe_inputs: dict[str, dict[str, Any]] | None = None
-    if args.probe_inputs is not None:
-        probe_inputs = json.loads(args.probe_inputs.read_text(encoding="utf-8"))
-
-    catalog_path = CATALOG_PATH if CATALOG_PATH.exists() else None
-    catalog = load_catalog(catalog_path)
-    results = run_read_verification(
-        catalog,
-        config,
-        operation_ids=args.ops,
-        project_code_strategy=args.project_code_strategy,
-        max_requests=args.max_requests,
-        min_remaining_quota=args.min_remaining_quota,
-        require_known_quota=not args.allow_unknown_quota,
-        probe_inputs=probe_inputs,
-    )
 
     summary = {
         outcome.value: sum(r.outcome == outcome for r in results)

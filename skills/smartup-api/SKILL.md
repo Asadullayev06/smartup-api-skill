@@ -4,8 +4,8 @@ description: Assist with SmartUp ERP/DMS/SFA usage, business terminology, REST i
 license: MIT
 compatibility: Knowledge-only guidance works without credentials, Python, or MCP. Python 3.12+ optional for offline schema/catalog tools; authorized SmartUp credentials required for live or sandbox requests.
 metadata:
-  version: '0.2.1-alpha'
-  status: 'phase-0.2.1-verified-harness'
+  version: '0.3.0-alpha'
+  status: 'phase-0.2.2-foundation-hardened'
   official_docs_release: '21.09.2026'
 ---
 # SmartUp API & Ecosystem Skill

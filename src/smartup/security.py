@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from smartup.models import OperationRisk, OperationSpec, VerificationStatus
+from smartup.models import OperationRisk, OperationSpec
 
 DEFAULT_BASE_URL = "https://app-api.smartup.online"
 DEFAULT_ALLOWED_HOSTS: frozenset[str] = frozenset({"app-api.smartup.online"})
@@ -193,8 +193,27 @@ def canonical_payload_hash(payload: dict[str, Any]) -> str:
 
 
 @dataclass(frozen=True)
+class PreparedWriteApproval:
+    """Unsigned preparation artifact produced before explicit human confirmation (F27)."""
+
+    operation_id: str
+    contract_hash: str
+    http_method: str
+    path: str
+    api_origin: str
+    project_code: str
+    tenant: str
+    filial_id: str
+    filial_code: str
+    environment: str
+    payload_hash: str
+    actor: str
+    prepared_at: datetime
+
+
+@dataclass(frozen=True)
 class WriteApprovalToken:
-    """Short-lived, single-use, cryptographically signed approval token (F03, F04)."""
+    """Short-lived, single-use, cryptographically signed approval token (F03, F04, F27)."""
 
     token_id: str
     operation_id: str
@@ -207,7 +226,14 @@ class WriteApprovalToken:
     issued_at: datetime | None = None
     issuer: str = ""
     signature: str = ""
-    is_write_confirmed: bool = True
+    is_write_confirmed: bool = False
+    api_origin: str = DEFAULT_BASE_URL
+    project_code: str = ""
+    filial_id: str = ""
+    contract_hash: str = ""
+    http_method: str = ""
+    path: str = ""
+    nonce: str = ""
 
 
 def _canonical_token_signing_bytes(token: WriteApprovalToken) -> bytes:
@@ -217,9 +243,16 @@ def _canonical_token_signing_bytes(token: WriteApprovalToken) -> bytes:
         raise SecurityError("Approval token expiry must be timezone-aware")
     material = {
         "token_id": token.token_id,
+        "nonce": token.nonce or token.token_id,
         "operation_id": token.operation_id,
+        "contract_hash": token.contract_hash,
+        "http_method": token.http_method,
+        "path": token.path,
+        "api_origin": token.api_origin,
+        "project_code": token.project_code,
         "payload_hash": token.payload_hash,
         "tenant": token.tenant,
+        "filial_id": token.filial_id,
         "filial_code": token.filial_code,
         "environment": token.environment,
         "actor": token.actor,
@@ -231,9 +264,56 @@ def _canonical_token_signing_bytes(token: WriteApprovalToken) -> bytes:
     return json.dumps(material, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
 
+def prepare_write_approval(
+    operation: OperationSpec,
+    *,
+    payload: dict[str, Any],
+    tenant: str,
+    filial_id: str,
+    filial_code: str,
+    environment: str,
+    actor: str,
+    api_origin: str = DEFAULT_BASE_URL,
+    project_code: str | None = None,
+    now: datetime | None = None,
+) -> PreparedWriteApproval:
+    """Prepare an unsigned F27 approval summary before explicit human confirmation."""
+    from smartup.catalog import compute_operation_contract_hash
+
+    validate_api_url(api_origin)
+    if not tenant.strip() or not filial_id.strip() or not filial_code.strip():
+        raise SecurityError("tenant, filial_id, and filial_code are required for write preparation")
+    if not actor.strip():
+        raise SecurityError("Non-empty actor is required for write preparation")
+    if environment not in ("sandbox", "production"):
+        raise SecurityError(f"Invalid write environment '{environment}'")
+    resolved_project = (
+        project_code
+        or operation.required_authentication.headers.get("project_code")
+        or ""
+    ).strip()
+    if not resolved_project:
+        raise SecurityError("project_code binding is required for write preparation")
+    return PreparedWriteApproval(
+        operation_id=operation.id,
+        contract_hash=compute_operation_contract_hash(operation),
+        http_method=operation.http_method,
+        path=operation.path,
+        api_origin=api_origin.strip(),
+        project_code=resolved_project,
+        tenant=tenant.strip(),
+        filial_id=filial_id.strip(),
+        filial_code=filial_code.strip(),
+        environment=environment,
+        payload_hash=canonical_payload_hash(payload),
+        actor=actor.strip(),
+        prepared_at=(now or datetime.now(UTC)).astimezone(UTC),
+    )
+
+
 @dataclass(frozen=True)
 class ApprovalAuthority:
-    """Trusted HMAC-SHA256 issuer and verifier for write approval tokens (F04)."""
+    """Trusted HMAC-SHA256 issuer and verifier for write approval tokens (F04, F27)."""
 
     issuer_id: str
     _signing_key: bytes
@@ -257,30 +337,50 @@ class ApprovalAuthority:
         filial_code: str,
         environment: str,
         actor: str,
+        is_write_confirmed: bool,
         ttl_seconds: int = 300,
         now: datetime | None = None,
-        is_write_confirmed: bool = True,
+        api_origin: str = DEFAULT_BASE_URL,
+        project_code: str = "",
+        filial_id: str = "",
+        contract_hash: str = "",
+        http_method: str = "",
+        path: str = "",
+        nonce: str = "",
     ) -> WriteApprovalToken:
-        """Issue a bound, single-use, HMAC-signed write approval token."""
-        if not token_id.strip() or not actor.strip():
-            raise SecurityError("token_id and actor must be non-empty")
+        """Issue a bound, single-use, HMAC-signed write approval token (explicit confirmation)."""
+        if is_write_confirmed is not True:
+            raise SecurityError(
+                "Explicit human confirmation (is_write_confirmed=True) is required (F27)"
+            )
+        resolved_nonce = nonce.strip() or token_id.strip()
+        if not token_id.strip() or not actor.strip() or not resolved_nonce:
+            raise SecurityError("token_id, nonce, and actor must be non-empty")
         if ttl_seconds <= 0 or ttl_seconds > 3600:
             raise SecurityError("Approval token TTL must be between 1 and 3600 seconds")
+        validate_api_url(api_origin)
         issued = (now or datetime.now(UTC)).astimezone(UTC)
         expires = issued + timedelta(seconds=ttl_seconds)
         unsigned = WriteApprovalToken(
-            token_id=token_id,
+            token_id=token_id.strip(),
             operation_id=operation_id,
             payload_hash=canonical_payload_hash(payload),
             tenant=tenant,
             filial_code=filial_code,
             environment=environment,
-            actor=actor,
+            actor=actor.strip(),
             expires_at=expires,
             issued_at=issued,
             issuer=self.issuer_id,
             signature="",
-            is_write_confirmed=is_write_confirmed,
+            is_write_confirmed=True,
+            api_origin=api_origin.strip(),
+            project_code=project_code.strip(),
+            filial_id=filial_id.strip(),
+            contract_hash=contract_hash.strip(),
+            http_method=http_method.strip().upper(),
+            path=path.strip(),
+            nonce=resolved_nonce,
         )
         sig = hmac.new(
             self._signing_key,
@@ -299,7 +399,14 @@ class ApprovalAuthority:
             issued_at=unsigned.issued_at,
             issuer=unsigned.issuer,
             signature=sig,
-            is_write_confirmed=unsigned.is_write_confirmed,
+            is_write_confirmed=True,
+            api_origin=unsigned.api_origin,
+            project_code=unsigned.project_code,
+            filial_id=unsigned.filial_id,
+            contract_hash=unsigned.contract_hash,
+            http_method=unsigned.http_method,
+            path=unsigned.path,
+            nonce=unsigned.nonce,
         )
 
     def verify_signature(self, token: WriteApprovalToken) -> None:
@@ -317,12 +424,124 @@ class ApprovalAuthority:
             raise SecurityError("Approval token signature invalid (forged or tampered)")
 
 
+@dataclass(frozen=True)
+class TrustedApprovalBoundary:
+    """Application-configured signing boundary separating agents from key ownership (F27)."""
+
+    _authority: ApprovalAuthority
+    authorized_actors: frozenset[str] = field(default_factory=frozenset)
+    expected_issuer_id: str = ""
+
+    def __post_init__(self) -> None:
+        if self.expected_issuer_id and self._authority.issuer_id != self.expected_issuer_id:
+            raise SecurityError("TrustedApprovalBoundary issuer configuration mismatch")
+
+    @classmethod
+    def from_bootstrap_secret(
+        cls,
+        *,
+        issuer_id: str,
+        signing_key: bytes,
+        authorized_actors: set[str] | frozenset[str] = frozenset(),
+    ) -> TrustedApprovalBoundary:
+        """Construct the trusted application-layer issuer outside calling-agent control."""
+        return cls(
+            _authority=ApprovalAuthority(issuer_id=issuer_id, _signing_key=signing_key),
+            authorized_actors=frozenset(a.strip() for a in authorized_actors if a.strip()),
+            expected_issuer_id=issuer_id,
+        )
+
+    @property
+    def issuer_id(self) -> str:
+        return self._authority.issuer_id
+
+    def verify_token_authority(self, authority: ApprovalAuthority) -> None:
+        """Reject caller-injected authorities not matching the trusted application boundary."""
+        if authority is not self._authority:
+            raise SecurityError(
+                "Untrusted ApprovalAuthority supplied outside TrustedApprovalBoundary (F27)"
+            )
+
+    def issue_from_prepared(
+        self,
+        prepared: PreparedWriteApproval,
+        *,
+        token_id: str,
+        nonce: str,
+        is_write_confirmed: bool,
+        ttl_seconds: int = 300,
+        now: datetime | None = None,
+    ) -> WriteApprovalToken:
+        """Mint a fully bound token exclusively from a prepared confirmation summary."""
+        if is_write_confirmed is not True:
+            raise SecurityError(
+                "Explicit write confirmation (is_write_confirmed=True) is required before issuance"
+            )
+        if self.authorized_actors and prepared.actor not in self.authorized_actors:
+            raise SecurityError("Actor is not authorized inside TrustedApprovalBoundary")
+        if not token_id.strip() or not nonce.strip():
+            raise SecurityError("Unique non-empty token_id and nonce are required")
+        if ttl_seconds <= 0 or ttl_seconds > 3600:
+            raise SecurityError("Approval token TTL must be between 1 and 3600 seconds")
+        issued = (now or datetime.now(UTC)).astimezone(UTC)
+        expires = issued + timedelta(seconds=ttl_seconds)
+        unsigned = WriteApprovalToken(
+            token_id=token_id.strip(),
+            operation_id=prepared.operation_id,
+            payload_hash=prepared.payload_hash,
+            tenant=prepared.tenant,
+            filial_code=prepared.filial_code,
+            environment=prepared.environment,
+            actor=prepared.actor,
+            expires_at=expires,
+            issued_at=issued,
+            issuer=self._authority.issuer_id,
+            signature="",
+            is_write_confirmed=True,
+            api_origin=prepared.api_origin,
+            project_code=prepared.project_code,
+            filial_id=prepared.filial_id,
+            contract_hash=prepared.contract_hash,
+            http_method=prepared.http_method,
+            path=prepared.path,
+            nonce=nonce.strip(),
+        )
+        sig = hmac.new(
+            self._authority._signing_key,
+            _canonical_token_signing_bytes(unsigned),
+            hashlib.sha256,
+        ).hexdigest()
+        return WriteApprovalToken(
+            token_id=unsigned.token_id,
+            operation_id=unsigned.operation_id,
+            payload_hash=unsigned.payload_hash,
+            tenant=unsigned.tenant,
+            filial_code=unsigned.filial_code,
+            environment=unsigned.environment,
+            actor=unsigned.actor,
+            expires_at=unsigned.expires_at,
+            issued_at=unsigned.issued_at,
+            issuer=unsigned.issuer,
+            signature=sig,
+            is_write_confirmed=True,
+            api_origin=unsigned.api_origin,
+            project_code=unsigned.project_code,
+            filial_id=unsigned.filial_id,
+            contract_hash=unsigned.contract_hash,
+            http_method=unsigned.http_method,
+            path=unsigned.path,
+            nonce=unsigned.nonce,
+        )
+
+
 @dataclass
 class ApprovalRegistry:
-    """Tracks consumed write approval tokens with optional SQLite durable replay store (F04)."""
+    """Tracks consumed and revoked tokens with optional SQLite durable store (F04, F27)."""
 
     storage_path: Path | None = None
     consumed_ids: set[str] = field(default_factory=set)
+    consumed_nonces: set[str] = field(default_factory=set)
+    revoked_ids: set[str] = field(default_factory=set)
 
     def __post_init__(self) -> None:
         if self.storage_path is not None:
@@ -331,33 +550,79 @@ class ApprovalRegistry:
                 conn.execute(
                     "CREATE TABLE IF NOT EXISTS consumed_approvals ("
                     "token_id TEXT PRIMARY KEY, "
+                    "nonce TEXT, "
                     "operation_id TEXT NOT NULL, "
                     "actor TEXT NOT NULL, "
                     "consumed_at TEXT NOT NULL)"
                 )
+                conn.execute(
+                    "CREATE TABLE IF NOT EXISTS revoked_approvals ("
+                    "token_id TEXT PRIMARY KEY, "
+                    "revoked_by TEXT NOT NULL, "
+                    "reason TEXT NOT NULL, "
+                    "revoked_at TEXT NOT NULL)"
+                )
                 conn.commit()
 
-    def _is_consumed_durable(self, token_id: str) -> bool:
+    def revoke_token(
+        self,
+        token_id: str,
+        *,
+        revoked_by: str,
+        reason: str,
+        now: datetime | None = None,
+    ) -> None:
+        """Durably revoke an unused approval token prior to execution (F27)."""
+        if not token_id.strip() or not revoked_by.strip():
+            raise SecurityError("token_id and revoked_by are required for revocation")
+        when = (now or datetime.now(UTC)).astimezone(UTC).isoformat()
         if self.storage_path is None:
-            return token_id in self.consumed_ids
+            self.revoked_ids.add(token_id.strip())
+            return
+        with sqlite3.connect(self.storage_path) as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO revoked_approvals "
+                "(token_id, revoked_by, reason, revoked_at) VALUES (?, ?, ?, ?)",
+                (token_id.strip(), revoked_by.strip(), reason.strip(), when),
+            )
+            conn.commit()
+
+    def _is_revoked_durable(self, token_id: str) -> bool:
+        if self.storage_path is None:
+            return token_id in self.revoked_ids
         with sqlite3.connect(self.storage_path) as conn:
             row = conn.execute(
-                "SELECT 1 FROM consumed_approvals WHERE token_id = ?",
+                "SELECT 1 FROM revoked_approvals WHERE token_id = ?",
                 (token_id,),
             ).fetchone()
             return row is not None
 
+    def _is_consumed_durable(self, token_id: str, nonce: str) -> bool:
+        if self.storage_path is None:
+            return token_id in self.consumed_ids or (bool(nonce) and nonce in self.consumed_nonces)
+        with sqlite3.connect(self.storage_path) as conn:
+            row = conn.execute(
+                "SELECT 1 FROM consumed_approvals "
+                "WHERE token_id = ? OR (nonce IS NOT NULL AND nonce = ?)",
+                (token_id, nonce),
+            ).fetchone()
+            return row is not None
+
     def _mark_consumed_durable(self, token: WriteApprovalToken, current: datetime) -> None:
+        resolved_nonce = token.nonce or token.token_id
         if self.storage_path is None:
             self.consumed_ids.add(token.token_id)
+            self.consumed_nonces.add(resolved_nonce)
             return
         with sqlite3.connect(self.storage_path) as conn:
             try:
                 conn.execute(
-                    "INSERT INTO consumed_approvals (token_id, operation_id, actor, consumed_at) "
-                    "VALUES (?, ?, ?, ?)",
+                    "INSERT INTO consumed_approvals "
+                    "(token_id, nonce, operation_id, actor, consumed_at) "
+                    "VALUES (?, ?, ?, ?, ?)",
                     (
                         token.token_id,
+                        resolved_nonce,
                         token.operation_id,
                         token.actor,
                         current.astimezone(UTC).isoformat(),
@@ -379,17 +644,38 @@ class ApprovalRegistry:
         filial_code: str,
         environment: str,
         actor: str,
-        authority: ApprovalAuthority,
+        authority: ApprovalAuthority | None = None,
+        trusted_boundary: TrustedApprovalBoundary | None = None,
+        api_origin: str | None = None,
+        project_code: str | None = None,
+        filial_id: str | None = None,
+        contract_hash: str | None = None,
+        http_method: str | None = None,
+        path: str | None = None,
         now: datetime | None = None,
     ) -> None:
-        """Validate issuer signature, actor, expiry, scope, payload hash, and durable replay."""
-        authority.verify_signature(token)
+        """Validate issuer boundary, signature, actor, revocation, expiry, bindings, and replay."""
+        effective_authority = authority
+        if trusted_boundary is not None:
+            if effective_authority is None:
+                effective_authority = trusted_boundary._authority
+            else:
+                trusted_boundary.verify_token_authority(effective_authority)
+        if effective_authority is None:
+            raise SecurityError("Trusted ApprovalAuthority or TrustedApprovalBoundary is required")
+        effective_authority.verify_signature(token)
+
         current = (now or datetime.now(UTC)).astimezone(UTC)
         if not actor.strip() or not token.actor.strip():
             raise SecurityError("Approval token requires a non-empty actor")
         if token.actor != actor:
             raise SecurityError("Approval token actor mismatch")
-        if self._is_consumed_durable(token.token_id):
+        if self._is_revoked_durable(token.token_id):
+            raise SecurityError("Approval token has been revoked")
+        resolved_nonce = token.nonce or token.token_id
+        if not resolved_nonce:
+            raise SecurityError("Approval token requires a non-empty unique nonce")
+        if self._is_consumed_durable(token.token_id, resolved_nonce):
             raise SecurityError("Approval token has already been used (replay rejected)")
         if token.issued_at is None or token.issued_at.tzinfo is None:
             raise SecurityError("Approval token issued_at must be timezone-aware")
@@ -399,7 +685,7 @@ class ApprovalRegistry:
             raise SecurityError("Approval token is not yet valid")
         if current >= token.expires_at:
             raise SecurityError("Approval token has expired")
-        if not token.is_write_confirmed:
+        if token.is_write_confirmed is not True:
             raise SecurityError("Approval token was not explicitly confirmed")
         if token.operation_id != operation_id:
             raise SecurityError("Approval token operation mismatch")
@@ -407,6 +693,26 @@ class ApprovalRegistry:
             raise SecurityError("Approval token tenant or branch mismatch")
         if token.environment != environment:
             raise SecurityError("Approval token environment mismatch")
+        if api_origin is not None and token.api_origin != api_origin:
+            raise SecurityError("Approval token api_origin mismatch")
+        if project_code is not None and token.project_code and token.project_code != project_code:
+            raise SecurityError("Approval token project_code mismatch")
+        if project_code is not None and not token.project_code:
+            raise SecurityError("Approval token missing bound project_code")
+        if filial_id is not None and token.filial_id and token.filial_id != filial_id:
+            raise SecurityError("Approval token filial_id mismatch")
+        if filial_id is not None and not token.filial_id:
+            raise SecurityError("Approval token missing bound filial_id")
+        if contract_hash is not None and token.contract_hash != contract_hash:
+            raise SecurityError("Approval token contract_hash mismatch")
+        if http_method is not None and token.http_method and token.http_method != http_method:
+            raise SecurityError("Approval token http_method mismatch")
+        if http_method is not None and not token.http_method:
+            raise SecurityError("Approval token missing bound http_method")
+        if path is not None and token.path and token.path != path:
+            raise SecurityError("Approval token path mismatch")
+        if path is not None and not token.path:
+            raise SecurityError("Approval token missing bound path")
         if token.payload_hash != canonical_payload_hash(payload):
             raise SecurityError("Approval token payload hash mismatch (payload modified)")
         self._mark_consumed_durable(token, current)
@@ -416,61 +722,55 @@ def assert_operation_allowed(
     operation: OperationSpec,
     *,
     allow_writes: bool = False,
+    write_transport_enabled: bool = False,
     environment: str = "read-only",
     approval_token: WriteApprovalToken | None = None,
     approval_registry: ApprovalRegistry | None = None,
     approval_authority: ApprovalAuthority | None = None,
+    trusted_boundary: TrustedApprovalBoundary | None = None,
     payload: dict[str, Any] | None = None,
     tenant: str | None = None,
+    filial_id: str | None = None,
     filial_code: str | None = None,
+    api_origin: str = DEFAULT_BASE_URL,
+    project_code: str | None = None,
     actor: str | None = None,
     now: datetime | None = None,
 ) -> None:
-    """Enforce read-only defaults, verification gating, tenant scope, and write approvals."""
-    if operation.risk == OperationRisk.UNKNOWN:
-        raise SecurityError(f"Operation '{operation.id}' has unknown risk and is blocked")
-    if not operation.enabled:
+    """Enforce F28 runtime evidence validation, read-only defaults, and F27 approval bindings."""
+    from smartup.catalog import compute_operation_contract_hash, validate_operation_activation
+
+    validate_api_url(api_origin)
+    activation_errors = validate_operation_activation(
+        operation,
+        environment=environment if environment in ("sandbox", "production") else None,
+        require_enabled=True,
+    )
+    if activation_errors:
         raise SecurityError(
-            f"Operation '{operation.id}' is disabled (status={operation.verification_status.value})"
-        )
-    if not operation.official_verified or not operation.live_verified:
-        raise SecurityError(
-            f"Operation '{operation.id}' lacks required official and live verification"
-        )
-    if operation.verification_status not in (
-        VerificationStatus.LIVE_READ_TESTED,
-        VerificationStatus.SANDBOX_WRITE_TESTED,
-        VerificationStatus.PRODUCTION_OBSERVED,
-    ):
-        raise SecurityError(
-            f"Operation '{operation.id}' status '{operation.verification_status.value}' cannot run"
+            f"Operation '{operation.id}' failed runtime activation enforcement: "
+            + "; ".join(activation_errors)
         )
     if not tenant or not filial_code:
         raise SecurityError("Explicit tenant and filial_code context are required")
 
     if operation.risk in (OperationRisk.WRITE, OperationRisk.DESTRUCTIVE):
-        if not allow_writes:
+        if not (allow_writes or write_transport_enabled):
             raise SecurityError("Write operations are disabled by read-only default")
         if environment not in ("sandbox", "production"):
             raise SecurityError(f"Invalid write environment '{environment}'")
-        controls_ok = (
-            operation.approval_required
-            and operation.sandbox_verified
-            and operation.readback_verified
-        )
-        if not controls_ok:
-            raise SecurityError(f"Write operation '{operation.id}' lacks mandatory safety controls")
         if (
             approval_token is None
             or approval_registry is None
-            or approval_authority is None
+            or (approval_authority is None and trusted_boundary is None)
             or payload is None
             or not actor
         ):
             raise SecurityError(
-                "Write operation requires a signed approval token, authority, registry, "
-                "actor, and payload"
+                "Write operation requires a signed approval token, trusted boundary/authority, "
+                "registry, actor, and payload"
             )
+        expected_contract_hash = compute_operation_contract_hash(operation)
         approval_registry.verify_and_consume(
             approval_token,
             operation_id=operation.id,
@@ -480,5 +780,12 @@ def assert_operation_allowed(
             environment=environment,
             actor=actor,
             authority=approval_authority,
+            trusted_boundary=trusted_boundary,
+            api_origin=api_origin,
+            project_code=project_code,
+            filial_id=filial_id,
+            contract_hash=expected_contract_hash if approval_token.contract_hash else None,
+            http_method=operation.http_method if project_code is not None else None,
+            path=operation.path if project_code is not None else None,
             now=now,
         )

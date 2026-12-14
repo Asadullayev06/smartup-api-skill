@@ -3,7 +3,18 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning prerelease tags.
 
-## [Unreleased] - Phase 0.2 / 0.2.1
+## [0.3.0-alpha] - Phase 0.2.2 (Organization Isolation, Contract Accuracy & Hardening)
+
+### Added & Changed
+- **F21 (`src/smartup/read_verifier.py`, `tools/verify_reads.py`, `docs/en/org-isolation-and-suspension.md`):** Implemented fail-closed persistent organization-scope incident lock with `fcntl.flock` concurrency safety, blocking subsequent runs and separate processes until explicit authorized operator clearance (`--clear-incident --confirm-isolation`); documented private admin checklist.
+- **F22 (`src/smartup/read_verifier.py`):** Separated verification into `10` independent dimensions (`authentication`, `http_transport`, `response_envelope`, `sampled_field_validation`, `request_contract`, `response_contract_completeness`, `organization_scope`, `pagination_completeness`, `business_semantics`, `permissions`) and distinguished `company_global_reference` vs `multi_filial_company_stream` vs `org_scoped` endpoints.
+- **F23–F25 (`src/smartup/models.py`, `src/smartup/contracts.py`, `tools/reconcile_catalog.py`, `catalog/catalog.json`):** Reacquired official `21.09.2026` portal structures cleanly outside git and rebuilt all `97` official contracts from exact JSON trees + parameter tables (`1,413` request fields, `2,381` response fields), preserving `WireTypeSpec`, `Decimal` precision, leading-zero identifier strings, and `2,136` explicit `unknown` response presence requirements without blanket `numeric_string` or `optional` conversions.
+- **F26 (`src/smartup/evidence.py`, `catalog/verification_evidence.json`):** Added structured canonical evidence ingestion reconciling `54` sanitized captures and `44` unavailable operations, explicitly distinguishing local SHA-256 digest integrity from trusted operator-reviewed authenticity.
+- **F27–F28 (`src/smartup/security.py`, `src/smartup/catalog.py`):** Extended `WriteApprovalToken` with full execution context (`api_origin`, `project_code`, `filial_id`, `contract_hash`, `http_method`, `path`, `nonce`), removed `is_write_confirmed=True` defaults, added `prepare_write_approval` / `TrustedApprovalBoundary` / durable revocation, and enforced `validate_operation_activation()` inside `assert_operation_allowed()`.
+- **F29 (`tests/contract/test_independent_contracts.py`, `catalog/coverage_matrix.json`):** Split contract verification into `6` independent test classes, audited `product_photo_import` with its top-level array request contract, and added safe test specifications for all `46` non-row-verified reads in `catalog/read_verification_matrix.json`.
+- **F30 (`pyproject.toml`, `uv.lock`, `src/smartup/__init__.py`, `SKILL.md`, `README.md`, `docs/en/release-v0.3.0-alpha.md`):** Unified prerelease versioning to `v0.3.0-alpha` (`0.3.0a1` PEP 440) and prepared build & checksum artifacts pending manual approval.
+
+## [0.2.1-alpha] - Phase 0.2.1 (Live Read Harness & F01–F20 Remediation)
 
 ### Added
 - Remediated all `F01`–`F20` review findings and separated API discrepancies into `API-D01`–`API-D11` in `catalog/findings.json` and `docs/en/contract-discrepancies.md`.

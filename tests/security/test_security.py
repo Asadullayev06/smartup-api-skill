@@ -6,17 +6,29 @@ from pathlib import Path
 
 import pytest
 
-from smartup.catalog import load_catalog
-from smartup.models import OperationRisk
+from smartup.catalog import (
+    compute_operation_contract_hash,
+    compute_verification_evidence_hash,
+    load_catalog,
+)
+from smartup.models import (
+    OperationRisk,
+    OperationSpec,
+    SourceKind,
+    VerificationRecord,
+    VerificationStatus,
+)
 from smartup.security import (
     ApprovalAuthority,
     ApprovalRegistry,
     MigrationDiagnosticPolicy,
     SecurityError,
+    TrustedApprovalBoundary,
     WriteApprovalToken,
     assert_operation_allowed,
     canonical_payload_hash,
     frame_untrusted_payload,
+    prepare_write_approval,
     redact_secrets,
     sanitize_error_message,
     validate_api_url,
@@ -25,6 +37,31 @@ from smartup.security import (
 
 ROOT = Path(__file__).resolve().parents[2]
 CANONICAL_CATALOG = ROOT / "catalog" / "catalog.json"
+
+
+def _make_bound_verified_write(order_import: OperationSpec) -> OperationSpec:
+    candidate = order_import.model_copy(
+        update={
+            "enabled": True,
+            "live_verified": True,
+            "sandbox_verified": True,
+            "readback_verified": True,
+            "verification_status": VerificationStatus.SANDBOX_WRITE_TESTED,
+        }
+    )
+    rec = VerificationRecord(
+        kind="sandbox-write-test",
+        date="2026-12-14",
+        environment="sandbox",
+        actor="ci-harness",
+        outcome="passed",
+        summary="Bounded sandbox write + readback verified",
+        fixture_hash="sha256:synthetic-write-fixture",
+        contract_hash=compute_operation_contract_hash(candidate),
+        base_url="https://app-api.smartup.online",
+    )
+    bound_rec = rec.model_copy(update={"evidence_hash": compute_verification_evidence_hash(rec)})
+    return candidate.model_copy(update={"verification_evidence": [bound_rec]})
 
 
 def test_host_allowlist_and_retired_rejection() -> None:
@@ -150,15 +187,7 @@ def test_unverified_operations_refused_in_phase01() -> None:
 def test_write_approval_token_actor_signature_and_durable_replay_f03_f04(tmp_path: Path) -> None:
     doc = load_catalog(CANONICAL_CATALOG)
     order_import = next(op for op in doc.operations if op.id == "order_import")
-    verified_write = order_import.model_copy(
-        update={
-            "enabled": True,
-            "live_verified": True,
-            "sandbox_verified": True,
-            "readback_verified": True,
-            "verification_status": "sandbox_write_tested",
-        }
-    )
+    verified_write = _make_bound_verified_write(order_import)
     payload = {"order": [{"external_id": "SYN-1", "filial_code": "SYN-F1"}]}
     now = datetime(2026, 12, 14, 10, 0, tzinfo=UTC)
     authority = ApprovalAuthority("smartup-ci-authority", b"synthetic-signing-key-32-bytes!!")
@@ -170,6 +199,7 @@ def test_write_approval_token_actor_signature_and_durable_replay_f03_f04(tmp_pat
         filial_code="SYN-F1",
         environment="sandbox",
         actor="reviewer-1",
+        is_write_confirmed=True,
         ttl_seconds=300,
         now=now,
     )
@@ -314,3 +344,241 @@ def test_write_approval_token_actor_signature_and_durable_replay_f03_f04(tmp_pat
             actor="reviewer-1",
             now=now,
         )
+
+
+def test_complete_approval_binding_boundary_and_revocation_f27(tmp_path: Path) -> None:
+    doc = load_catalog(CANONICAL_CATALOG)
+    order_import = next(op for op in doc.operations if op.id == "order_import")
+    verified_write = _make_bound_verified_write(order_import)
+    payload = {"order": [{"external_id": "SYN-F27", "filial_code": "SYN-F1"}]}
+    now = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
+
+    # Default token must NOT default is_write_confirmed to True
+    raw_tok = WriteApprovalToken(
+        token_id="t0",
+        operation_id="order_import",
+        payload_hash=canonical_payload_hash(payload),
+        tenant="syn-tenant",
+        filial_code="SYN-F1",
+        environment="sandbox",
+        actor="reviewer-1",
+        expires_at=now + timedelta(minutes=5),
+    )
+    assert raw_tok.is_write_confirmed is False
+
+    boundary = TrustedApprovalBoundary.from_bootstrap_secret(
+        issuer_id="prod-boundary-issuer",
+        signing_key=b"boundary-secret-key-at-least-32-bytes!",
+        authorized_actors={"reviewer-1"},
+    )
+    prepared = prepare_write_approval(
+        verified_write,
+        payload=payload,
+        tenant="syn-tenant",
+        filial_id="101",
+        filial_code="SYN-F1",
+        environment="sandbox",
+        actor="reviewer-1",
+        project_code="trade",
+        now=now,
+    )
+    with pytest.raises(SecurityError, match="Explicit write confirmation"):
+        boundary.issue_from_prepared(
+            prepared,
+            token_id="tok-unconf",
+            nonce="nonce-unconf",
+            is_write_confirmed=False,
+            now=now,
+        )
+
+    bound_token = boundary.issue_from_prepared(
+        prepared,
+        token_id="tok-bound-1",
+        nonce="nonce-bound-1",
+        is_write_confirmed=True,
+        now=now,
+    )
+
+    # Rogue authority supplied by caller rejected by trusted boundary
+    rogue_auth = ApprovalAuthority("prod-boundary-issuer", b"rogue-signing-key-32-bytes-long!")
+    db_path = tmp_path / "f27.sqlite3"
+    reg = ApprovalRegistry(storage_path=db_path)
+    with pytest.raises(SecurityError, match="TrustedApprovalBoundary"):
+        assert_operation_allowed(
+            verified_write,
+            allow_writes=True,
+            environment="sandbox",
+            approval_token=bound_token,
+            approval_registry=reg,
+            approval_authority=rogue_auth,
+            trusted_boundary=boundary,
+            payload=payload,
+            tenant="syn-tenant",
+            filial_id="101",
+            filial_code="SYN-F1",
+            project_code="trade",
+            actor="reviewer-1",
+            now=now,
+        )
+
+    # Mismatched project_code or filial_id rejected
+    with pytest.raises(SecurityError, match="project_code mismatch"):
+        assert_operation_allowed(
+            verified_write,
+            allow_writes=True,
+            environment="sandbox",
+            approval_token=bound_token,
+            approval_registry=reg,
+            trusted_boundary=boundary,
+            payload=payload,
+            tenant="syn-tenant",
+            filial_id="101",
+            filial_code="SYN-F1",
+            project_code="anor",
+            actor="reviewer-1",
+            now=now,
+        )
+    with pytest.raises(SecurityError, match="filial_id mismatch"):
+        assert_operation_allowed(
+            verified_write,
+            allow_writes=True,
+            environment="sandbox",
+            approval_token=bound_token,
+            approval_registry=reg,
+            trusted_boundary=boundary,
+            payload=payload,
+            tenant="syn-tenant",
+            filial_id="999",
+            filial_code="SYN-F1",
+            project_code="trade",
+            actor="reviewer-1",
+            now=now,
+        )
+
+    # Durable revocation prevents execution even before consumption
+    reg.revoke_token("tok-bound-1", revoked_by="sec-admin", reason="Changed scope", now=now)
+    reg2 = ApprovalRegistry(storage_path=db_path)
+    with pytest.raises(SecurityError, match="revoked"):
+        assert_operation_allowed(
+            verified_write,
+            allow_writes=True,
+            environment="sandbox",
+            approval_token=bound_token,
+            approval_registry=reg2,
+            trusted_boundary=boundary,
+            payload=payload,
+            tenant="syn-tenant",
+            filial_id="101",
+            filial_code="SYN-F1",
+            project_code="trade",
+            actor="reviewer-1",
+            now=now,
+        )
+
+
+def test_runtime_activation_evidence_enforcement_f28() -> None:
+    doc = load_catalog(CANONICAL_CATALOG)
+    price_type = next(op for op in doc.operations if op.id == "price_type")
+    order_import = next(op for op in doc.operations if op.id == "order_import")
+    staff_export = next(op for op in doc.operations if op.id == "staff_export")
+
+    # 1. Flipping enabled=True without bound evidence rejected at runtime
+    fake_enabled_read = price_type.model_copy(
+        update={
+            "enabled": True,
+            "live_verified": True,
+            "verification_status": VerificationStatus.LIVE_READ_TESTED,
+            "verification_evidence": [],
+        }
+    )
+    with pytest.raises(SecurityError, match="runtime activation enforcement"):
+        assert_operation_allowed(fake_enabled_read, tenant="syn-t", filial_code="SYN-F1")
+
+    # 2. Evidence from offline-mock rejected for runtime activation
+    mock_rec = VerificationRecord(
+        kind="live-read-test",
+        date="2026-12-14",
+        environment="offline-mock",
+        actor="ci",
+        outcome="passed",
+        summary="Mock only",
+        fixture_hash="sha256:mock",
+        contract_hash=compute_operation_contract_hash(fake_enabled_read),
+    )
+    mock_rec = mock_rec.model_copy(
+        update={"evidence_hash": compute_verification_evidence_hash(mock_rec)}
+    )
+    with pytest.raises(SecurityError, match="runtime activation enforcement"):
+        assert_operation_allowed(
+            fake_enabled_read.model_copy(update={"verification_evidence": [mock_rec]}),
+            tenant="syn-t",
+            filial_code="SYN-F1",
+        )
+
+    # 3. Stale contract_hash after path tampering rejected
+    verified_write = _make_bound_verified_write(order_import)
+    tampered_write = verified_write.model_copy(update={"path": "/b/trade/txs/tdeal/other$import"})
+    boundary = TrustedApprovalBoundary.from_bootstrap_secret(
+        issuer_id="b",
+        signing_key=b"signing-key-32-bytes-minimum-len",
+    )
+    payload = {"order": [{"external_id": "X"}]}
+    prep = prepare_write_approval(
+        tampered_write,
+        payload=payload,
+        tenant="syn-t",
+        filial_id="101",
+        filial_code="SYN-F1",
+        environment="sandbox",
+        actor="reviewer-1",
+    )
+    tok = boundary.issue_from_prepared(prep, token_id="t", nonce="n", is_write_confirmed=True)
+    with pytest.raises(SecurityError, match="contract_hash mismatch"):
+        assert_operation_allowed(
+            tampered_write,
+            allow_writes=True,
+            environment="sandbox",
+            approval_token=tok,
+            approval_registry=ApprovalRegistry(),
+            trusted_boundary=boundary,
+            payload=payload,
+            tenant="syn-t",
+            filial_id="101",
+            filial_code="SYN-F1",
+            project_code="trade",
+            actor="reviewer-1",
+        )
+
+    # 4. Sandbox evidence cannot authorize production execution
+    with pytest.raises(SecurityError, match="runtime activation enforcement"):
+        assert_operation_allowed(
+            verified_write,
+            allow_writes=True,
+            environment="production",
+            approval_token=tok,
+            approval_registry=ApprovalRegistry(),
+            trusted_boundary=boundary,
+            payload=payload,
+            tenant="syn-t",
+            filial_id="101",
+            filial_code="SYN-F1",
+            project_code="trade",
+            actor="reviewer-1",
+        )
+
+    # 5. Unsupported candidate cannot run even if flags forced
+    forced_unsupported = staff_export.model_copy(
+        update={
+            "enabled": True,
+            "official_verified": True,
+            "live_verified": True,
+            "verification_status": VerificationStatus.LIVE_READ_TESTED,
+            "evidence_sources": [staff_export.evidence_sources[0]],
+        }
+    )
+    assert SourceKind.OFFICIAL_DOCUMENTATION not in {
+        s.source_kind for s in forced_unsupported.evidence_sources
+    }
+    with pytest.raises(SecurityError, match="runtime activation enforcement"):
+        assert_operation_allowed(forced_unsupported, tenant="syn-t", filial_code="SYN-F1")
+

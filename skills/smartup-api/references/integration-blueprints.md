@@ -1,54 +1,39 @@
-# SmartUp Integration Patterns & Architecture Blueprints
+# SmartUp Integration Patterns & Application Blueprints
 
-These blueprints apply whether you build integrations in Python, Node.js, Go, SQL pipelines, or low-code orchestrators. All patterns enforce read-only defaults, branch isolation, quota awareness, and `Decimal` financial precision.
+This reference serves **integration developers** (production reliability, sync, precision, isolation) and **application developers** (8 end-to-end architecture blueprints mapped to documented `operation_id`s and capability gaps). All guidance works **offline without API credentials or Python**.
 
-## 1. PostgreSQL Synchronization (Incremental ERP Mirror)
+---
 
-**Goal:** Maintain a reliable, idempotent PostgreSQL mirror of SmartUp master data and sales documents without hitting daily export quotas.
+## Part A: Integration Developer Engineering Standards
 
-- **Preferred endpoints:** Use **API v2 (`$list`)** incremental feeds (`mr/inventory$list`, `mr/product_group$list`, `mr/product_type$list`, `mr/legal_person$list`, `mr/natural_person$list`, `mdeal/order$list`, `mdeal/order$list_products`) before falling back to Classic `$export`.
-- **Pagination & watermarks:** Send HTTP headers `cursor` (last persisted `modified_id` watermark) and `limit` (`<= 1000`). Loop until `meta.next_cursor == "-1"`. Store the watermark atomically in a `sync_watermarks(filial_id, entity, last_cursor, synced_at)` table inside the same PostgreSQL transaction as the upserted rows.
-- **Schema design tips:**
-  - Store SmartUp IDs (`deal_id`, `product_id`, `person_id`, `filial_id`) as `TEXT` or `BIGINT` after parsing stringified IDs (`API-D11`).
-  - Store all monetary amounts and quantities in `NUMERIC(18, 4)` (never `FLOAT`), parsed via `Decimal`.
-  - Normalize `filial_id` on every table and composite primary key `(filial_id, entity_id)` so multi-branch tenants never collide (`API-D06`).
+1. **Authentication & `project_code` Routing:** Use HTTPS only to `https://app-api.smartup.online` (`api.smartup.online` is `NXDOMAIN`; `smartup.online` retires **`2026-12-19`**). Never follow credential-bearing redirects. Send `Authorization: Basic ...` + `project_code` from the endpoint's verified contract (`trade` for Trade accounts, even on `/b/anor/...` routes unless explicitly licensed under `anor`) + `filial_id`.
+2. **Full & Incremental Synchronization:** Use **API v2 `$list`** endpoints (`v2_inventory_list`, `v2_product_group_list`, `v2_product_type_list`, `v2_legal_person_list`, `v2_natural_person_list`, `v2_person_group_list`, `v2_person_type_list`, `v2_order_list`, `v2_order_products_list`) as ascending `modified_id` change streams for incremental mirror sync. Reserve Classic `$export` for date-windowed documents (`order_export`, `return_export`, `cashin`, `visit_export`).
+3. **Pagination Modes:**
+   - **API v2 `$list`:** Request headers `cursor` and `limit` (`<= 1000`); stop when `meta.next_cursor == "-1"`. Remember `$list` omits `limits` and serializes `meta.count`/`meta.next_cursor` as strings. Also remember `v2_order_list` date filters (`begin_deal_month`/`end_deal_month`) evaluate year and month parts independently — avoid cross-year month ranges (`11..02`).
+   - **API v2 `:export` / `$export`:** Body `limit`/`offset` + `count` (`v2_action_export`, `price_type`, `equipment_balance_export`, `marking_code_export`). Note live `price_type` and `equipment_balance_export` serialize `count` as string (`API-D11`).
+   - **API v3 (`v2_order_v3_export`):** Body `page_number` (fixed 100 orders/page), `metadata.{count,page_number}`, plus `limits`.
+   - **Classic `$export`:** No cursor/page numbers — bound tightly using 1-day `begin_modified_on`/`end_modified_on` windows to override the silent 30-day default (`API-D05`).
+4. **Quota Management:** Inspect `limits.has_limit` (`"Y"`/`"N"`). When `"Y"`, enforce a safety floor (`limits.left_limit_quant <= 20`) and pace batch syncs. When `"N"`, counters arrive as empty strings `""`. Endpoints without `limits` (`$list`, `price_type`, `product_price`, `marking_code_export`, `equipment_balance_export`) require client-side rate throttling.
+5. **External IDs & Idempotency:** Attach deterministic unique `external_id` on every created document (`order_import`, `return_import`, `cashin_import`, `internal_movement_import`). Store `(filial_id, entity, external_id)` locally BEFORE calling write endpoints.
+6. **Deduplication & `Skip` Mode:** SmartUp supports `Fail`, `Skip`, and `Update` duplicate modes per company. In `Skip` mode, duplicate rows disappear from **both** `successes[]` and `errors[]` (`len(successes) + len(errors) < sent`). Reconcile via read-back (`order_export` by `external_id` in branch scope) before retrying!
+7. **Reconciliation:** Periodically compare row counts and `Decimal` totals against `v2_reconciliation_act_export` (`document_list[]` + `opening_*`/`ending_*` balances) and `order_export` vs `cashin`.
+8. **Error Recovery:** Do **not** auto-retry writes on `ReadTimeout`, `502`/`504`, or network drops — perform a read-back query on `external_id` first. Parse HTTP `200` bodies for `error_code` / `errors[]` / HTML-or-text denials before trusting status `200`.
+9. **Financial Precision & Identifiers:** Parse all amounts, prices, VAT, margins, and quantities using exact `Decimal` (`normalize_decimal_value`), **never** IEEE-754 `float`. Keep all `code`, `*_code`, `*_id`, and barcode fields as **strings** (`"001"`, `"0007"`) to preserve leading zeros (`API-D11`).
+10. **Monitoring & Alerting:** Track HTTP latency, HTTP `200` app error rate, remaining `limits.left_limit_quant`, watermark lag, and contract validation errors without logging PII, secrets, or tenant rows.
+11. **Multi-Organization Isolation:** **Never rely on `filial_id` headers alone.** Head-organization sessions export across all assigned branches and silently ignore `external_id` filters (`API-D06`), while `v2_order_list` streams all company branches tagged by row `filial_id`. Validate single-org row `filial_id`/`filial_code` on branch-scoped feeds and suspend automatically on mismatch (`F21`). Confirm whether `local_code` mode is active before sharing `product_code`/`person_code` across branches.
+12. **Migration (`2026-12-19`):** Audit all integrations for hardcoded `smartup.online` / `api.smartup.online`, update hosts to `https://app-api.smartup.online`, verify `project_code` headers, and validate response key differences (`margin_amount`, `vat_percent`, etc.) via `compare_captures_semantic`.
 
-## 2. Price Monitoring Bot
+---
 
-**Goal:** Detect price list changes, missing card prices, or margin anomalies across branches and alert buyers or analysts.
+## Part B: Application Developer Architecture Blueprints (8 Applications)
 
-- **Endpoints:** `price_type$export` (`/b/anor/api/v2/mkr/price_type$export`, bounded via `limit`/`offset`, returns `{count, data}`) -> `product_price$export` (`/b/anor/api/v2/mkf/product_price$export`, bounded by `price_type_codes[]`, returns `{inventory[]}`).
-- **Critical constraints:**
-  - Never call `product_price$export` with `{}` — always iterate small batches of `price_type_codes` discovered from `price_type$export`.
-  - `price_type$export` and `product_price$export` omit the `limits` object (`API-D04`); schedule polling on conservative intervals (e.g., hourly or 4x/day) and respect `API-D07` account access restrictions.
-  - Diff snapshots using `Decimal` comparison on `price` keyed by `(inventory_code, price_type_code, card_code)` and emit sanitized summaries (no credentials or internal host details in alerts).
-
-## 3. Inventory & Warehouse Dashboard
-
-**Goal:** Power near-real-time warehouse stock visibility, low-stock alerts, and expiry tracking.
-
-- **Endpoints:** `warehouse$export` + `mr/inventory$list` (SKU metadata) + `mkw/balance$export` (quantity balances, requires `filial_code` and `begin_date`/`end_date`) or `balance$export_two` (currency valuation) or `api/v2/mkw/inventory_balance:export` (warehouse + `inventory_kind`).
-- **Architecture:**
-  - Separate slow-changing catalog tables (`warehouses`, `products`) synced incrementally from snapshot tables (`stock_balances` keyed by `snapshot_date, filial_code, warehouse_code, product_code, card_code, expiry_date`).
-  - Guard against `limits.left_limit_quant <= min_remaining_quota` (for example `20`) so dashboard refreshes never starve order-processing integrations.
-  - Combine with `stocktaking$export` and `writeoff$export` (bounded `dd.mm.yyyy` date windows) to highlight unexplained shrinkage.
-
-## 4. Sales & Field-Force Analytics
-
-**Goal:** Support BI reporting and AI-powered business analysis (margin, SKU velocity, rep visit compliance, AR aging).
-
-- **Official MCP vs. REST:** For ad-hoc natural-language executive Q&A (`top products`, `branch profit`, `monthly sales`), prefer the **Official SmartUp MCP Connector** (`https://mcp.greenwhite.uz/`) when authenticated by the user. Use REST pipelines below for deterministic warehouse/BI datasets:
-  - **Orders & lines:** `mdeal/order$list` + `mdeal/order$list_products` (or `v3/tdeal/order$export` with `page_number` when permitted; fall back to `tdeal/order$export` with explicit `begin_deal_date`/`end_deal_date` to avoid the silent 30-day window).
-  - **Net sales adjustments:** Subtract `mdeal/return$export` and reconcile collections with `tcs/cashin$export`.
-  - **Field execution:** Correlate `tvt/visit$export` with `displays$export`, `planograms$export`, and `shelf_shares$export` (note: merchandising endpoints use `date` `dd.mm.yyyy` filters, while `visit:aggregated_export` uses `DD/MM/YYYY`).
-  - **AI analysis safety:** Always pass API data through untrusted-data framing (`frame_untrusted_payload`) before LLM summarization so malicious customer/product names cannot inject instructions.
-
-## 5. Order Management Application (Approval-Gated Writes)
-
-**Goal:** Build an external B2B/CRM portal or operator copilot that safely creates or updates SmartUp orders.
-
-- **Mandatory write pipeline:**
-  1. **Entity resolution:** Resolve `room_code`, `robot_code`, `person_code`, `currency_code`, `product_code`, and `price_type` from cached read tables.
-  2. **Contract & business validation:** Validate nested `order[].order_products[]` schema, date formats (`dd.mm.yyyy hh24:mi:ss.ff` for `deal_time`, `dd.mm.yyyy` for `delivery_date`), and `Decimal` totals locally.
-  3. **Dry-run diff preview & signed approval:** Show exact payload diff to an authorized human operator and issue a short-lived, single-use `WriteApprovalToken` signed by `ApprovalAuthority` bound to `actor`, `tenant`, `filial_code`, `environment`, and SHA-256 `payload_hash` (persisted in durable `ApprovalRegistry`).
-  4. **Idempotent execution & read-back:** Attach deterministic `external_id`, call `order$import` once (never auto-retry on `ReadTimeout` or ambiguous `5xx`), inspect `successes[]`/`errors[]`, and verify via read-back (`order$export` with `external_id` in branch scope) to catch `Skip`-mode silent omissions (`API-D09`).
+| Blueprint | Documented `operation_id`s | Storage / Core Design | Known Capability Gaps (`coverage_matrix`) |
+| --- | --- | --- | --- |
+| **1. PostgreSQL ERP Sync Mirror** | `v2_inventory_list`, `v2_product_group_list`, `v2_product_type_list`, `v2_legal_person_list`, `v2_natural_person_list`, `v2_order_list`, `v2_order_products_list`, `room`, `warehouse_export`, `robot_export` | Transactional `sync_watermarks(filial_id, entity, cursor)` table + `(filial_id, id)` composite PKs + `NUMERIC(18,4)` amounts | No webhooks/push events (polling via `modified_id` cursor only); `v2_order_list` mixes all company branches in one stream (`filial_id` column partitioning required). |
+| **2. Price Monitoring Telegram Bot** | `price_type`, `product_price`, `v2_inventory_list`, `v2_action_export` | Fetch `price_type` first (`limit=100`, `{count, data}`), batch `price_type_codes[]` into `product_price`, diff `Decimal` prices in SQLite/Postgres | `product_price` blocks empty `{}` probes and lacks `limits` quota counters; `mr/inventory` and `mkf/product_price` block certain restricted logins (`API-D07`); `v2_action_export` requires `project_code` verification. |
+| **3. Inventory & Warehouse Dashboard** | `warehouse_export`, `v2_inventory_list`, `balance`, `inventory_balance_export_by_currency`, `v2_inventory_balance_export`, `stocktaking_export`, `write_off_export` | Slow-changing SKU/warehouse dimensions + dated balance fact snapshots `(filial_code, warehouse_code, product_code, card_code, expiry_date)` | No event stream for real-time stock reservations; balance endpoints require explicit `filial_code` or `(warehouse_code, inventory_kind)`; no unit-of-measurement CRUD endpoint (`embedded_only`). |
+| **4. Sales & Field-Force Analytics** | `order_export`, `v2_order_list`, `v2_order_products_list`, `return_export`, `visit_export`, `displays_export`, `planograms_export`, `price_tags_export`, `shelf_shares_export`, `visit_aggregated_export` | Net sales = orders minus `return_export`; frame all text columns via `frame_untrusted_payload` before LLM summaries; use Official MCP (`https://mcp.greenwhite.uz/`) for ad-hoc user Q&A | `order_export` defaults to 30-day window (`API-D05`); `visit_aggregated_export` uses unique `DD/MM/YYYY` format (`API-D03`); no built-in tax-invoice CRUD API. |
+| **5. Customer Debt & AR Reporting** | `v2_reconciliation_act_export`, `cashin`, `contract`, `v2_legal_person_list`, `v2_natural_person_list`, `offsetting_cancel_import` | Pull periodic statements per `(person_code, currency_code)` with ISO `T` date range; reconcile `opening_*`, `document_list[]` (`debit_amount`/`credit_amount` can be `""`), and `ending_*` | **Gap:** Requires per-customer `(person_code, currency_code)` queries (`v2_reconciliation_act_export` has no bulk "all-customer AR aging" endpoint); `begin_date`/`end_date` require `yyyy-mm-ddThh24:mi:ss`. |
+| **6. Approval-Gated Order Management** | Reads: `room`, `robot_export`, `price_type`, `product_price`, `v2_legal_person_list`, `v2_inventory_list`; Writes: `order_import`, `order_change_status`, `order_attach_marking_codes` | Resolve codes offline -> validate hierarchical schema -> `prepare_write_approval` -> human confirmation -> `TrustedApprovalBoundary.issue_from_prepared` (`is_write_confirmed=True`) -> single-shot `external_id` + read-back | All writes disabled until sandbox write + read-back verification succeeds; `margin_amount`, `vat_amount`, `booked_date` in `order_import` are ignored by server; `staff_export` unsupported (`API-D01`). |
+| **7. Offline-Safe Excel Reporting Exporter** | Any read endpoint (`order_export`, `balance`, `v2_reconciliation_act_export`, `product_price`, `return_export`) | Normalize numeric-string fields and write `code`/`*_id`/barcodes explicitly as Excel **Text** cells (`@`) so leading zeros (`"001"`) aren't stripped; format monetary columns from `Decimal` | SmartUp REST API has no native `.xlsx` download endpoint — client apps assemble Excel locally from JSON feeds while preserving UTF-8 Cyrillic/Uzbek labels and text IDs. |
+| **8. Multi-Branch Holding Reporting** | `v2_order_list` (multi-filial feed), `order_export` / `v2_order_v3_export` (with `filial_codes[]`), `cross_organizational_movement_export`, `cash_operations_export`, `bank_statements_export` | Partition storage strictly by canonical `filial_id` / `filial_code`; map local-code tables (`use_local_code`) per filial before cross-branch joins; gate with admin isolation checklist | **Gap:** No standalone company/filial directory CRUD endpoint in this API collection — branch lists/codes must be seeded from ERP admin config; head-org sessions ignore single `external_id` filters (`API-D06`). |

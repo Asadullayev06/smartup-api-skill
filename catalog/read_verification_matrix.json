@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "phase": "0.2.1",
+  "phase": "0.2.2",
   "checked_date": "2026-12-14",
   "base_url": "https://app-api.smartup.online",
   "total_read_operations": 54,
@@ -36,7 +36,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'sales' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "marking_code_export",
@@ -62,7 +69,17 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "blocked",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_header_only",
+      "safe_test_plan": {
+        "category": "pre_transport_blocked_missing_inputs",
+        "bounded_mode": "marking_code_bounded",
+        "required_inputs": [
+          "deal_id"
+        ],
+        "how_to_obtain_inputs": "Export an authorized reference record or parent ID (deal_id) from the test org's companion list/export endpoint or SmartUp UI; never guess IDs.",
+        "operator_instructions": "Provide a private local --probe-inputs JSON mapping (outside git) only after F21 clearance."
+      }
     },
     {
       "operation_id": "return_export",
@@ -88,7 +105,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'sales' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "visit_export",
@@ -114,7 +138,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'sales' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "visit_aggregated_export",
@@ -140,7 +171,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "failed",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_header_only",
+      "safe_test_plan": {
+        "category": "server_timeout_or_500_diagnostic",
+        "bounded_mode": "visit_aggregated_1d",
+        "diagnostic_procedure": "Review request params (visit:aggregated_export uses DD/MM/YYYY + filial_id; cashin uses dd.mm.yyyy); use a 1-day range + filial_id manually without retries.",
+        "operator_instructions": "Verify server log / gateway timeout budget with SmartUp admin before manual single-request recheck."
+      }
     },
     {
       "operation_id": "cross_organizational_movement_export",
@@ -166,7 +204,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_header_only",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'warehouse' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "internal_movement_export",
@@ -192,7 +237,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'warehouse' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "stocktaking_export",
@@ -218,7 +270,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'warehouse' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "write_off_export",
@@ -244,7 +303,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'warehouse' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "return_to_suppliers_export",
@@ -270,7 +336,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'warehouse' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "receipts_to_warehouse_export",
@@ -296,7 +369,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'warehouse' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "purchase_export",
@@ -322,7 +402,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'warehouse' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "extra_cost_export",
@@ -348,7 +435,17 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "blocked",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_header_only",
+      "safe_test_plan": {
+        "category": "pre_transport_blocked_missing_inputs",
+        "bounded_mode": "filial_code_modified_1d",
+        "required_inputs": [
+          "filial_code"
+        ],
+        "how_to_obtain_inputs": "Export an authorized reference record or parent ID (filial_code) from the test org's companion list/export endpoint or SmartUp UI; never guess IDs.",
+        "operator_instructions": "Provide a private local --probe-inputs JSON mapping (outside git) only after F21 clearance."
+      }
     },
     {
       "operation_id": "warehouse_export",
@@ -374,7 +471,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'warehouse' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "cashin",
@@ -400,7 +504,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "failed",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "server_timeout_or_500_diagnostic",
+        "bounded_mode": "modified_1d",
+        "diagnostic_procedure": "Review request params (visit:aggregated_export uses DD/MM/YYYY + filial_id; cashin uses dd.mm.yyyy); use a 1-day range + filial_id manually without retries.",
+        "operator_instructions": "Verify server log / gateway timeout budget with SmartUp admin before manual single-request recheck."
+      }
     },
     {
       "operation_id": "cash_operations_export",
@@ -426,7 +537,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'finance' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "bank_statements_export",
@@ -452,7 +570,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'finance' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "equipment_movement_export",
@@ -478,7 +603,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'equipment' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "equipment_request_export",
@@ -504,7 +636,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'equipment' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "equipment_balance_export",
@@ -530,7 +669,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_header_only",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "offset_limit_1",
+        "required_test_data": "At least 1 synthetic record for 'equipment' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "logistics",
@@ -556,7 +702,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_header_only",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'logistics' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "inventory",
@@ -582,7 +735,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "company_global_reference",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'references' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "product_price",
@@ -608,7 +768,17 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "blocked",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_header_only",
+      "safe_test_plan": {
+        "category": "pre_transport_blocked_missing_inputs",
+        "bounded_mode": "product_price_bounded",
+        "required_inputs": [
+          "price_type_codes"
+        ],
+        "how_to_obtain_inputs": "Export an authorized reference record or parent ID (price_type_codes) from the test org's companion list/export endpoint or SmartUp UI; never guess IDs.",
+        "operator_instructions": "Provide a private local --probe-inputs JSON mapping (outside git) only after F21 clearance."
+      }
     },
     {
       "operation_id": "price_type",
@@ -634,7 +804,14 @@
       "field_contract_valid": true,
       "org_scope_confidence": "header_only_unverified",
       "verification_confidence": "full_contract",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "company_global_reference",
+      "safe_test_plan": {
+        "category": "row_sample_verified_pending_org_clearance",
+        "bounded_mode": "offset_limit_1",
+        "required_test_data": "Already observed >=1 row in Phase 0.2.1.",
+        "operator_instructions": "Await F21 org-isolation clearance before any re-run; verify wire types vs official spec."
+      }
     },
     {
       "operation_id": "service_export",
@@ -660,7 +837,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "company_global_reference",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'references' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "product_group",
@@ -686,7 +870,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "company_global_reference",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'references' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "producer",
@@ -712,7 +903,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "company_global_reference",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'references' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "legal_person",
@@ -738,7 +936,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "company_global_reference",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'references' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "natural_person",
@@ -764,7 +969,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "company_global_reference",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'references' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "persons_group_export",
@@ -790,7 +1002,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "company_global_reference",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'references' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "room",
@@ -816,7 +1035,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'references' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "robot_export",
@@ -842,7 +1068,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_header_only",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'references' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "contract",
@@ -868,7 +1101,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'references' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "return_reason_export",
@@ -894,7 +1134,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "blocked",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "company_global_reference",
+      "safe_test_plan": {
+        "category": "permission_denied_403",
+        "bounded_mode": "modified_1d",
+        "required_permissions": "Valid SmartUp credentials and branch permissions (documented as exempt from external-access flag check)",
+        "operator_instructions": "Request role grant in SmartUp Admin for the designated test org; do not bypass 403."
+      }
     },
     {
       "operation_id": "displays_export",
@@ -920,7 +1167,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'merchandising' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "planned_visits_export",
@@ -946,7 +1200,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'merchandising' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "planograms_export",
@@ -972,7 +1233,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'merchandising' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "price_tags_export",
@@ -998,7 +1266,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'merchandising' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "shelf_shares_export",
@@ -1024,7 +1299,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "inconclusive_empty_rows",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "inconclusive_empty_window",
+        "bounded_mode": "modified_1d",
+        "required_test_data": "At least 1 synthetic record for 'merchandising' in the 1-day modified_on window.",
+        "operator_instructions": "Seed/identify an authorized synthetic test record in the test org and pass exact 1-day begin/end timestamps; avoid unbounded exports."
+      }
     },
     {
       "operation_id": "balance",
@@ -1050,7 +1332,17 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "blocked",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_header_only",
+      "safe_test_plan": {
+        "category": "pre_transport_blocked_missing_inputs",
+        "bounded_mode": "filial_code_date_1d",
+        "required_inputs": [
+          "filial_code"
+        ],
+        "how_to_obtain_inputs": "Export an authorized reference record or parent ID (filial_code) from the test org's companion list/export endpoint or SmartUp UI; never guess IDs.",
+        "operator_instructions": "Provide a private local --probe-inputs JSON mapping (outside git) only after F21 clearance."
+      }
     },
     {
       "operation_id": "inventory_balance_export_by_currency",
@@ -1076,7 +1368,17 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "blocked",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_header_only",
+      "safe_test_plan": {
+        "category": "pre_transport_blocked_missing_inputs",
+        "bounded_mode": "filial_code_date_1d",
+        "required_inputs": [
+          "filial_code"
+        ],
+        "how_to_obtain_inputs": "Export an authorized reference record or parent ID (filial_code) from the test org's companion list/export endpoint or SmartUp UI; never guess IDs.",
+        "operator_instructions": "Provide a private local --probe-inputs JSON mapping (outside git) only after F21 clearance."
+      }
     },
     {
       "operation_id": "v2_order_list",
@@ -1102,7 +1404,14 @@
       "field_contract_valid": false,
       "org_scope_confidence": "org_mismatch",
       "verification_confidence": "failed",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "multi_filial_company_stream",
+      "safe_test_plan": {
+        "category": "org_scope_mismatch_suspended",
+        "bounded_mode": "cursor_header_limit_1",
+        "discrepancy": "Official 21.09.2026 docs confirm v2_order_list streams all company filials with row-level filial_id.",
+        "operator_instructions": "Keep F21 suspension active until admin confirms test-account isolation and multi-branch feed policy."
+      }
     },
     {
       "operation_id": "v2_order_products_list",
@@ -1128,7 +1437,17 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "blocked",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "multi_filial_company_stream",
+      "safe_test_plan": {
+        "category": "pre_transport_blocked_missing_inputs",
+        "bounded_mode": "order_products_bounded",
+        "required_inputs": [
+          "deal_ids"
+        ],
+        "how_to_obtain_inputs": "Export an authorized reference record or parent ID (deal_ids) from the test org's companion list/export endpoint or SmartUp UI; never guess IDs.",
+        "operator_instructions": "Provide a private local --probe-inputs JSON mapping (outside git) only after F21 clearance."
+      }
     },
     {
       "operation_id": "v2_inventory_list",
@@ -1154,7 +1473,14 @@
       "field_contract_valid": true,
       "org_scope_confidence": "header_only_unverified",
       "verification_confidence": "full_contract",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "company_global_reference",
+      "safe_test_plan": {
+        "category": "row_sample_verified_pending_org_clearance",
+        "bounded_mode": "cursor_header_limit_1",
+        "required_test_data": "Already observed >=1 row in Phase 0.2.1.",
+        "operator_instructions": "Await F21 org-isolation clearance before any re-run; verify wire types vs official spec."
+      }
     },
     {
       "operation_id": "v2_legal_person_list",
@@ -1180,7 +1506,14 @@
       "field_contract_valid": true,
       "org_scope_confidence": "header_only_unverified",
       "verification_confidence": "full_contract",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "company_global_reference",
+      "safe_test_plan": {
+        "category": "row_sample_verified_pending_org_clearance",
+        "bounded_mode": "cursor_header_limit_1",
+        "required_test_data": "Already observed >=1 row in Phase 0.2.1.",
+        "operator_instructions": "Await F21 org-isolation clearance before any re-run; verify wire types vs official spec."
+      }
     },
     {
       "operation_id": "v2_natural_person_list",
@@ -1206,7 +1539,14 @@
       "field_contract_valid": true,
       "org_scope_confidence": "header_only_unverified",
       "verification_confidence": "full_contract",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "company_global_reference",
+      "safe_test_plan": {
+        "category": "row_sample_verified_pending_org_clearance",
+        "bounded_mode": "cursor_header_limit_1",
+        "required_test_data": "Already observed >=1 row in Phase 0.2.1.",
+        "operator_instructions": "Await F21 org-isolation clearance before any re-run; verify wire types vs official spec."
+      }
     },
     {
       "operation_id": "v2_person_group_list",
@@ -1232,7 +1572,14 @@
       "field_contract_valid": true,
       "org_scope_confidence": "header_only_unverified",
       "verification_confidence": "full_contract",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "company_global_reference",
+      "safe_test_plan": {
+        "category": "row_sample_verified_pending_org_clearance",
+        "bounded_mode": "cursor_header_limit_1",
+        "required_test_data": "Already observed >=1 row in Phase 0.2.1.",
+        "operator_instructions": "Await F21 org-isolation clearance before any re-run; verify wire types vs official spec."
+      }
     },
     {
       "operation_id": "v2_person_type_list",
@@ -1258,7 +1605,14 @@
       "field_contract_valid": true,
       "org_scope_confidence": "header_only_unverified",
       "verification_confidence": "full_contract",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "company_global_reference",
+      "safe_test_plan": {
+        "category": "row_sample_verified_pending_org_clearance",
+        "bounded_mode": "cursor_header_limit_1",
+        "required_test_data": "Already observed >=1 row in Phase 0.2.1.",
+        "operator_instructions": "Await F21 org-isolation clearance before any re-run; verify wire types vs official spec."
+      }
     },
     {
       "operation_id": "v2_product_group_list",
@@ -1284,7 +1638,14 @@
       "field_contract_valid": true,
       "org_scope_confidence": "header_only_unverified",
       "verification_confidence": "full_contract",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "company_global_reference",
+      "safe_test_plan": {
+        "category": "row_sample_verified_pending_org_clearance",
+        "bounded_mode": "cursor_header_limit_1",
+        "required_test_data": "Already observed >=1 row in Phase 0.2.1.",
+        "operator_instructions": "Await F21 org-isolation clearance before any re-run; verify wire types vs official spec."
+      }
     },
     {
       "operation_id": "v2_product_type_list",
@@ -1310,7 +1671,14 @@
       "field_contract_valid": true,
       "org_scope_confidence": "header_only_unverified",
       "verification_confidence": "full_contract",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "company_global_reference",
+      "safe_test_plan": {
+        "category": "row_sample_verified_pending_org_clearance",
+        "bounded_mode": "cursor_header_limit_1",
+        "required_test_data": "Already observed >=1 row in Phase 0.2.1.",
+        "operator_instructions": "Await F21 org-isolation clearance before any re-run; verify wire types vs official spec."
+      }
     },
     {
       "operation_id": "v2_action_export",
@@ -1336,7 +1704,14 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "blocked",
-      "project_code_used": "anor"
+      "project_code_used": "anor",
+      "org_scope_model": "org_scoped_header_only",
+      "safe_test_plan": {
+        "category": "project_code_discrepancy_401",
+        "bounded_mode": "offset_limit_1",
+        "discrepancy": "Path uses /b/anor/api/v2/mcg/action:export (anor) while official doc header sets project_code='trade'. Probing with 'anor' returned 401.",
+        "operator_instructions": "After F21 clearance, execute 1 bounded probe (limit=1, offset=0) with project_code='trade' first per F19."
+      }
     },
     {
       "operation_id": "v2_reconciliation_act_export",
@@ -1362,7 +1737,18 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "blocked",
-      "project_code_used": "anor"
+      "project_code_used": "anor",
+      "org_scope_model": "org_scoped_header_only",
+      "safe_test_plan": {
+        "category": "pre_transport_blocked_missing_inputs",
+        "bounded_mode": "reconciliation_1d",
+        "required_inputs": [
+          "person_code",
+          "currency_code"
+        ],
+        "how_to_obtain_inputs": "Export an authorized reference record or parent ID (person_code, currency_code) from the test org's companion list/export endpoint or SmartUp UI; never guess IDs.",
+        "operator_instructions": "Provide a private local --probe-inputs JSON mapping (outside git) only after F21 clearance."
+      }
     },
     {
       "operation_id": "v2_inventory_balance_export",
@@ -1388,7 +1774,18 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "blocked",
-      "project_code_used": "anor"
+      "project_code_used": "anor",
+      "org_scope_model": "org_scoped_header_only",
+      "safe_test_plan": {
+        "category": "pre_transport_blocked_missing_inputs",
+        "bounded_mode": "inventory_balance_v2_bounded",
+        "required_inputs": [
+          "warehouse_code",
+          "inventory_kind"
+        ],
+        "how_to_obtain_inputs": "Export an authorized reference record or parent ID (warehouse_code, inventory_kind) from the test org's companion list/export endpoint or SmartUp UI; never guess IDs.",
+        "operator_instructions": "Provide a private local --probe-inputs JSON mapping (outside git) only after F21 clearance."
+      }
     },
     {
       "operation_id": "v2_order_v3_export",
@@ -1414,7 +1811,16 @@
       "field_contract_valid": null,
       "org_scope_confidence": "unknown",
       "verification_confidence": "blocked",
-      "project_code_used": "trade"
+      "project_code_used": "trade",
+      "org_scope_model": "org_scoped_echoed",
+      "safe_test_plan": {
+        "category": "permission_denied_403",
+        "bounded_mode": "page_number_modified_1d",
+        "required_permissions": "SmartUp user external API access flag + role/branch permissions in target organization/filial",
+        "operator_instructions": "Request role grant in SmartUp Admin for the designated test org; do not bypass 403."
+      }
     }
-  ]
+  ],
+  "live_suspension_active": true,
+  "pending_row_verification_count": 46
 }

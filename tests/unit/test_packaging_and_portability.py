@@ -89,3 +89,35 @@ def test_standalone_skill_portability_without_repo_f09(tmp_path: Path) -> None:
         check=False,
     )
     assert cmp_ok.returncode == 0, cmp_ok.stdout + cmp_ok.stderr
+
+
+def test_version_consistency_across_package_catalog_skill_and_docs_f30() -> None:
+    import json
+    import tomllib
+
+    import yaml
+
+    import smartup
+
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    uv_lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    lock_pkg = next(
+        p for p in uv_lock["package"] if p.get("name") == "smartup-api-skill"
+    )
+    assert pyproject["project"]["version"] == "0.3.0a1"
+    assert lock_pkg["version"] == "0.3.0a1"
+    assert smartup.__version__ == "0.3.0a1"
+
+    cat = json.loads((ROOT / "catalog" / "catalog.json").read_text(encoding="utf-8"))
+    assert cat["catalog_version"] == "0.3.0-alpha"
+
+    skill_text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    end = skill_text.find("\n---\n", 4)
+    skill_meta = yaml.safe_load(skill_text[4:end])
+    assert skill_meta["metadata"]["version"] == "0.3.0-alpha"
+
+    readme_text = (ROOT / "README.md").read_text(encoding="utf-8")
+    changelog_text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "v0.3.0-alpha" in readme_text
+    assert "## [0.3.0-alpha]" in changelog_text
+

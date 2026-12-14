@@ -9,10 +9,10 @@ MATRIX_PATH = ROOT / "catalog" / "read_verification_matrix.json"
 CATALOG_PATH = ROOT / "catalog" / "catalog.json"
 
 
-def test_findings_f01_through_f20_and_api_discrepancies_documented() -> None:
+def test_findings_f01_through_f30_and_api_discrepancies_documented() -> None:
     data = json.loads(FINDINGS_PATH.read_text(encoding="utf-8"))
     ids = [f["id"] for f in data["findings"]]
-    assert ids == [f"F{i:02d}" for i in range(1, 21)]
+    assert ids == [f"F{i:02d}" for i in range(1, 31)]
     assert all(f["mitigation"] for f in data["findings"])
 
     disc_ids = [d["id"] for d in data["api_discrepancies"]]

@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import base64
 import json
+import os
+import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -19,10 +22,15 @@ from smartup.read_verifier import (
     EndpointCheckResult,
     ErrorClassification,
     OrgScopeConfidence,
+    OrgScopeModel,
+    OrgScopeSuspensionError,
     ProbeBlockedError,
     VerificationConfidence,
     VerificationOutcome,
     build_bounded_read_payload,
+    classify_org_scope_model,
+    clear_org_scope_suspension,
+    load_org_scope_incident,
     resolve_project_code,
     run_read_verification,
 )
@@ -263,7 +271,7 @@ def test_mock_transport_outcomes_quota_and_unknown_quota_halt_f11_f18_f20() -> N
 
     # Unknown quota state when has_limits_object=True halts subsequent ops (F18)
     def missing_limits_handler(_request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"room": []})
+        return httpx.Response(200, json={"room": [], "limits": {"has_limit": "Y"}})
 
     halted = run_read_verification(
         catalog,
@@ -366,3 +374,192 @@ def test_cli_exit_codes_never_report_blocked_or_inconclusive_as_success_f12() ->
         compute_exit_code([_mk(VerificationOutcome.PASSED), _mk(VerificationOutcome.FAILED)]) == 1
     )
     assert compute_exit_code([_mk(VerificationOutcome.PASSED)]) == 0
+
+
+def test_persistent_org_mismatch_suspension_subsequent_process_and_clearance_f21(
+    tmp_path: Path,
+) -> None:
+    catalog = load_catalog(CANONICAL_CATALOG)
+    cfg = _make_config()
+    incident_file = tmp_path / "private_incident.json"
+
+    def mismatch_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "data": [{"filial_id": "999", "deal_id": "5001", "status": "B#N"}],
+                "meta": {"count": "1", "next_cursor": "-1"},
+            },
+        )
+
+    res = run_read_verification(
+        catalog,
+        cfg,
+        operation_ids=["v2_order_list", "price_type"],
+        max_requests=5,
+        transport=httpx.MockTransport(mismatch_handler),
+        incident_state_path=incident_file,
+    )
+    assert res[0].outcome == VerificationOutcome.FAILED
+    assert res[0].error_classification == ErrorClassification.ORG_SCOPE_MISMATCH.value
+    assert res[1].outcome == VerificationOutcome.SKIPPED
+
+    # Incident file persisted cleanly without unexpected org ID '999' or deal_id '5001'
+    raw_incident = incident_file.read_text(encoding="utf-8")
+    assert "999" not in raw_incident
+    assert "5001" not in raw_incident
+    loaded = load_org_scope_incident(incident_file)
+    assert loaded is not None and loaded["suspended"] is True
+
+    # Subsequent batch in the same process is rejected fail-closed
+    with pytest.raises(OrgScopeSuspensionError, match="suspended"):
+        run_read_verification(
+            catalog,
+            cfg,
+            operation_ids=["price_type"],
+            transport=httpx.MockTransport(
+                lambda _r: httpx.Response(200, json={"count": "0", "data": []})
+            ),
+            incident_state_path=incident_file,
+        )
+
+    # New separate Python process is also rejected fail-closed
+    sub_env = {
+        **os.environ,
+        "SMARTUP_INCIDENT_STATE_PATH": str(incident_file),
+        "SMARTUP_LIVE_TESTS": "1",
+        "SMARTUP_API_AUTH": "__PROXY_PLACEHOLDER__",
+        "SMARTUP_API_AUTH_USERNAME": "syn_proxy_user",
+        "SMARTUP_BASE_URL": "https://app-api.smartup.online",
+        "SMARTUP_FILIAL_ID": "101",
+        "SMARTUP_ENVIRONMENT": "sandbox",
+    }
+    proc = subprocess.run(  # noqa: S603
+        [sys.executable, str(ROOT / "tools" / "verify_reads.py"), "--run", "--ops", "price_type"],
+        env=sub_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 2
+    assert "suspended" in proc.stderr.lower()
+
+    # Partial / unconfirmed clearance attempts must be refused
+    with pytest.raises(OrgScopeSuspensionError, match="isolation_confirmed"):
+        clear_org_scope_suspension(
+            operator_id="admin-1",
+            review_note="Checked",
+            isolation_confirmed=False,
+            incident_state_path=incident_file,
+        )
+    with pytest.raises(OrgScopeSuspensionError, match="operator_id"):
+        clear_org_scope_suspension(
+            operator_id="",
+            review_note="Checked",
+            isolation_confirmed=True,
+            incident_state_path=incident_file,
+        )
+
+    # Explicit authorized operator review lifts suspension
+    cleared = clear_org_scope_suspension(
+        operator_id="admin-1",
+        review_note="Verified single-branch synthetic test account isolation",
+        isolation_confirmed=True,
+        incident_state_path=incident_file,
+    )
+    assert cleared["suspended"] is False
+    ok_payload = {"count": "1", "data": [{"code": "SYN", "name": "N"}]}
+    ok_after = run_read_verification(
+        catalog,
+        cfg,
+        operation_ids=["price_type"],
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, json=ok_payload)),
+        incident_state_path=incident_file,
+    )
+    assert ok_after[0].outcome == VerificationOutcome.PASSED
+
+
+def test_concurrent_verification_halts_once_org_mismatch_recorded_f21(tmp_path: Path) -> None:
+    catalog = load_catalog(CANONICAL_CATALOG)
+    cfg = _make_config()
+    incident_file = tmp_path / "concurrent_incident.json"
+
+    def worker(idx: int) -> str:
+        def handler(_req: httpx.Request) -> httpx.Response:
+            if idx == 0:
+                return httpx.Response(
+                    200,
+                    json={
+                        "data": [{"filial_id": "888", "deal_id": "1001", "status": "B#N"}],
+                        "meta": {"count": "1", "next_cursor": "-1"},
+                    },
+                )
+            return httpx.Response(200, json={"count": "1", "data": [{"code": "P", "name": "N"}]})
+
+        try:
+            res = run_read_verification(
+                catalog,
+                cfg,
+                operation_ids=["v2_order_list"] if idx == 0 else ["price_type"],
+                transport=httpx.MockTransport(handler),
+                incident_state_path=incident_file,
+            )
+            return res[0].outcome.value
+        except OrgScopeSuspensionError:
+            return "suspended"
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        outcomes = list(pool.map(worker, [0, 1, 2]))
+    assert outcomes[0] == "failed"
+    assert load_org_scope_incident(incident_file)["suspended"] is True
+    # Any new run after concurrent trigger must be blocked
+    with pytest.raises(OrgScopeSuspensionError):
+        run_read_verification(
+            catalog,
+            cfg,
+            operation_ids=["price_type"],
+            transport=httpx.MockTransport(
+                lambda _r: httpx.Response(200, json={"count": "0", "data": []})
+            ),
+            incident_state_path=incident_file,
+        )
+
+
+def test_ten_verification_dimensions_and_global_vs_org_scoped_f22(tmp_path: Path) -> None:
+    catalog = load_catalog(CANONICAL_CATALOG)
+    by_id = {op.id: op for op in catalog.operations}
+    assert classify_org_scope_model(by_id["price_type"]) == OrgScopeModel.COMPANY_GLOBAL_REFERENCE
+    assert (
+        classify_org_scope_model(by_id["v2_inventory_list"])
+        == OrgScopeModel.COMPANY_GLOBAL_REFERENCE
+    )
+    assert (
+        classify_org_scope_model(by_id["v2_order_list"])
+        == OrgScopeModel.MULTI_FILIAL_COMPANY_STREAM
+    )
+    assert classify_org_scope_model(by_id["order_export"]) == OrgScopeModel.ORG_SCOPED_ECHOED
+    assert classify_org_scope_model(by_id["warehouse_export"]) == OrgScopeModel.ORG_SCOPED_ECHOED
+    assert classify_org_scope_model(by_id["balance"]) == OrgScopeModel.ORG_SCOPED_HEADER_ONLY
+
+    cfg = _make_config()
+    ok_payload = {"count": "1", "data": [{"code": "SYN", "name": "N"}]}
+    results = run_read_verification(
+        catalog,
+        cfg,
+        operation_ids=["price_type"],
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, json=ok_payload)),
+        incident_state_path=tmp_path / "dim.json",
+    )
+    res = results[0]
+    assert len(res.dimensions) == 10
+    assert res.dimensions["authentication"] == "authenticated"
+    assert res.dimensions["http_transport"] == "ok_200"
+    assert res.dimensions["response_envelope"] == "valid"
+    assert res.dimensions["sampled_field_validation"] == "passed"
+    assert res.dimensions["request_contract"] == "bounded_spec_validated"
+    assert (
+        res.dimensions["organization_scope"]
+        == "company_global_reference:header_only_unverified"
+    )
+    assert res.org_scope_model == OrgScopeModel.COMPANY_GLOBAL_REFERENCE.value
+

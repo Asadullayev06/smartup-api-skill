@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from smartup.models import FieldSummary, OperationSpec
@@ -49,6 +50,47 @@ def _is_integer(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def normalize_decimal_value(value: Any, *, field_name: str = "value") -> Decimal:
+    """Parse numeric or numeric-string values as exact finite Decimal without float loss (F24)."""
+    if isinstance(value, bool):
+        raise ValueError(f"{field_name}: boolean cannot be normalized to Decimal")
+    if isinstance(value, Decimal):
+        dec = value
+    elif isinstance(value, int):
+        dec = Decimal(value)
+    elif isinstance(value, float):
+        dec = Decimal(str(value))
+    elif isinstance(value, str):
+        stripped = value.strip()
+        if not stripped or not _NUMERIC_STR_RE.fullmatch(stripped):
+            raise ValueError(f"{field_name}: invalid numeric string for Decimal normalization")
+        try:
+            dec = Decimal(stripped)
+        except InvalidOperation as exc:
+            raise ValueError(f"{field_name}: invalid Decimal literal") from exc
+    else:
+        raise ValueError(f"{field_name}: expected numeric or numeric_string for Decimal")
+    if not dec.is_finite():
+        raise ValueError(f"{field_name}: non-finite Decimal not allowed")
+    return dec
+
+
+def _matches_wire_variant(value: Any, variant: str) -> bool:
+    if variant == "empty_string":
+        return bool(value == "")
+    if variant == "numeric_string":
+        return isinstance(value, str) and bool(_NUMERIC_STR_RE.fullmatch(value.strip()))
+    if variant == "string":
+        return isinstance(value, str)
+    if variant in ("number", "decimal"):
+        return _is_number(value)
+    if variant == "integer":
+        return _is_integer(value)
+    if variant == "boolean":
+        return isinstance(value, bool)
+    return False
+
+
 def _validate_scalar_or_container(
     value: Any,
     spec: FieldSummary,
@@ -56,14 +98,46 @@ def _validate_scalar_or_container(
     errors: list[str],
     *,
     strict_string_lengths: bool = False,
+    strict_nullability: bool = False,
 ) -> None:
     if value is None:
-        if spec.nullable is False or (spec.required == "required" and spec.nullable is not True):
+        if spec.nullable is False:
             errors.append(f"{path}: null value not allowed for '{spec.type}'")
+        elif spec.nullable is None and (strict_nullability or spec.required == "required"):
+            errors.append(f"{path}: null value disallowed when nullability is unknown/required")
         return
+
+    if value == "":
+        if spec.empty_string_accepted is False:
+            errors.append(f"{path}: empty string not accepted")
+            return
+        if spec.empty_string_accepted is True or (
+            spec.wire_spec is not None and "empty_string" in spec.wire_spec.supported_wire_variants
+        ):
+            return
 
     ftype = spec.type.strip()
     len_match = _STRING_LEN_RE.fullmatch(ftype)
+    wire_variants = spec.wire_spec.supported_wire_variants if spec.wire_spec else []
+
+    if (
+        wire_variants
+        and ftype not in ("object", "array")
+        and not ftype.startswith("date")
+        and ftype != "datetime"
+    ):
+        if any(_matches_wire_variant(value, v) for v in wire_variants):
+            if isinstance(value, str) and strict_string_lengths and len_match is not None:
+                max_len = int(len_match.group(1))
+                if len(value) > max_len:
+                    errors.append(f"{path}: string length exceeds max {max_len}")
+            if spec.enum is not None and str(value) not in spec.enum:
+                errors.append(f"{path}: value not in allowed enum")
+            return
+        errors.append(
+            f"{path}: expected one of wire variants {wire_variants}, got {type(value).__name__}"
+        )
+        return
 
     if ftype == "string" or len_match is not None:
         if not isinstance(value, str):
@@ -121,6 +195,7 @@ def _validate_scalar_or_container(
                 path,
                 errors,
                 strict_string_lengths=strict_string_lengths,
+                strict_nullability=strict_nullability,
             )
     elif ftype == "array":
         if not isinstance(value, list):
@@ -140,6 +215,7 @@ def _validate_scalar_or_container(
                     elem_path,
                     errors,
                     strict_string_lengths=strict_string_lengths,
+                    strict_nullability=strict_nullability,
                 )
             elif spec.items is not None:
                 _validate_scalar_or_container(
@@ -148,6 +224,7 @@ def _validate_scalar_or_container(
                     elem_path,
                     errors,
                     strict_string_lengths=strict_string_lengths,
+                    strict_nullability=strict_nullability,
                 )
     else:
         errors.append(f"{path}: unsupported contract field type '{ftype}'")
@@ -164,6 +241,7 @@ def _validate_object_fields(
     errors: list[str],
     *,
     strict_string_lengths: bool = False,
+    strict_nullability: bool = False,
 ) -> None:
     for spec in fields:
         field_path = f"{prefix}.{spec.name}" if prefix else spec.name
@@ -177,6 +255,7 @@ def _validate_object_fields(
             field_path,
             errors,
             strict_string_lengths=strict_string_lengths,
+            strict_nullability=strict_nullability,
         )
 
 
@@ -198,6 +277,7 @@ def validate_response_contract(
     payload: Any,
     *,
     strict_string_lengths: bool = False,
+    strict_nullability: bool = False,
 ) -> ContractValidationReport:
     """Validate response envelope and hierarchical row fields against operation contract."""
     if not isinstance(payload, dict):
@@ -224,6 +304,7 @@ def validate_response_contract(
             "",
             errors,
             strict_string_lengths=strict_string_lengths,
+            strict_nullability=strict_nullability,
         )
         ok = len(errors) == 0
         return ContractValidationReport(
@@ -272,6 +353,7 @@ def validate_response_contract(
             spec.name,
             errors,
             strict_string_lengths=strict_string_lengths,
+            strict_nullability=strict_nullability,
         )
 
     if operation.response_schema.has_limits_object is True and "limits" in payload:
@@ -301,6 +383,7 @@ def validate_response_contract(
                 f"{pk}[{idx}]",
                 row_errors,
                 strict_string_lengths=strict_string_lengths,
+                strict_nullability=strict_nullability,
             )
 
     all_errors = errors + row_errors
@@ -325,11 +408,27 @@ def validate_request_contract(
     payload: Any,
     *,
     strict_string_lengths: bool = False,
+    strict_nullability: bool = False,
 ) -> list[str]:
     """Validate a request payload against the operation's hierarchical request_schema."""
+    root_array_specs = [
+        f for f in operation.request_schema.fields if f.name == "(root)" and f.type == "array"
+    ]
+    if root_array_specs:
+        errors: list[str] = []
+        _validate_scalar_or_container(
+            payload,
+            root_array_specs[0],
+            "(root)",
+            errors,
+            strict_string_lengths=strict_string_lengths,
+            strict_nullability=strict_nullability,
+        )
+        return errors
+
     if not isinstance(payload, dict):
         return [f"<root>: expected object, got {type(payload).__name__}"]
-    errors: list[str] = []
+    errors = []
     allowed_roots = set(operation.request_schema.root_keys)
     if allowed_roots:
         for k in payload:
@@ -346,5 +445,6 @@ def validate_request_contract(
         "",
         errors,
         strict_string_lengths=strict_string_lengths,
+        strict_nullability=strict_nullability,
     )
     return errors

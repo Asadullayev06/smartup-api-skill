@@ -85,6 +85,133 @@ def _validate_relative_path(path: str) -> str | None:
     return None
 
 
+def validate_operation_activation(
+    op: OperationSpec,
+    *,
+    prefix: str = "",
+    environment: str | None = None,
+    require_enabled: bool = False,
+) -> list[str]:
+    """Validate single-operation provenance, contract binding, and activation evidence (F05/F28)."""
+    errors: list[str] = []
+    source_kinds = {src.source_kind for src in op.evidence_sources}
+    if SourceKind.OFFICIAL_DOCUMENTATION in source_kinds and not op.official_verified:
+        errors.append(prefix + "official documentation present but official_verified is false")
+    if op.official_verified and SourceKind.OFFICIAL_DOCUMENTATION not in source_kinds:
+        errors.append(
+            prefix + "official_verified=true requires an official-documentation source"
+        )
+
+    if (
+        source_kinds == {SourceKind.THIRD_PARTY_IMPLEMENTATION}
+        and (
+            op.enabled
+            or op.verification_status
+            not in (VerificationStatus.DISCOVERED, VerificationStatus.UNSUPPORTED)
+        )
+    ):
+        errors.append(
+            prefix
+            + "third-party-only candidate must remain disabled ("
+            "status 'discovered' or 'unsupported')"
+        )
+
+    expected_contract_hash = compute_operation_contract_hash(op)
+    for rec in op.verification_evidence:
+        if rec.contract_hash is not None and rec.contract_hash != expected_contract_hash:
+            errors.append(
+                prefix
+                + "verification_evidence contract_hash mismatch (stale or unbound evidence)"
+            )
+        if (
+            rec.evidence_hash is not None
+            and rec.evidence_hash != compute_verification_evidence_hash(rec)
+        ):
+            errors.append(
+                prefix + "verification_evidence evidence_hash mismatch (tampered record)"
+            )
+
+    def _is_bound_passing_live(
+        rec: VerificationRecord,
+        kinds: set[str],
+        contract_hash: str = expected_contract_hash,
+    ) -> bool:
+        if rec.environment == "offline-mock":
+            return False
+        if environment == "production" and rec.environment != "production":
+            return False
+        if rec.review_status is not None and rec.review_status != "approved_by_reviewer":
+            return False
+        return (
+            rec.kind in kinds
+            and rec.outcome == "passed"
+            and bool(rec.fixture_hash)
+            and rec.contract_hash == contract_hash
+            and rec.evidence_hash == compute_verification_evidence_hash(rec)
+        )
+
+    check_activation = op.enabled or require_enabled
+    if check_activation:
+        if op.risk == OperationRisk.UNKNOWN:
+            errors.append(prefix + "unknown risk operation cannot be enabled")
+        if not op.enabled:
+            errors.append(prefix + "operation is disabled")
+        if op.verification_status not in _LIVE_ENABLED_STATUSES:
+            errors.append(
+                prefix
+                + f"status '{op.verification_status.value}' cannot be enabled "
+                "without live/sandbox status"
+            )
+        if not op.official_verified or not op.live_verified:
+            errors.append(
+                prefix
+                + "enabled operation requires official_verified=true and live_verified=true"
+            )
+        live_records = [
+            rec
+            for rec in op.verification_evidence
+            if _is_bound_passing_live(rec, _LIVE_EVIDENCE_KINDS)
+        ]
+        if not live_records:
+            errors.append(
+                prefix
+                + "enabled operation requires passing contract-bound live/sandbox "
+                "verification_evidence record"
+            )
+        if op.risk in (OperationRisk.WRITE, OperationRisk.DESTRUCTIVE):
+            if not (op.approval_required and op.sandbox_verified and op.readback_verified):
+                errors.append(
+                    prefix
+                    + "write/destructive enabled operation requires approval_required, "
+                    "sandbox_verified, and readback_verified"
+                )
+            write_records = [
+                rec
+                for rec in op.verification_evidence
+                if _is_bound_passing_live(rec, _WRITE_EVIDENCE_KINDS)
+            ]
+            if not write_records:
+                errors.append(
+                    prefix
+                    + "write/destructive enabled operation requires passing contract-bound "
+                    "sandbox-write-test or production-observed evidence"
+                )
+
+    if op.verification_status in _LIVE_ENABLED_STATUSES:
+        has_matching_record = any(
+            _is_bound_passing_live(rec, _LIVE_EVIDENCE_KINDS)
+            for rec in op.verification_evidence
+        )
+        if not has_matching_record:
+            errors.append(
+                prefix
+                + f"verification_status '{op.verification_status.value}' requires "
+                "passing contract-bound live/sandbox evidence in verification_evidence"
+            )
+
+    return errors
+
+
 def validate_catalog_data(
     data: Any,
     *,
@@ -148,112 +275,7 @@ def validate_catalog_data(
             errors.append(prefix + "duplicate method/path route")
         seen_routes.add(route)
 
-        source_kinds = {src.source_kind for src in op.evidence_sources}
-        if SourceKind.OFFICIAL_DOCUMENTATION in source_kinds and not op.official_verified:
-            errors.append(prefix + "official documentation present but official_verified is false")
-        if op.official_verified and SourceKind.OFFICIAL_DOCUMENTATION not in source_kinds:
-            errors.append(
-                prefix + "official_verified=true requires an official-documentation source"
-            )
-
-        if (
-            source_kinds == {SourceKind.THIRD_PARTY_IMPLEMENTATION}
-            and (
-                op.enabled
-                or op.verification_status
-                not in (VerificationStatus.DISCOVERED, VerificationStatus.UNSUPPORTED)
-            )
-        ):
-            errors.append(
-                prefix
-                + "third-party-only candidate must remain disabled ("
-                "status 'discovered' or 'unsupported')"
-            )
-
-        expected_contract_hash = compute_operation_contract_hash(op)
-        for rec in op.verification_evidence:
-            if rec.contract_hash is not None and rec.contract_hash != expected_contract_hash:
-                errors.append(
-                    prefix
-                    + "verification_evidence contract_hash mismatch (stale or unbound evidence)"
-                )
-            if (
-                rec.evidence_hash is not None
-                and rec.evidence_hash != compute_verification_evidence_hash(rec)
-            ):
-                errors.append(
-                    prefix + "verification_evidence evidence_hash mismatch (tampered record)"
-                )
-
-        def _is_bound_passing_live(
-            rec: VerificationRecord,
-            kinds: set[str],
-            contract_hash: str = expected_contract_hash,
-        ) -> bool:
-            return (
-                rec.kind in kinds
-                and rec.outcome == "passed"
-                and bool(rec.fixture_hash)
-                and rec.contract_hash == contract_hash
-                and rec.evidence_hash == compute_verification_evidence_hash(rec)
-            )
-
-        # Changing verification_status manually must never suffice to enable an operation.
-        if op.enabled:
-            if op.risk == OperationRisk.UNKNOWN:
-                errors.append(prefix + "unknown risk operation cannot be enabled")
-            if op.verification_status not in _LIVE_ENABLED_STATUSES:
-                errors.append(
-                    prefix
-                    + f"status '{op.verification_status.value}' cannot be enabled "
-                    "without live/sandbox status"
-                )
-            if not op.official_verified or not op.live_verified:
-                errors.append(
-                    prefix
-                    + "enabled operation requires official_verified=true and live_verified=true"
-                )
-            live_records = [
-                rec
-                for rec in op.verification_evidence
-                if _is_bound_passing_live(rec, _LIVE_EVIDENCE_KINDS)
-            ]
-            if not live_records:
-                errors.append(
-                    prefix
-                    + "enabled operation requires passing contract-bound live/sandbox "
-                    "verification_evidence record"
-                )
-            if op.risk in (OperationRisk.WRITE, OperationRisk.DESTRUCTIVE):
-                if not (op.approval_required and op.sandbox_verified and op.readback_verified):
-                    errors.append(
-                        prefix
-                        + "write/destructive enabled operation requires approval_required, "
-                        "sandbox_verified, and readback_verified"
-                    )
-                write_records = [
-                    rec
-                    for rec in op.verification_evidence
-                    if _is_bound_passing_live(rec, _WRITE_EVIDENCE_KINDS)
-                ]
-                if not write_records:
-                    errors.append(
-                        prefix
-                        + "write/destructive enabled operation requires passing contract-bound "
-                        "sandbox-write-test or production-observed evidence"
-                    )
-
-        if op.verification_status in _LIVE_ENABLED_STATUSES:
-            has_matching_record = any(
-                _is_bound_passing_live(rec, _LIVE_EVIDENCE_KINDS)
-                for rec in op.verification_evidence
-            )
-            if not has_matching_record:
-                errors.append(
-                    prefix
-                    + f"verification_status '{op.verification_status.value}' requires "
-                    "passing contract-bound live/sandbox evidence in verification_evidence"
-                )
+        errors.extend(validate_operation_activation(op, prefix=prefix))
 
     return errors
 

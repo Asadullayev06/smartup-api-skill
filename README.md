@@ -10,32 +10,33 @@ Open-source **SmartUp** ecosystem knowledge base, portable [Agent Skills](https:
 > **Independence Disclaimer:** This is an independent, community-maintained open-source project. It is **not** officially affiliated with, endorsed by, or maintained by SmartUp, Smartup Holding Limited, or Green White Solutions. The MIT License applies strictly to original code, schemas, synthetic fixtures, and original technical documentation authored in this repository; official SmartUp documentation and trademarks remain the property of their respective owners.
 
 > [!WARNING]
-> **Development Status (`v0.2.1-alpha` — Phase 0.2.1 Live Verification & Review Remediation):** All `97` officially documented endpoints have hierarchical schemas and schema-valid synthetic fixtures, and live proxy Basic Auth + `8` v2 read endpoints (`price_type$export` + `7` `v2-$list` feeds) passed full field-level verification on `https://app-api.smartup.online`. All catalog operations remain `enabled: false` and writes remain strictly disabled pending Phase 4 sandbox write/read-back gates.
+> **Development Status (`v0.3.0-alpha` — Phase 0.2.2 Organization Isolation, Contract Accuracy & Hardening):** All `97` official endpoints have source-verified hierarchical schemas (`1,413` request fields, `2,381` response fields) and schema-valid examples (including `product_photo_import` top-level arrays). **Authenticated live SmartUp testing is currently SUSPENDED** under the fail-closed `F21` organization-scope incident lock triggered by `v2_order_list` (`org_mismatch`) pending administrator isolation confirmation. All catalog operations remain `enabled: false` and writes remain disabled.
 
 ---
 
 ## Ecosystem Mission (7 Supported Capabilities)
 
-1. **SmartUp application usage assistance** — workflows across Orders, Visits, Merchandising, Warehouse, Finance, and Marking Codes ([business-workflows.md](skills/smartup-api/references/business-workflows.md)).
-2. **SmartUp business terminology & workflows** — filials, rooms, robots, price types, O2C, and P2P explanations usable **without credentials, Python, or MCP**.
-3. **Existing application integration** — host migration (`2026-12-19` cutover), error-envelope handling, and numeric-string parsing.
-4. **New application development** — architecture blueprints for **PostgreSQL sync**, **price monitoring bots**, **inventory dashboards**, **sales analytics**, and **order management apps** ([integration-blueprints.md](skills/smartup-api/references/integration-blueprints.md)).
+1. **SmartUp application usage assistance** — modules, O2C/P2P lifecycles, permissions, and troubleshooting ([business-workflows.md](skills/smartup-api/references/business-workflows.md)).
+2. **SmartUp business terminology & workflows** — filials, rooms, robots, price types, contracts, and returns usable **without credentials, Python, or MCP**.
+3. **Existing application integration** — host migration (`2026-12-19` cutover), error-envelope handling, branch isolation, and `Decimal` + leading-zero parsing.
+4. **New application development** — `8` architecture blueprints mapped to documented operation IDs and capability gaps: **PostgreSQL sync**, **price monitoring bots**, **inventory dashboards**, **sales analytics**, **customer debt reporting**, **order management**, **Excel export**, and **multi-branch reporting** ([integration-blueprints.md](skills/smartup-api/references/integration-blueprints.md)).
 5. **AI-powered business analysis** — guidance for [Official SmartUp MCP](skills/smartup-api/references/official-mcp.md) (`https://mcp.greenwhite.uz/`) and prompt-injection-safe REST framing.
-6. **Authorized operational automation** — read-only defaults, bounded probes, and actor-bound HMAC write approvals (`ApprovalAuthority` + durable `ApprovalRegistry`).
+6. **Authorized operational automation** — read-only defaults, bounded probes, fail-closed `F21` suspension lock, full-context `TrustedApprovalBoundary`, and runtime evidence enforcement (`F28`).
 7. **Troubleshooting & migration assistance** — semantic capture comparison (`compare_captures_semantic` / `compare_shapes.py`) and `API-D01`–`API-D11` quirk diagnostics.
 
-## Implemented Components (Phase 0.2.1)
+## Implemented Components (`v0.3.0-alpha`)
 
 | Capability | Status | Notes |
 | --- | --- | --- |
-| Portable Agent Skill (`skills/smartup-api/`) | **Available** | Agent Skills spec compliant, intent routing, progressive disclosure, offline knowledge & stdlib tools |
-| Hierarchical API catalog (`catalog/catalog.json`) | **Available** | `97` official endpoints with nested schemas + `97` schema-valid synthetic fixtures + `1` unsupported (`staff_export`) |
+| Portable Agent Skill (`skills/smartup-api/`) | **Available** | Agent Skills spec compliant (`0.3.0-alpha`), progressive disclosure, offline knowledge & stdlib tools |
+| Source-reconciled API catalog (`catalog/catalog.json`) | **Available** | `97` official endpoints (`1,413` req / `2,381` resp fields with provenance, `WireTypeSpec`, & explicit `unknown`s) + `1` unsupported (`staff_export`) |
+| Canonical evidence store (`src/smartup/evidence.py`) | **Available** | Reconciles `54` sanitized captures + `44` unavailable entries into `catalog/verification_evidence.json`; separates integrity from authenticity (`F26`) |
 | Packaged wheel resource loader (`src/smartup/resources.py`) | **Available** | `importlib.resources` loader over `src/smartup/_data/`, verified in clean wheel installs |
-| Hierarchical contract validator (`src/smartup/contracts.py`) | **Available** | Validates nested objects/arrays, date formats, enums, `numeric_string`, and row contracts |
-| Security & approval engine (`src/smartup/security.py`) | **Available** | `MigrationDiagnosticPolicy` (`F02`), actor-bound HMAC `ApprovalAuthority` (`F03`/`F04`), SQLite durable replay store |
-| Bounded read verifier (`src/smartup/read_verifier.py` + `tools/verify_reads.py`) | **Available** | Explicit `BOUNDED_PROBE_REGISTRY` (`F14`), org-scope leak checks (`F15`), library guards (`F16`), sanitized reports (`F17`), unsafe-condition halts (`F18`), strict exit codes (`F12`) |
+| Contract & wire validator (`src/smartup/contracts.py`) | **Available** | Validates nested trees, independent presence/nullability/empty strings (`F25`), endpoint wire variants, `Decimal`, & top-level array requests (`F24`/`F29`) |
+| Security & approval engine (`src/smartup/security.py`) | **Available** | `prepare_write_approval` -> `TrustedApprovalBoundary` (`F27`), SQLite replay/revocation, & `validate_operation_activation` runtime enforcement (`F28`) |
+| Bounded read verifier & F21 lock (`src/smartup/read_verifier.py`) | **Available (Live Suspended)** | Persistent file-locked org-mismatch suspension (`F21`), `10` independent verification dimensions (`F22`), global vs org-scoped taxonomy |
 | Semantic migration comparator (`src/smartup/migration.py`) | **Available** | Business-key alignment, `Decimal` & date equivalence, sanitized field-path diffs (`F10`) |
-| Live Python SDK writes & MCP server | **Planned (Phases 2–5)** | Writes remain disabled until Phase 4 sandbox write & read-back verification |
+| Live Python SDK writes & MCP server | **Planned (Phases 2–5)** | Writes remain disabled until org-isolation clearance & Phase 4 sandbox write/read-back gates |
 
 ## Installation
 
@@ -67,18 +68,18 @@ python skills/smartup-api/scripts/compare_shapes.py examples/synthetic/old_order
 
 ## API Coverage & Live Read Verification Summary
 
-Reconciled against [api.greenwhite.uz](https://api.greenwhite.uz/) (release `21.09.2026`), `ASPanferov/smartup-mcp`, and Phase 0.2.1 authorized sandbox read probes on `https://app-api.smartup.online`:
+Reconciled against [api.greenwhite.uz](https://api.greenwhite.uz/) (release `21.09.2026`), `ASPanferov/smartup-mcp`, and Phase 0.2.1 sanitized captures (live testing currently **suspended** per [org isolation policy](docs/en/org-isolation-and-suspension.md)):
 
 | Metric | Count | Status |
 | --- | ---: | --- |
 | Officially documented endpoints | **97** | `54` read, `35` write, `8` destructive (all `POST`, all `enabled: false`) |
-| Hierarchical field-level schemas & valid synthetic fixtures | **97 / 97** | `100%` of official operations validated offline |
-| Live-verified reads (full envelope + row contract passed) | **8 / 54** | `price_type$export` + `7` `v2-$list` reference feeds |
-| Live-tested reads with empty sandbox rows (`inconclusive`) | **32 / 54** | Validated HTTP `200` + envelope + `limits`, `0` rows returned |
-| Blocked reads (`401`/`403` role/routing or missing bounded inputs) | **11 / 54** | `2` HTTP `403`, `1` HTTP `401` (`project_code=anor`), `8` `probe_blocked` (`F14`) |
-| Failed live reads (discrepancies / timeout / `500` / org mismatch) | **3 / 54** | `v2_order_list` (`org_mismatch`), `cashin` (`ReadTimeout`), `visit:aggregated_export` (`HTTP 500`) |
+| Source-reconciled schemas & valid fixtures | **97 / 97** | Including `product_photo_import` top-level array & `2,136` explicit `unknown` response fields |
+| Canonical evidence records (`verification_evidence.json`) | **98** | `54` local captures ingested (`pending_operator_review` / `rejected_org_mismatch`), `44` `unavailable` |
+| Sampled live reads (`passed` Phase 0.2.1) | **8 / 54** | `price_type$export` + `7` `v2-$list` company-global reference feeds (`header_only_unverified`) |
+| Full contract production-ready verified | **0 / 97** | Held at `0` pending F21 org-isolation confirmation & operator review (`F22`/`F26`) |
+| Pending / failed / blocked reads with safe test plans | **46 / 54** | `32` empty-window, `8` `probe_blocked`, `3` `401`/`403`, `3` failed (`v2_order_list`, `cashin`, `visit:aggregated_export`) |
 
-See [catalog/read_verification_matrix.json](catalog/read_verification_matrix.json), [docs/en/contract-discrepancies.md](docs/en/contract-discrepancies.md), and [catalog/coverage_matrix.json](catalog/coverage_matrix.json).
+See [catalog/read_verification_matrix.json](catalog/read_verification_matrix.json), [catalog/coverage_matrix.json](catalog/coverage_matrix.json), [docs/en/org-isolation-and-suspension.md](docs/en/org-isolation-and-suspension.md), and [docs/en/release-v0.3.0-alpha.md](docs/en/release-v0.3.0-alpha.md).
 
 ## Testing Instructions
 
