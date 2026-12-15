@@ -36,6 +36,9 @@ class OrganizationContext:
     filial_code: str | None = None
     allowed_filial_ids: frozenset[str] = field(default_factory=frozenset)
     strict_single_branch: bool = True
+    filial_code_map: Mapping[str, str] | tuple[tuple[str, str], ...] = field(
+        default_factory=dict
+    )
 
     def __post_init__(self) -> None:
         if not isinstance(self.tenant_id, str) or not self.tenant_id.strip():
@@ -60,16 +63,73 @@ class OrganizationContext:
             raise ConfigurationError(
                 "OrganizationContext.filial_id must be included in allowed_filial_ids"
             )
+
+        raw_map: dict[str, str] = {}
+        raw_items = (
+            self.filial_code_map.items()
+            if isinstance(self.filial_code_map, Mapping)
+            else self.filial_code_map
+        )
+        seen_codes: dict[str, str] = {}
+        for k, v in raw_items:
+            k_str = str(k).strip()
+            v_str = str(v).strip()
+            if not k_str or not v_str:
+                raise ConfigurationError(
+                    "OrganizationContext.filial_code_map entries must be non-empty strings"
+                )
+            if k_str not in allowed:
+                raise ConfigurationError(
+                    "OrganizationContext.filial_code_map keys must belong to allowed_filial_ids"
+                )
+            if v_str in seen_codes and seen_codes[v_str] != k_str:
+                raise ConfigurationError(
+                    "Duplicate filial_code mapped to multiple branches in filial_code_map"
+                )
+            seen_codes[v_str] = k_str
+            raw_map[k_str] = v_str
+
+        if fcode is not None:
+            if fid in raw_map and raw_map[fid] != fcode:
+                raise ConfigurationError(
+                    "OrganizationContext.filial_code conflicts with filial_code_map"
+                )
+            if fcode in seen_codes and seen_codes[fcode] != fid:
+                raise ConfigurationError(
+                    "OrganizationContext.filial_code collides with another branch mapping"
+                )
+            raw_map[fid] = fcode
+
+        frozen_pairs = tuple(sorted(raw_map.items()))
         object.__setattr__(self, "tenant_id", tid)
         object.__setattr__(self, "filial_id", fid)
         object.__setattr__(self, "filial_code", fcode)
         object.__setattr__(self, "allowed_filial_ids", allowed)
+        object.__setattr__(self, "filial_code_map", frozen_pairs)
+
+    def filial_codes_by_id(self) -> dict[str, str]:
+        """Return explicit authorized filial_id -> filial_code mapping."""
+        if isinstance(self.filial_code_map, Mapping):
+            return dict(self.filial_code_map)
+        return dict(self.filial_code_map)
+
+    def expected_code_for(self, filial_id: str) -> str | None:
+        """Return explicitly bound filial_code for a filial_id, if configured."""
+        return self.filial_codes_by_id().get(filial_id)
+
+    def filial_id_for_code(self, filial_code: str) -> str | None:
+        """Resolve an explicitly mapped filial_id from filial_code (never implicit equality)."""
+        for fid, code in self.filial_codes_by_id().items():
+            if code == filial_code:
+                return fid
+        return None
 
     def __repr__(self) -> str:
         return (
             "OrganizationContext(tenant_id='<redacted>', filial_id='<redacted>', "
             f"has_filial_code={self.filial_code is not None}, "
             f"allowed_branch_count={len(self.allowed_filial_ids)}, "
+            f"code_mapping_count={len(self.filial_codes_by_id())}, "
             f"strict_single_branch={self.strict_single_branch})"
         )
 
@@ -290,6 +350,11 @@ class SmartUpConfig:
             ExecutionMode.FIXTURE,
             ExecutionMode.DRY_RUN,
         )
+        if is_mock_mode and self.allow_live_network:
+            raise ConfigurationError(
+                "allow_live_network=True is forbidden when "
+                f"execution_mode={self.execution_mode.value!r}"
+            )
         normalized_url = validate_sdk_base_url(
             self.base_url, allow_mock_origin=is_mock_mode and not self.allow_live_network
         )
@@ -316,6 +381,10 @@ class SmartUpConfig:
         if self.max_requests <= 0:
             raise ConfigurationError("max_requests must be >= 1")
         if self.proxy_url is not None:
+            if not self.allow_live_network or is_mock_mode:
+                raise ConfigurationError(
+                    "proxy_url is forbidden in offline/mock/dry-run execution modes"
+                )
             parsed_proxy = urlsplit(self.proxy_url.strip())
             if parsed_proxy.scheme not in ("http", "https") or not parsed_proxy.netloc:
                 raise ConfigurationError("Invalid proxy_url")
@@ -338,6 +407,7 @@ class SmartUpConfig:
         filial_code: str | None = None,
         allowed_filial_ids: set[str] | frozenset[str] | None = None,
         strict_single_branch: bool = True,
+        filial_code_map: Mapping[str, str] | None = None,
         base_url: str = DEFAULT_BASE_URL,
         timezone_name: str = "Asia/Tashkent",
         max_requests: int = 100,
@@ -353,6 +423,7 @@ class SmartUpConfig:
             filial_code=filial_code,
             allowed_filial_ids=frozenset(allowed_filial_ids or ()),
             strict_single_branch=strict_single_branch,
+            filial_code_map=dict(filial_code_map or {}),
         )
         return cls(
             organization=org,

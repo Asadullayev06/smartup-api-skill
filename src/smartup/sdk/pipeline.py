@@ -30,12 +30,33 @@ from smartup.sdk.errors import (
 )
 from smartup.sdk.normalization import normalize_row
 from smartup.sdk.observability import MockEvidenceRecorder, VerificationMetadata
-from smartup.sdk.pagination import PaginationCompleteness, PaginationResult, PaginationTracker
-from smartup.sdk.policy import ExecutionPolicyEngine, OrgScopeCheckOutcome
+from smartup.sdk.pagination import (
+    ContinuationState,
+    PaginationCompleteness,
+    PaginationResult,
+    PaginationTracker,
+    compute_request_filter_hash,
+)
+from smartup.sdk.policy import (
+    ExecutionPolicyEngine,
+    OrgScopeCheckOutcome,
+    aggregate_org_scope_outcomes,
+)
 from smartup.sdk.quota import QuotaManager, QuotaState, QuotaStatus
 from smartup.sdk.registry import OperationRegistry
 from smartup.sdk.transport import TransportResponse
 from smartup.security import DEFAULT_BASE_URL, PreparedWriteApproval, canonical_payload_hash
+
+_PROTECTED_EXTRA_HEADERS = frozenset(
+    {
+        "authorization",
+        "proxy-authorization",
+        "filial_id",
+        "project_code",
+        "host",
+        "content-length",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -48,6 +69,12 @@ class ReadRequest:
     max_rows: int | None = None
     page_size: int | None = None
     start_cursor: str = "0"
+    start_offset: int | None = None
+    start_page_number: int | None = None
+    continuation: ContinuationState | None = None
+    sync_generation: int = 1
+    scope_digest: str = ""
+    dedup_memory_cap: int = 20_000
     extra_headers: dict[str, str] = field(default_factory=dict)
     validation_mode: ContractValidationMode = ContractValidationMode.PERMISSIVE_OBSERVATION
     project_code_strategy: str = "doc_example"
@@ -69,6 +96,18 @@ class ReadResult:
     verification: VerificationMetadata
     completed: bool
     warnings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class StreamPage:
+    """Single streamed page carrying normalized rows, raw rows, and live progress metadata."""
+
+    page_index: int
+    rows: tuple[dict[str, Any], ...]
+    raw_rows: tuple[dict[str, Any], ...]
+    pagination: PaginationResult
+    quota: QuotaState
+    org_scope: OrgScopeCheckOutcome
 
 
 @dataclass(frozen=True)
@@ -103,17 +142,21 @@ class _PreparedReadContext:
     tracker: PaginationTracker
     mode: ContractValidationMode
     require_complete: bool
+    retain_history: bool = True
     started_monotonic: float = field(default_factory=time.monotonic)
     normalized_rows: list[dict[str, Any]] = field(default_factory=list)
     raw_rows: list[dict[str, Any]] = field(default_factory=list)
     unexpected_rows: list[dict[str, Any]] = field(default_factory=list)
     envelopes: list[dict[str, Any]] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    stream_row_count: int = 0
     retries_total: int = 0
     requests_sent: int = 0
     last_quota: QuotaState = field(default_factory=lambda: QuotaState(status=QuotaStatus.UNKNOWN))
     last_org_outcome: OrgScopeCheckOutcome | None = None
     last_parsed: ParsedContractResult | None = None
+    has_unknown_presence_fields: bool = False
+    unknown_presence_field_count: int = 0
     error_classification: str = "none"
 
 
@@ -124,6 +167,7 @@ def prepare_read_stage(
     config: SmartUpConfig,
     policy: ExecutionPolicyEngine,
     has_mock_transport: bool,
+    retain_history: bool = True,
 ) -> _PreparedReadContext:
     """Stages 1–7: Resolve op, risk, policy, org context, headers, schema, and pagination bounds."""
     op = registry.get(request.operation_id)
@@ -153,9 +197,9 @@ def prepare_read_stage(
         "filial_id": config.organization.filial_id,
     }
     for k, v in request.extra_headers.items():
-        if k.lower() == "authorization":
+        if k.strip().lower() in _PROTECTED_EXTRA_HEADERS:
             raise RequestValidationError(
-                "Overriding Authorization header in extra_headers is forbidden",
+                f"Overriding protected header '{k}' via extra_headers is forbidden",
                 operation_id=op.id,
             )
         base_headers[k] = v
@@ -167,8 +211,14 @@ def prepare_read_stage(
     if resolved_page_size is None and "limit" in request.extra_headers:
         try:
             resolved_page_size = int(request.extra_headers["limit"])
-        except ValueError:
-            resolved_page_size = None
+        except ValueError as exc:
+            raise RequestValidationError(
+                "Invalid integer limit in extra_headers",
+                operation_id=op.id,
+            ) from exc
+
+    _, _, op_hash = registry.contract_hashes(op.id)
+    filter_hash = compute_request_filter_hash(request.payload)
 
     tracker = PaginationTracker(
         operation=op,
@@ -177,6 +227,14 @@ def prepare_read_stage(
         max_rows=request.max_rows,
         page_size=resolved_page_size,
         start_cursor=resolved_start_cursor,
+        start_offset=request.start_offset,
+        start_page_number=request.start_page_number,
+        filter_hash=filter_hash,
+        contract_hash=op_hash,
+        scope_digest=request.scope_digest,
+        sync_generation=request.sync_generation,
+        continuation=request.continuation,
+        dedup_memory_cap=request.dedup_memory_cap,
     )
     return _PreparedReadContext(
         operation=op,
@@ -185,6 +243,7 @@ def prepare_read_stage(
         tracker=tracker,
         mode=request.validation_mode,
         require_complete=request.require_complete,
+        retain_history=retain_history,
     )
 
 
@@ -217,10 +276,10 @@ def process_read_page_stage(
     config: SmartUpConfig,
     policy: ExecutionPolicyEngine,
     quota_manager: QuotaManager,
-) -> tuple[bool, tuple[dict[str, Any], ...]]:
+) -> tuple[bool, tuple[dict[str, Any], ...], tuple[dict[str, Any], ...]]:
     """Stages 11–17: classify errors, validate envelope/rows, scope, normalize, paginate."""
     op = ctx.operation
-    ctx.requests_sent += 1
+    ctx.requests_sent += 1 + retries_used
     ctx.retries_total += retries_used
 
     if response.status_code == 401:
@@ -276,28 +335,45 @@ def process_read_page_stage(
 
     parsed = validate_and_parse_response(op, raw_json, mode=ctx.mode)
     ctx.last_parsed = parsed
+    if parsed.unknown_presence_fields:
+        ctx.has_unknown_presence_fields = True
+        ctx.unknown_presence_field_count = len(parsed.unknown_presence_fields)
 
-    org_outcome = policy.evaluate_response_org_scope(
+    accepted_raw, truncated_by_budget = ctx.tracker.clip_rows_to_budget(list(parsed.raw_rows))
+    take_n = len(accepted_raw)
+    accepted_validated = parsed.validated_rows[:take_n]
+    accepted_unexpected = parsed.unexpected_row_fields[:take_n]
+
+    page_org_outcome = policy.evaluate_response_org_scope(
         op,
-        parsed.raw_rows,
+        accepted_raw,
         record_incident_on_mismatch=False,
     )
-    ctx.last_org_outcome = org_outcome
+    if ctx.last_org_outcome is None:
+        ctx.last_org_outcome = page_org_outcome
+    else:
+        ctx.last_org_outcome = aggregate_org_scope_outcomes(
+            op, [ctx.last_org_outcome, page_org_outcome]
+        )
 
     page_norm_rows: list[dict[str, Any]] = []
-    for raw_r in parsed.validated_rows:
+    for raw_r in accepted_validated:
         norm = normalize_row(op, raw_r, timezone_name=config.timezone_name)
         page_norm_rows.append(norm)
-        ctx.normalized_rows.append(norm)
+        if ctx.retain_history:
+            ctx.normalized_rows.append(norm)
 
-    ctx.raw_rows.extend(parsed.raw_rows)
-    ctx.unexpected_rows.extend(parsed.unexpected_row_fields)
-    ctx.envelopes.append(parsed.validated_envelope)
+    ctx.stream_row_count += len(page_norm_rows)
+    if ctx.retain_history:
+        ctx.raw_rows.extend(accepted_raw)
+        ctx.unexpected_rows.extend(accepted_unexpected)
+        ctx.envelopes.append(parsed.validated_envelope)
 
     should_continue = ctx.tracker.observe_page(
         envelope=raw_json,
-        rows=list(parsed.raw_rows),
+        rows=accepted_raw,
         request_body=request_body,
+        truncated_by_row_budget=truncated_by_budget,
     )
 
     try:
@@ -328,33 +404,42 @@ def process_read_page_stage(
         )
         raise
 
-    return should_continue, tuple(page_norm_rows)
+    return should_continue, tuple(page_norm_rows), tuple(accepted_raw)
 
 
-def finalize_read_result(
+def finalize_stream_telemetry(
     ctx: _PreparedReadContext,
     *,
     registry: OperationRegistry,
     config: SmartUpConfig,
     recorder: MockEvidenceRecorder,
-) -> ReadResult:
-    """Stage 18: Assemble ReadResult + sanitized mock telemetry."""
-    pag = ctx.tracker.build_result()
-    if ctx.require_complete and not pag.completed:
-        raise IncompleteExportError(
-            f"Export for '{ctx.operation.id}' finished incomplete ({pag.incomplete_reason})",
-            operation_id=ctx.operation.id,
-            details={"completeness": pag.completeness.value, "reason": pag.incomplete_reason},
-        )
-    if (
-        pag.completeness == PaginationCompleteness.INCOMPLETE_CURSOR_CYCLE
-        or pag.completeness == PaginationCompleteness.INCOMPLETE_DUPLICATE_PAGE
-    ):
-        raise PaginationError(
-            f"Pagination integrity failure for '{ctx.operation.id}': {pag.incomplete_reason}",
-            operation_id=ctx.operation.id,
-            details={"completeness": pag.completeness.value},
-        )
+    enforce_completion: bool = True,
+) -> tuple[PaginationResult, VerificationMetadata, OrgScopeCheckOutcome, tuple[str, ...]]:
+    """Stage 18 shared helper: cleanup tracker, enforce completeness, and build telemetry."""
+    try:
+        pag = ctx.tracker.build_result()
+    finally:
+        ctx.tracker.close()
+
+    if enforce_completion:
+        if ctx.require_complete and not pag.completed:
+            raise IncompleteExportError(
+                f"Export for '{ctx.operation.id}' finished incomplete ({pag.incomplete_reason})",
+                operation_id=ctx.operation.id,
+                details={
+                    "completeness": pag.completeness.value,
+                    "reason": pag.incomplete_reason,
+                },
+            )
+        if pag.completeness in (
+            PaginationCompleteness.INCOMPLETE_CURSOR_CYCLE,
+            PaginationCompleteness.INCOMPLETE_DUPLICATE_PAGE,
+        ):
+            raise PaginationError(
+                f"Pagination integrity failure for '{ctx.operation.id}': {pag.incomplete_reason}",
+                operation_id=ctx.operation.id,
+                details={"completeness": pag.completeness.value},
+            )
 
     req_h, resp_h, op_h = registry.contract_hashes(ctx.operation.id)
     org_out = ctx.last_org_outcome or OrgScopeCheckOutcome(
@@ -379,7 +464,7 @@ def finalize_read_result(
         org_scope_confidence=org_out.confidence.value,
         request_count=ctx.requests_sent,
         page_count=pag.pages_fetched,
-        row_count=len(ctx.normalized_rows),
+        row_count=ctx.stream_row_count,
         completion_status=pag.completeness.value,
         error_classification=ctx.error_classification,
         retry_count=ctx.retries_total,
@@ -399,14 +484,31 @@ def finalize_read_result(
             f"Operation '{ctx.operation.id}' executed against mock/fixture transport only; "
             "live_verified remains False."
         )
-    if ctx.last_parsed and ctx.last_parsed.unknown_presence_fields:
+    if ctx.has_unknown_presence_fields:
         warnings.append(
-            f"{len(ctx.last_parsed.unknown_presence_fields)} response row field(s) have "
+            f"{ctx.unknown_presence_field_count} response row field(s) have "
             "unknown documentation presence."
         )
     if not pag.completed:
         warnings.append(f"Partial/incomplete pagination ({pag.incomplete_reason}).")
+    return pag, meta, org_out, tuple(warnings)
 
+
+def finalize_read_result(
+    ctx: _PreparedReadContext,
+    *,
+    registry: OperationRegistry,
+    config: SmartUpConfig,
+    recorder: MockEvidenceRecorder,
+) -> ReadResult:
+    """Stage 18: Assemble materialized ReadResult + sanitized mock telemetry."""
+    pag, meta, org_out, warnings = finalize_stream_telemetry(
+        ctx,
+        registry=registry,
+        config=config,
+        recorder=recorder,
+        enforce_completion=True,
+    )
     return ReadResult(
         operation_id=ctx.operation.id,
         rows=tuple(ctx.normalized_rows),
@@ -418,7 +520,7 @@ def finalize_read_result(
         org_scope=org_out,
         verification=meta,
         completed=pag.completed,
-        warnings=tuple(warnings),
+        warnings=warnings,
     )
 
 

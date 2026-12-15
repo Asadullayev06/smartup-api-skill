@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import threading
 import time
+import weakref
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -172,7 +173,9 @@ class QuotaManager:
         self.require_known_quota = require_known_quota
         self.clock: Callable[[], float] = clock or time.monotonic
         self._sync_lock = threading.Lock()
-        self._async_lock: asyncio.Lock | None = None
+        self._async_locks: weakref.WeakKeyDictionary[
+            asyncio.AbstractEventLoop, asyncio.Lock
+        ] = weakref.WeakKeyDictionary()
         self._requests_used = 0
         self._blocked_until: float = 0.0
         self._last_state: QuotaState = QuotaState(status=QuotaStatus.UNKNOWN)
@@ -227,10 +230,14 @@ class QuotaManager:
             self._acquire_locked(operation_id)
 
     async def acquire_async(self, operation_id: str) -> None:
-        """Reserve one request slot under asyncio + thread-safe lock coordination."""
-        if self._async_lock is None:
-            self._async_lock = asyncio.Lock()
-        async with self._async_lock:
+        """Reserve one request slot under per-loop asyncio + thread-safe lock coordination."""
+        loop = asyncio.get_running_loop()
+        with self._sync_lock:
+            lock = self._async_locks.get(loop)
+            if lock is None:
+                lock = asyncio.Lock()
+                self._async_locks[loop] = lock
+        async with lock:
             with self._sync_lock:
                 self._acquire_locked(operation_id)
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import json
 from collections.abc import AsyncIterator, Callable, Iterator, Mapping
@@ -23,6 +24,7 @@ from smartup.sdk.modules import (
     AsyncCustomersModule,
     AsyncFinanceModule,
     AsyncLogisticsModule,
+    AsyncMerchandisingModule,
     AsyncPricesModule,
     AsyncProductsModule,
     AsyncReferencesModule,
@@ -38,12 +40,15 @@ from smartup.sdk.modules import (
     SalesModule,
     WarehousesModule,
 )
-from smartup.sdk.observability import MockEvidenceRecorder
+from smartup.sdk.observability import MockEvidenceRecorder, VerificationMetadata
+from smartup.sdk.pagination import ContinuationState, PaginationResult
 from smartup.sdk.pipeline import (
     ReadRequest,
     ReadResult,
+    StreamPage,
     WritePreparation,
     finalize_read_result,
+    finalize_stream_telemetry,
     prepare_read_stage,
     prepare_write_local,
     process_read_page_stage,
@@ -173,11 +178,13 @@ class SmartUpClient:
             live_auth_boundary=live_auth_boundary,
             live_authorization=live_authorization,
         )
-        # Never silently open a real network client when no transport was supplied.
+        # Fail-closed transport verification happens immediately at init (never lazy network).
         self._transport = SyncTransportEngine(self.config, transport=transport)
         self._closed = False
+        self.last_stream_pagination: PaginationResult | None = None
+        self.last_stream_metadata: VerificationMetadata | None = None
 
-        # Typed domain-module wrappers
+        # Typed domain-module wrappers (all 9 SmartUp domains)
         self.products = ProductsModule(self)
         self.prices = PricesModule(self)
         self.warehouses = WarehousesModule(self)
@@ -198,6 +205,7 @@ class SmartUpClient:
         filial_code: str | None = None,
         allowed_filial_ids: set[str] | frozenset[str] | None = None,
         strict_single_branch: bool = True,
+        filial_code_map: Mapping[str, str] | None = None,
         registry: OperationRegistry | None = None,
         max_requests: int = 100,
     ) -> SmartUpClient:
@@ -210,6 +218,7 @@ class SmartUpClient:
             filial_code=filial_code,
             allowed_filial_ids=allowed_filial_ids,
             strict_single_branch=strict_single_branch,
+            filial_code_map=filial_code_map,
             max_requests=max_requests,
         )
         handler = _build_fixture_handler(reg, custom, filial_id=filial_id)
@@ -226,7 +235,7 @@ class SmartUpClient:
         quota_manager: QuotaManager | None = None,
         shared_incident_store: SharedIncidentStateStore | None = None,
     ) -> SmartUpClient:
-        """Construct a client wired to an explicit mock handler or httpx.MockTransport."""
+        """Construct a client wired to an explicit mock handler or validated test transport."""
         transport = (
             handler_or_transport
             if isinstance(handler_or_transport, httpx.BaseTransport)
@@ -261,7 +270,7 @@ class SmartUpClient:
         if self._closed:
             raise OperationUnavailableError("SmartUpClient has already been closed")
 
-    def iter_read_pages(
+    def stream_read_pages(
         self,
         operation_id: str,
         *,
@@ -270,11 +279,17 @@ class SmartUpClient:
         max_rows: int | None = None,
         page_size: int | None = None,
         start_cursor: str = "0",
+        start_offset: int | None = None,
+        start_page_number: int | None = None,
+        continuation: ContinuationState | None = None,
+        sync_generation: int = 1,
+        scope_digest: str = "",
+        dedup_memory_cap: int = 20_000,
         extra_headers: dict[str, str] | None = None,
         validation_mode: ContractValidationMode = ContractValidationMode.PERMISSIVE_OBSERVATION,
         require_complete: bool = False,
-    ) -> Iterator[tuple[dict[str, Any], ...]]:
-        """Yield normalized page row tuples lazily through the shared pipeline."""
+    ) -> Iterator[StreamPage]:
+        """Stream StreamPage frames without retaining row history or envelopes in memory."""
         self._assert_open()
         req = ReadRequest(
             operation_id=operation_id,
@@ -283,6 +298,12 @@ class SmartUpClient:
             max_rows=max_rows,
             page_size=page_size,
             start_cursor=start_cursor,
+            start_offset=start_offset,
+            start_page_number=start_page_number,
+            continuation=continuation,
+            sync_generation=sync_generation,
+            scope_digest=scope_digest,
+            dedup_memory_cap=dedup_memory_cap,
             extra_headers=dict(extra_headers or {}),
             validation_mode=validation_mode,
             require_complete=require_complete,
@@ -293,33 +314,105 @@ class SmartUpClient:
             config=self.config,
             policy=self.policy,
             has_mock_transport=self._has_mock_transport,
+            retain_history=False,
         )
         op: OperationSpec = ctx.operation
-        while True:
-            body, page_hdrs = ctx.tracker.build_page_request()
-            headers = {**ctx.base_headers, **page_hdrs}
-            self.quota_manager.acquire_sync(op.id)
-            resp, retries = self._transport.send(
-                operation_id=op.id,
-                method=op.http_method,
-                path=op.path,
-                headers=headers,
-                json_body=body,
-                risk=op.risk,
-                retry_safety_note=op.retry_safety,
-            )
-            cont, page_rows = process_read_page_stage(
-                ctx,
-                response=resp,
-                retries_used=retries,
-                request_body=body,
-                config=self.config,
-                policy=self.policy,
-                quota_manager=self.quota_manager,
-            )
-            yield page_rows
-            if not cont:
-                break
+        self.last_stream_pagination = None
+        self.last_stream_metadata = None
+        completed_naturally = False
+        error_raised = False
+        try:
+            page_idx = 0
+            while True:
+                body, page_hdrs = ctx.tracker.build_page_request()
+                headers = {**ctx.base_headers, **page_hdrs}
+                resp, retries = self._transport.send(
+                    operation_id=op.id,
+                    method=op.http_method,
+                    path=op.path,
+                    headers=headers,
+                    json_body=body,
+                    risk=op.risk,
+                    retry_safety_note=op.retry_safety,
+                    quota_manager=self.quota_manager,
+                )
+                cont, norm_rows, raw_rows = process_read_page_stage(
+                    ctx,
+                    response=resp,
+                    retries_used=retries,
+                    request_body=body,
+                    config=self.config,
+                    policy=self.policy,
+                    quota_manager=self.quota_manager,
+                )
+                page_idx += 1
+                assert ctx.last_org_outcome is not None
+                yield StreamPage(
+                    page_index=page_idx,
+                    rows=norm_rows,
+                    raw_rows=raw_rows,
+                    pagination=ctx.tracker.build_result(),
+                    quota=ctx.last_quota,
+                    org_scope=ctx.last_org_outcome,
+                )
+                if not cont:
+                    completed_naturally = True
+                    break
+        except BaseException:
+            error_raised = True
+            raise
+        finally:
+            if not error_raised:
+                pag, meta, _, _ = finalize_stream_telemetry(
+                    ctx,
+                    registry=self.registry,
+                    config=self.config,
+                    recorder=self.evidence_recorder,
+                    enforce_completion=completed_naturally,
+                )
+                self.last_stream_pagination = pag
+                self.last_stream_metadata = meta
+            else:
+                ctx.tracker.close()
+
+    def iter_read_pages(
+        self,
+        operation_id: str,
+        *,
+        payload: dict[str, Any] | None = None,
+        max_pages: int = 10,
+        max_rows: int | None = None,
+        page_size: int | None = None,
+        start_cursor: str = "0",
+        start_offset: int | None = None,
+        start_page_number: int | None = None,
+        continuation: ContinuationState | None = None,
+        sync_generation: int = 1,
+        scope_digest: str = "",
+        dedup_memory_cap: int = 20_000,
+        extra_headers: dict[str, str] | None = None,
+        validation_mode: ContractValidationMode = ContractValidationMode.PERMISSIVE_OBSERVATION,
+        require_complete: bool = False,
+    ) -> Iterator[tuple[dict[str, Any], ...]]:
+        """Yield normalized page row tuples lazily with bounded memory."""
+        for page in self.stream_read_pages(
+            operation_id,
+            payload=payload,
+            max_pages=max_pages,
+            max_rows=max_rows,
+            page_size=page_size,
+            start_cursor=start_cursor,
+            start_offset=start_offset,
+            start_page_number=start_page_number,
+            continuation=continuation,
+            sync_generation=sync_generation,
+            scope_digest=scope_digest,
+            dedup_memory_cap=dedup_memory_cap,
+            extra_headers=extra_headers,
+            validation_mode=validation_mode,
+            require_complete=require_complete,
+        ):
+            yield page.rows
 
     def iter_read_rows(
         self,
@@ -330,10 +423,17 @@ class SmartUpClient:
         max_rows: int | None = None,
         page_size: int | None = None,
         start_cursor: str = "0",
+        start_offset: int | None = None,
+        start_page_number: int | None = None,
+        continuation: ContinuationState | None = None,
+        sync_generation: int = 1,
+        scope_digest: str = "",
+        dedup_memory_cap: int = 20_000,
         extra_headers: dict[str, str] | None = None,
         validation_mode: ContractValidationMode = ContractValidationMode.PERMISSIVE_OBSERVATION,
+        require_complete: bool = False,
     ) -> Iterator[dict[str, Any]]:
-        """Stream individual normalized rows across pages."""
+        """Stream individual normalized rows across pages with bounded memory."""
         for page_rows in self.iter_read_pages(
             operation_id,
             payload=payload,
@@ -341,8 +441,15 @@ class SmartUpClient:
             max_rows=max_rows,
             page_size=page_size,
             start_cursor=start_cursor,
+            start_offset=start_offset,
+            start_page_number=start_page_number,
+            continuation=continuation,
+            sync_generation=sync_generation,
+            scope_digest=scope_digest,
+            dedup_memory_cap=dedup_memory_cap,
             extra_headers=extra_headers,
             validation_mode=validation_mode,
+            require_complete=require_complete,
         ):
             yield from page_rows
 
@@ -355,6 +462,12 @@ class SmartUpClient:
         max_rows: int | None = None,
         page_size: int | None = None,
         start_cursor: str = "0",
+        start_offset: int | None = None,
+        start_page_number: int | None = None,
+        continuation: ContinuationState | None = None,
+        sync_generation: int = 1,
+        scope_digest: str = "",
+        dedup_memory_cap: int = 20_000,
         extra_headers: dict[str, str] | None = None,
         validation_mode: ContractValidationMode = ContractValidationMode.PERMISSIVE_OBSERVATION,
         require_complete: bool = False,
@@ -368,6 +481,12 @@ class SmartUpClient:
             max_rows=max_rows,
             page_size=page_size,
             start_cursor=start_cursor,
+            start_offset=start_offset,
+            start_page_number=start_page_number,
+            continuation=continuation,
+            sync_generation=sync_generation,
+            scope_digest=scope_digest,
+            dedup_memory_cap=dedup_memory_cap,
             extra_headers=dict(extra_headers or {}),
             validation_mode=validation_mode,
             require_complete=require_complete,
@@ -378,38 +497,43 @@ class SmartUpClient:
             config=self.config,
             policy=self.policy,
             has_mock_transport=self._has_mock_transport,
+            retain_history=True,
         )
         op = ctx.operation
-        while True:
-            body, page_hdrs = ctx.tracker.build_page_request()
-            headers = {**ctx.base_headers, **page_hdrs}
-            self.quota_manager.acquire_sync(op.id)
-            resp, retries = self._transport.send(
-                operation_id=op.id,
-                method=op.http_method,
-                path=op.path,
-                headers=headers,
-                json_body=body,
-                risk=op.risk,
-                retry_safety_note=op.retry_safety,
-            )
-            cont, _ = process_read_page_stage(
+        try:
+            while True:
+                body, page_hdrs = ctx.tracker.build_page_request()
+                headers = {**ctx.base_headers, **page_hdrs}
+                resp, retries = self._transport.send(
+                    operation_id=op.id,
+                    method=op.http_method,
+                    path=op.path,
+                    headers=headers,
+                    json_body=body,
+                    risk=op.risk,
+                    retry_safety_note=op.retry_safety,
+                    quota_manager=self.quota_manager,
+                )
+                cont, _, _ = process_read_page_stage(
+                    ctx,
+                    response=resp,
+                    retries_used=retries,
+                    request_body=body,
+                    config=self.config,
+                    policy=self.policy,
+                    quota_manager=self.quota_manager,
+                )
+                if not cont:
+                    break
+            return finalize_read_result(
                 ctx,
-                response=resp,
-                retries_used=retries,
-                request_body=body,
+                registry=self.registry,
                 config=self.config,
-                policy=self.policy,
-                quota_manager=self.quota_manager,
+                recorder=self.evidence_recorder,
             )
-            if not cont:
-                break
-        return finalize_read_result(
-            ctx,
-            registry=self.registry,
-            config=self.config,
-            recorder=self.evidence_recorder,
-        )
+        except Exception:
+            ctx.tracker.close()
+            raise
 
     def prepare_write(
         self,
@@ -440,7 +564,7 @@ class SmartUpClient:
 
 
 class AsyncSmartUpClient:
-    """Asynchronous SmartUp API SDK client providing parity with SmartUpClient."""
+    """Asynchronous SmartUp API SDK client providing full parity with SmartUpClient."""
 
     def __init__(
         self,
@@ -471,6 +595,8 @@ class AsyncSmartUpClient:
         )
         self._transport = AsyncTransportEngine(self.config, transport=transport)
         self._closed = False
+        self.last_stream_pagination: PaginationResult | None = None
+        self.last_stream_metadata: VerificationMetadata | None = None
 
         self.products = AsyncProductsModule(self)
         self.prices = AsyncPricesModule(self)
@@ -480,6 +606,7 @@ class AsyncSmartUpClient:
         self.finance = AsyncFinanceModule(self)
         self.logistics = AsyncLogisticsModule(self)
         self.references = AsyncReferencesModule(self)
+        self.merchandising = AsyncMerchandisingModule(self)
 
     @classmethod
     def from_fixture(
@@ -491,6 +618,7 @@ class AsyncSmartUpClient:
         filial_code: str | None = None,
         allowed_filial_ids: set[str] | frozenset[str] | None = None,
         strict_single_branch: bool = True,
+        filial_code_map: Mapping[str, str] | None = None,
         registry: OperationRegistry | None = None,
         max_requests: int = 100,
     ) -> AsyncSmartUpClient:
@@ -502,6 +630,7 @@ class AsyncSmartUpClient:
             filial_code=filial_code,
             allowed_filial_ids=allowed_filial_ids,
             strict_single_branch=strict_single_branch,
+            filial_code_map=filial_code_map,
             max_requests=max_requests,
         )
         handler = _build_fixture_handler(reg, custom, filial_id=filial_id)
@@ -552,7 +681,7 @@ class AsyncSmartUpClient:
         if self._closed:
             raise OperationUnavailableError("AsyncSmartUpClient has already been closed")
 
-    async def iter_read_pages(
+    async def stream_read_pages(
         self,
         operation_id: str,
         *,
@@ -561,11 +690,17 @@ class AsyncSmartUpClient:
         max_rows: int | None = None,
         page_size: int | None = None,
         start_cursor: str = "0",
+        start_offset: int | None = None,
+        start_page_number: int | None = None,
+        continuation: ContinuationState | None = None,
+        sync_generation: int = 1,
+        scope_digest: str = "",
+        dedup_memory_cap: int = 20_000,
         extra_headers: dict[str, str] | None = None,
         validation_mode: ContractValidationMode = ContractValidationMode.PERMISSIVE_OBSERVATION,
         require_complete: bool = False,
-    ) -> AsyncIterator[tuple[dict[str, Any], ...]]:
-        """Yield normalized page row tuples asynchronously through the shared pipeline."""
+    ) -> AsyncIterator[StreamPage]:
+        """Asynchronously stream StreamPage frames with bounded memory and safe cancellation."""
         self._assert_open()
         req = ReadRequest(
             operation_id=operation_id,
@@ -574,6 +709,12 @@ class AsyncSmartUpClient:
             max_rows=max_rows,
             page_size=page_size,
             start_cursor=start_cursor,
+            start_offset=start_offset,
+            start_page_number=start_page_number,
+            continuation=continuation,
+            sync_generation=sync_generation,
+            scope_digest=scope_digest,
+            dedup_memory_cap=dedup_memory_cap,
             extra_headers=dict(extra_headers or {}),
             validation_mode=validation_mode,
             require_complete=require_complete,
@@ -584,33 +725,105 @@ class AsyncSmartUpClient:
             config=self.config,
             policy=self.policy,
             has_mock_transport=self._has_mock_transport,
+            retain_history=False,
         )
         op = ctx.operation
-        while True:
-            body, page_hdrs = ctx.tracker.build_page_request()
-            headers = {**ctx.base_headers, **page_hdrs}
-            await self.quota_manager.acquire_async(op.id)
-            resp, retries = await self._transport.send(
-                operation_id=op.id,
-                method=op.http_method,
-                path=op.path,
-                headers=headers,
-                json_body=body,
-                risk=op.risk,
-                retry_safety_note=op.retry_safety,
-            )
-            cont, page_rows = process_read_page_stage(
-                ctx,
-                response=resp,
-                retries_used=retries,
-                request_body=body,
-                config=self.config,
-                policy=self.policy,
-                quota_manager=self.quota_manager,
-            )
-            yield page_rows
-            if not cont:
-                break
+        self.last_stream_pagination = None
+        self.last_stream_metadata = None
+        completed_naturally = False
+        error_raised = False
+        try:
+            page_idx = 0
+            while True:
+                body, page_hdrs = ctx.tracker.build_page_request()
+                headers = {**ctx.base_headers, **page_hdrs}
+                resp, retries = await self._transport.send(
+                    operation_id=op.id,
+                    method=op.http_method,
+                    path=op.path,
+                    headers=headers,
+                    json_body=body,
+                    risk=op.risk,
+                    retry_safety_note=op.retry_safety,
+                    quota_manager=self.quota_manager,
+                )
+                cont, norm_rows, raw_rows = process_read_page_stage(
+                    ctx,
+                    response=resp,
+                    retries_used=retries,
+                    request_body=body,
+                    config=self.config,
+                    policy=self.policy,
+                    quota_manager=self.quota_manager,
+                )
+                page_idx += 1
+                assert ctx.last_org_outcome is not None
+                yield StreamPage(
+                    page_index=page_idx,
+                    rows=norm_rows,
+                    raw_rows=raw_rows,
+                    pagination=ctx.tracker.build_result(),
+                    quota=ctx.last_quota,
+                    org_scope=ctx.last_org_outcome,
+                )
+                if not cont:
+                    completed_naturally = True
+                    break
+        except (asyncio.CancelledError, BaseException):
+            error_raised = True
+            raise
+        finally:
+            if not error_raised:
+                pag, meta, _, _ = finalize_stream_telemetry(
+                    ctx,
+                    registry=self.registry,
+                    config=self.config,
+                    recorder=self.evidence_recorder,
+                    enforce_completion=completed_naturally,
+                )
+                self.last_stream_pagination = pag
+                self.last_stream_metadata = meta
+            else:
+                ctx.tracker.close()
+
+    async def iter_read_pages(
+        self,
+        operation_id: str,
+        *,
+        payload: dict[str, Any] | None = None,
+        max_pages: int = 10,
+        max_rows: int | None = None,
+        page_size: int | None = None,
+        start_cursor: str = "0",
+        start_offset: int | None = None,
+        start_page_number: int | None = None,
+        continuation: ContinuationState | None = None,
+        sync_generation: int = 1,
+        scope_digest: str = "",
+        dedup_memory_cap: int = 20_000,
+        extra_headers: dict[str, str] | None = None,
+        validation_mode: ContractValidationMode = ContractValidationMode.PERMISSIVE_OBSERVATION,
+        require_complete: bool = False,
+    ) -> AsyncIterator[tuple[dict[str, Any], ...]]:
+        """Yield normalized page row tuples asynchronously with bounded memory."""
+        async for page in self.stream_read_pages(
+            operation_id,
+            payload=payload,
+            max_pages=max_pages,
+            max_rows=max_rows,
+            page_size=page_size,
+            start_cursor=start_cursor,
+            start_offset=start_offset,
+            start_page_number=start_page_number,
+            continuation=continuation,
+            sync_generation=sync_generation,
+            scope_digest=scope_digest,
+            dedup_memory_cap=dedup_memory_cap,
+            extra_headers=extra_headers,
+            validation_mode=validation_mode,
+            require_complete=require_complete,
+        ):
+            yield page.rows
 
     async def iter_read_rows(
         self,
@@ -621,10 +834,17 @@ class AsyncSmartUpClient:
         max_rows: int | None = None,
         page_size: int | None = None,
         start_cursor: str = "0",
+        start_offset: int | None = None,
+        start_page_number: int | None = None,
+        continuation: ContinuationState | None = None,
+        sync_generation: int = 1,
+        scope_digest: str = "",
+        dedup_memory_cap: int = 20_000,
         extra_headers: dict[str, str] | None = None,
         validation_mode: ContractValidationMode = ContractValidationMode.PERMISSIVE_OBSERVATION,
+        require_complete: bool = False,
     ) -> AsyncIterator[dict[str, Any]]:
-        """Stream normalized rows asynchronously."""
+        """Stream normalized rows asynchronously with bounded memory."""
         async for page_rows in self.iter_read_pages(
             operation_id,
             payload=payload,
@@ -632,8 +852,15 @@ class AsyncSmartUpClient:
             max_rows=max_rows,
             page_size=page_size,
             start_cursor=start_cursor,
+            start_offset=start_offset,
+            start_page_number=start_page_number,
+            continuation=continuation,
+            sync_generation=sync_generation,
+            scope_digest=scope_digest,
+            dedup_memory_cap=dedup_memory_cap,
             extra_headers=extra_headers,
             validation_mode=validation_mode,
+            require_complete=require_complete,
         ):
             for row in page_rows:
                 yield row
@@ -647,6 +874,12 @@ class AsyncSmartUpClient:
         max_rows: int | None = None,
         page_size: int | None = None,
         start_cursor: str = "0",
+        start_offset: int | None = None,
+        start_page_number: int | None = None,
+        continuation: ContinuationState | None = None,
+        sync_generation: int = 1,
+        scope_digest: str = "",
+        dedup_memory_cap: int = 20_000,
         extra_headers: dict[str, str] | None = None,
         validation_mode: ContractValidationMode = ContractValidationMode.PERMISSIVE_OBSERVATION,
         require_complete: bool = False,
@@ -660,6 +893,12 @@ class AsyncSmartUpClient:
             max_rows=max_rows,
             page_size=page_size,
             start_cursor=start_cursor,
+            start_offset=start_offset,
+            start_page_number=start_page_number,
+            continuation=continuation,
+            sync_generation=sync_generation,
+            scope_digest=scope_digest,
+            dedup_memory_cap=dedup_memory_cap,
             extra_headers=dict(extra_headers or {}),
             validation_mode=validation_mode,
             require_complete=require_complete,
@@ -670,38 +909,43 @@ class AsyncSmartUpClient:
             config=self.config,
             policy=self.policy,
             has_mock_transport=self._has_mock_transport,
+            retain_history=True,
         )
         op = ctx.operation
-        while True:
-            body, page_hdrs = ctx.tracker.build_page_request()
-            headers = {**ctx.base_headers, **page_hdrs}
-            await self.quota_manager.acquire_async(op.id)
-            resp, retries = await self._transport.send(
-                operation_id=op.id,
-                method=op.http_method,
-                path=op.path,
-                headers=headers,
-                json_body=body,
-                risk=op.risk,
-                retry_safety_note=op.retry_safety,
-            )
-            cont, _ = process_read_page_stage(
+        try:
+            while True:
+                body, page_hdrs = ctx.tracker.build_page_request()
+                headers = {**ctx.base_headers, **page_hdrs}
+                resp, retries = await self._transport.send(
+                    operation_id=op.id,
+                    method=op.http_method,
+                    path=op.path,
+                    headers=headers,
+                    json_body=body,
+                    risk=op.risk,
+                    retry_safety_note=op.retry_safety,
+                    quota_manager=self.quota_manager,
+                )
+                cont, _, _ = process_read_page_stage(
+                    ctx,
+                    response=resp,
+                    retries_used=retries,
+                    request_body=body,
+                    config=self.config,
+                    policy=self.policy,
+                    quota_manager=self.quota_manager,
+                )
+                if not cont:
+                    break
+            return finalize_read_result(
                 ctx,
-                response=resp,
-                retries_used=retries,
-                request_body=body,
+                registry=self.registry,
                 config=self.config,
-                policy=self.policy,
-                quota_manager=self.quota_manager,
+                recorder=self.evidence_recorder,
             )
-            if not cont:
-                break
-        return finalize_read_result(
-            ctx,
-            registry=self.registry,
-            config=self.config,
-            recorder=self.evidence_recorder,
-        )
+        except BaseException:
+            ctx.tracker.close()
+            raise
 
     def prepare_write(
         self,

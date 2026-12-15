@@ -35,13 +35,58 @@ from smartup.security import DEFAULT_BASE_URL, PreparedWriteApproval, prepare_wr
 
 @dataclass(frozen=True)
 class OrgScopeCheckOutcome:
-    """Result of evaluating returned row organization ownership against OrganizationContext."""
+    """Result of evaluating per-row organization ownership against OrganizationContext."""
 
     model: OrgScopeModel
     confidence: OrgScopeConfidence
     observed_filial_ids: tuple[str, ...]
     observed_filial_codes: tuple[str, ...]
     row_count: int
+    confirmed_row_count: int = 0
+    unconfirmed_row_count: int = 0
+    unknown_row_count: int = 0
+    conflicting_row_count: int = 0
+
+
+_CONFIDENCE_RANK: dict[OrgScopeConfidence, int] = {
+    OrgScopeConfidence.ORG_MISMATCH: 0,
+    OrgScopeConfidence.MULTI_ORG_LEAK_DETECTED: 1,
+    OrgScopeConfidence.HEADER_ONLY_UNVERIFIED: 2,
+    OrgScopeConfidence.CONSISTENT_SINGLE_ORG_UNCONFIRMED_ID: 3,
+    OrgScopeConfidence.CONFIRMED_SINGLE_ORG: 4,
+    OrgScopeConfidence.UNKNOWN: 5,
+}
+
+
+def aggregate_org_scope_outcomes(
+    operation: OperationSpec,
+    outcomes: Sequence[OrgScopeCheckOutcome],
+) -> OrgScopeCheckOutcome:
+    """Conservatively combine per-page ownership outcomes without promoting unverified pages."""
+    scope_model = classify_org_scope_model(operation)
+    non_empty = [o for o in outcomes if o.row_count > 0]
+    if not non_empty:
+        return OrgScopeCheckOutcome(
+            model=scope_model,
+            confidence=OrgScopeConfidence.UNKNOWN,
+            observed_filial_ids=(),
+            observed_filial_codes=(),
+            row_count=0,
+        )
+    worst = min(non_empty, key=lambda o: _CONFIDENCE_RANK.get(o.confidence, 2)).confidence
+    all_ids = tuple(sorted({fid for o in non_empty for fid in o.observed_filial_ids}))
+    all_codes = tuple(sorted({fc for o in non_empty for fc in o.observed_filial_codes}))
+    return OrgScopeCheckOutcome(
+        model=scope_model,
+        confidence=worst,
+        observed_filial_ids=all_ids,
+        observed_filial_codes=all_codes,
+        row_count=sum(o.row_count for o in non_empty),
+        confirmed_row_count=sum(o.confirmed_row_count for o in non_empty),
+        unconfirmed_row_count=sum(o.unconfirmed_row_count for o in non_empty),
+        unknown_row_count=sum(o.unknown_row_count for o in non_empty),
+        conflicting_row_count=sum(o.conflicting_row_count for o in non_empty),
+    )
 
 
 class ExecutionPolicyEngine:
@@ -102,6 +147,11 @@ class ExecutionPolicyEngine:
                 raise OperationUnavailableError(
                     "Refusing to construct a live network transport when no mock transport "
                     "was provided",
+                    operation_id=operation.id,
+                )
+            if self.config.proxy_url is not None:
+                raise OperationUnavailableError(
+                    "Proxy configuration is forbidden in offline mock/fixture execution mode",
                     operation_id=operation.id,
                 )
             prov = self.config.credential_provider
@@ -183,7 +233,7 @@ class ExecutionPolicyEngine:
         org: OrganizationContext | None = None,
         record_incident_on_mismatch: bool = False,
     ) -> OrgScopeCheckOutcome:
-        """Verify returned row filial_id / filial_code against authorized OrganizationContext."""
+        """Verify organization ownership per record without equating filial_id and filial_code."""
         ctx = org or self.config.organization
         scope_model = classify_org_scope_model(operation)
         if not rows:
@@ -195,114 +245,175 @@ class ExecutionPolicyEngine:
                 row_count=0,
             )
 
+        code_map = ctx.filial_codes_by_id()
+        authorized_codes = set(code_map.values())
         seen_ids: set[str] = set()
         seen_codes: set[str] = set()
+        confirmed = 0
+        unconfirmed = 0
+        unknown = 0
+        conflicting = 0
+
         for row in rows:
             raw_fid = row.get("filial_id")
             raw_fcode = row.get("filial_code")
-            if raw_fid is not None and str(raw_fid).strip():
-                seen_ids.add(str(raw_fid).strip())
-            if raw_fcode is not None and str(raw_fcode).strip():
-                seen_codes.add(str(raw_fcode).strip())
+            fid = str(raw_fid).strip() if raw_fid is not None and str(raw_fid).strip() else None
+            fcode = (
+                str(raw_fcode).strip()
+                if raw_fcode is not None and str(raw_fcode).strip()
+                else None
+            )
+            if fid is not None:
+                seen_ids.add(fid)
+            if fcode is not None:
+                seen_codes.add(fcode)
 
-        is_global = scope_model == OrgScopeModel.COMPANY_GLOBAL_REFERENCE
-        if is_global and not seen_ids and not seen_codes:
-            return OrgScopeCheckOutcome(
-                model=scope_model,
-                confidence=OrgScopeConfidence.HEADER_ONLY_UNVERIFIED,
-                observed_filial_ids=(),
-                observed_filial_codes=(),
-                row_count=len(rows),
+            # 1. Explicit filial_id authorization checks
+            if fid is not None:
+                if fid not in ctx.allowed_filial_ids:
+                    self._maybe_record_mismatch(
+                        operation.id,
+                        operation.path,
+                        OrgScopeConfidence.ORG_MISMATCH,
+                        record_incident_on_mismatch,
+                    )
+                    raise OrganizationScopeError(
+                        "Response row contains filial_id outside authorized OrganizationContext",
+                        operation_id=operation.id,
+                    )
+                if ctx.strict_single_branch and fid != ctx.filial_id:
+                    self._maybe_record_mismatch(
+                        operation.id,
+                        operation.path,
+                        OrgScopeConfidence.MULTI_ORG_LEAK_DETECTED
+                        if len(seen_ids) > 1
+                        else OrgScopeConfidence.ORG_MISMATCH,
+                        record_incident_on_mismatch,
+                    )
+                    raise OrganizationScopeError(
+                        "Strict single-branch isolation violated by returned row filial_id",
+                        operation_id=operation.id,
+                    )
+
+            # 2. Explicit filial_code & cross-identifier consistency checks
+            if fcode is not None:
+                if fid is not None:
+                    expected_code = ctx.expected_code_for(fid)
+                    if expected_code is not None and fcode != expected_code:
+                        conflicting += 1
+                        self._maybe_record_mismatch(
+                            operation.id,
+                            operation.path,
+                            OrgScopeConfidence.ORG_MISMATCH,
+                            record_incident_on_mismatch,
+                        )
+                        raise OrganizationScopeError(
+                            "Contradictory row filial_id and filial_code ownership evidence",
+                            operation_id=operation.id,
+                        )
+                    if ctx.strict_single_branch and ctx.filial_code and fcode != ctx.filial_code:
+                        conflicting += 1
+                        self._maybe_record_mismatch(
+                            operation.id,
+                            operation.path,
+                            OrgScopeConfidence.ORG_MISMATCH,
+                            record_incident_on_mismatch,
+                        )
+                        raise OrganizationScopeError(
+                            "Returned row filial_code mismatches configured filial_code",
+                            operation_id=operation.id,
+                        )
+                    if authorized_codes and expected_code is None and fcode not in authorized_codes:
+                        conflicting += 1
+                        self._maybe_record_mismatch(
+                            operation.id,
+                            operation.path,
+                            OrgScopeConfidence.ORG_MISMATCH,
+                            record_incident_on_mismatch,
+                        )
+                        raise OrganizationScopeError(
+                            "Unknown filial_code encountered alongside filial_id",
+                            operation_id=operation.id,
+                        )
+                elif authorized_codes:
+                    # Only filial_code is present; check explicit configured code bindings.
+                    mapped_fid = ctx.filial_id_for_code(fcode)
+                    if mapped_fid is None or mapped_fid not in ctx.allowed_filial_ids:
+                        self._maybe_record_mismatch(
+                            operation.id,
+                            operation.path,
+                            OrgScopeConfidence.ORG_MISMATCH,
+                            record_incident_on_mismatch,
+                        )
+                        raise OrganizationScopeError(
+                            "Returned row filial_code is outside authorized branch code bindings",
+                            operation_id=operation.id,
+                        )
+                    if ctx.strict_single_branch and mapped_fid != ctx.filial_id:
+                        self._maybe_record_mismatch(
+                            operation.id,
+                            operation.path,
+                            OrgScopeConfidence.ORG_MISMATCH,
+                            record_incident_on_mismatch,
+                        )
+                        raise OrganizationScopeError(
+                            "Strict single-branch violation via mapped filial_code",
+                            operation_id=operation.id,
+                        )
+
+            # 3. Classify individual row ownership certainty
+            if fid is not None:
+                if fcode is not None and not authorized_codes and ctx.filial_code is None:
+                    # filial_id confirmed, unverified filial_code also present
+                    confirmed += 1
+                else:
+                    confirmed += 1
+            elif fcode is not None:
+                if authorized_codes and ctx.filial_id_for_code(fcode) is not None:
+                    confirmed += 1
+                else:
+                    # Never equate filial_code with filial_id implicitly
+                    unconfirmed += 1
+            else:
+                unknown += 1
+
+        if (
+            ctx.strict_single_branch
+            and not ctx.filial_codes_by_id()
+            and len(seen_codes) > 1
+        ):
+            self._maybe_record_mismatch(
+                operation.id,
+                operation.path,
+                OrgScopeConfidence.MULTI_ORG_LEAK_DETECTED,
+                record_incident_on_mismatch,
+            )
+            raise OrganizationScopeError(
+                "Multiple filial_code values returned under strict single-branch policy",
+                operation_id=operation.id,
             )
 
-        # Enforce strict single-branch or explicitly authorized multi-filial set.
-        if seen_ids:
-            unauthorized = seen_ids - ctx.allowed_filial_ids
-            if unauthorized:
-                self._maybe_record_mismatch(
-                    operation.id,
-                    operation.path,
-                    OrgScopeConfidence.ORG_MISMATCH,
-                    record_incident_on_mismatch,
-                )
-                raise OrganizationScopeError(
-                    "Response row contains filial_id outside authorized OrganizationContext",
-                    operation_id=operation.id,
-                    details={"unauthorized_count": len(unauthorized)},
-                )
-            if ctx.strict_single_branch and seen_ids != {ctx.filial_id}:
-                self._maybe_record_mismatch(
-                    operation.id,
-                    operation.path,
-                    OrgScopeConfidence.MULTI_ORG_LEAK_DETECTED
-                    if len(seen_ids) > 1
-                    else OrgScopeConfidence.ORG_MISMATCH,
-                    record_incident_on_mismatch,
-                )
-                raise OrganizationScopeError(
-                    "Strict single-branch isolation violated by returned row filial_id",
-                    operation_id=operation.id,
-                    details={"observed_branch_count": len(seen_ids)},
-                )
-            confidence = (
-                OrgScopeConfidence.CONFIRMED_SINGLE_ORG
-                if seen_ids == {ctx.filial_id}
-                else OrgScopeConfidence.CONSISTENT_SINGLE_ORG_UNCONFIRMED_ID
-            )
-            return OrgScopeCheckOutcome(
-                model=scope_model,
-                confidence=confidence,
-                observed_filial_ids=tuple(sorted(seen_ids)),
-                observed_filial_codes=tuple(sorted(seen_codes)),
-                row_count=len(rows),
-            )
-
-        if seen_codes:
-            if ctx.filial_code is None:
-                # Never equate filial_id and filial_code implicitly!
-                return OrgScopeCheckOutcome(
-                    model=scope_model,
-                    confidence=OrgScopeConfidence.CONSISTENT_SINGLE_ORG_UNCONFIRMED_ID,
-                    observed_filial_ids=(),
-                    observed_filial_codes=tuple(sorted(seen_codes)),
-                    row_count=len(rows),
-                )
-            if len(seen_codes) > 1 and ctx.strict_single_branch:
-                self._maybe_record_mismatch(
-                    operation.id,
-                    operation.path,
-                    OrgScopeConfidence.MULTI_ORG_LEAK_DETECTED,
-                    record_incident_on_mismatch,
-                )
-                raise OrganizationScopeError(
-                    "Multiple filial_code values returned under strict single-branch policy",
-                    operation_id=operation.id,
-                )
-            if ctx.strict_single_branch and seen_codes != {ctx.filial_code}:
-                self._maybe_record_mismatch(
-                    operation.id,
-                    operation.path,
-                    OrgScopeConfidence.ORG_MISMATCH,
-                    record_incident_on_mismatch,
-                )
-                raise OrganizationScopeError(
-                    "Returned row filial_code mismatches configured filial_code",
-                    operation_id=operation.id,
-                )
-            return OrgScopeCheckOutcome(
-                model=scope_model,
-                confidence=OrgScopeConfidence.CONFIRMED_SINGLE_ORG,
-                observed_filial_ids=(),
-                observed_filial_codes=tuple(sorted(seen_codes)),
-                row_count=len(rows),
-            )
+        total = len(rows)
+        if scope_model == OrgScopeModel.COMPANY_GLOBAL_REFERENCE and unknown == total:
+            confidence = OrgScopeConfidence.HEADER_ONLY_UNVERIFIED
+        elif confirmed == total:
+            confidence = OrgScopeConfidence.CONFIRMED_SINGLE_ORG
+        elif unknown == 0 and conflicting == 0 and unconfirmed > 0:
+            confidence = OrgScopeConfidence.CONSISTENT_SINGLE_ORG_UNCONFIRMED_ID
+        else:
+            # Mixed confirmed + missing ownership OR all missing -> NEVER promote to confirmed!
+            confidence = OrgScopeConfidence.HEADER_ONLY_UNVERIFIED
 
         return OrgScopeCheckOutcome(
             model=scope_model,
-            confidence=OrgScopeConfidence.HEADER_ONLY_UNVERIFIED,
-            observed_filial_ids=(),
-            observed_filial_codes=(),
-            row_count=len(rows),
+            confidence=confidence,
+            observed_filial_ids=tuple(sorted(seen_ids)),
+            observed_filial_codes=tuple(sorted(seen_codes)),
+            row_count=total,
+            confirmed_row_count=confirmed,
+            unconfirmed_row_count=unconfirmed,
+            unknown_row_count=unknown,
+            conflicting_row_count=conflicting,
         )
 
     def _maybe_record_mismatch(

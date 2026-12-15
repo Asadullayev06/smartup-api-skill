@@ -54,13 +54,19 @@ from smartup.sdk.normalization import (
 )
 from smartup.sdk.observability import MockEvidenceRecorder, VerificationMetadata
 from smartup.sdk.pagination import (
+    BoundedDigestSet,
+    ContinuationState,
     PaginationCompleteness,
     PaginationResult,
     PaginationTracker,
     iter_date_windows,
 )
-from smartup.sdk.pipeline import ReadRequest, ReadResult, WritePreparation
-from smartup.sdk.policy import ExecutionPolicyEngine, OrgScopeCheckOutcome
+from smartup.sdk.pipeline import ReadRequest, ReadResult, StreamPage, WritePreparation
+from smartup.sdk.policy import (
+    ExecutionPolicyEngine,
+    OrgScopeCheckOutcome,
+    aggregate_org_scope_outcomes,
+)
 from smartup.sdk.quota import QuotaManager, QuotaState, QuotaStatus
 from smartup.sdk.registry import OperationLifecycleSummary, OperationRegistry
 from smartup.sdk.sync_engine import (
@@ -73,17 +79,22 @@ from smartup.sdk.sync_engine import (
     SyncRunOutcome,
     SyncStorageAdapter,
 )
+from smartup.sdk.transport import AsyncDeterministicFaultTransport, DeterministicFaultTransport
 
 __all__ = [
     "AntigravityProxyAuthProvider",
     "ApplicationError",
     "ApprovalRequiredError",
+    "AsyncDeterministicFaultTransport",
     "AsyncSmartUpClient",
     "AuthenticationError",
     "BasicAuthProvider",
+    "BoundedDigestSet",
     "ConfigurationError",
+    "ContinuationState",
     "ContractValidationMode",
     "CredentialProvider",
+    "DeterministicFaultTransport",
     "ExecutionMode",
     "ExecutionPolicyEngine",
     "FieldContractMeta",
@@ -119,6 +130,7 @@ __all__ = [
     "SmartUpConfig",
     "SmartUpError",
     "SqliteSyncStorage",
+    "StreamPage",
     "SyncCheckpoint",
     "SyncReconciliationReport",
     "SyncRunOutcome",
@@ -129,6 +141,7 @@ __all__ = [
     "VerificationMetadata",
     "WriteExecutionDisabledError",
     "WritePreparation",
+    "aggregate_org_scope_outcomes",
     "build_sdk_coverage_matrix",
     "get_request_model",
     "get_response_row_model",

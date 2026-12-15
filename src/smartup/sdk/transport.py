@@ -8,10 +8,11 @@ import ssl
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 
+from smartup.catalog import ALPHA_RUNTIME_ACTIVATION_ENABLED
 from smartup.models import OperationRisk
 from smartup.sdk.config import ExecutionMode, SmartUpConfig, validate_sdk_base_url
 from smartup.sdk.errors import (
@@ -20,6 +21,55 @@ from smartup.sdk.errors import (
     RequestTimeoutError,
     TransportError,
 )
+
+if TYPE_CHECKING:
+    from smartup.sdk.quota import QuotaManager
+
+
+class DeterministicFaultTransport(httpx.BaseTransport):
+    """Explicit opt-in offline base transport for deterministic fault-injection testing."""
+
+    _smartup_offline_fault_transport = True
+
+
+class AsyncDeterministicFaultTransport(httpx.AsyncBaseTransport):
+    """Explicit opt-in async offline base transport for fault-injection testing."""
+
+    _smartup_offline_fault_transport = True
+
+
+_DISALLOWED_NETWORK_TRANSPORTS: tuple[type[Any], ...] = (
+    httpx.HTTPTransport,
+    httpx.AsyncHTTPTransport,
+    httpx.WSGITransport,
+    httpx.ASGITransport,
+)
+
+
+def validate_offline_transport(transport: Any, *, async_mode: bool) -> None:
+    """Fail closed unless transport is a verified offline mock or fault-injection interface."""
+    if transport is None:
+        prefix = "Live async" if async_mode else "Live"
+        raise OperationUnavailableError(
+            f"{prefix} network transport is disabled in Phase 2; "
+            "supply an explicit httpx.MockTransport"
+        )
+    if isinstance(transport, _DISALLOWED_NETWORK_TRANSPORTS):
+        raise OperationUnavailableError(
+            f"Real or network-capable transport '{type(transport).__name__}' "
+            "is forbidden in offline execution mode"
+        )
+    if isinstance(transport, httpx.MockTransport):
+        return
+    expected_base = AsyncDeterministicFaultTransport if async_mode else DeterministicFaultTransport
+    if isinstance(transport, expected_base) and getattr(
+        transport, "_smartup_offline_fault_transport", False
+    ):
+        return
+    raise OperationUnavailableError(
+        f"Untrusted transport '{type(transport).__name__}' rejected; supply httpx.MockTransport "
+        f"or {expected_base.__name__}"
+    )
 
 
 @dataclass(frozen=True)
@@ -45,7 +95,7 @@ class TransportResponse:
 
 
 def _is_retryable_status(status_code: int) -> bool:
-    return status_code in (429, 502, 503, 504)
+    return status_code in (502, 503, 504)
 
 
 def _is_operation_retry_safe(risk: OperationRisk, retry_safety_note: str | None) -> bool:
@@ -123,6 +173,25 @@ def _check_response_constraints(
     )
 
 
+def _assert_transport_config_safe(config: SmartUpConfig) -> None:
+    if (
+        config.allow_live_network or config.execution_mode == ExecutionMode.LIVE_DISABLED
+    ) and not ALPHA_RUNTIME_ACTIVATION_ENABLED:
+        raise OperationUnavailableError(
+            "Live network execution is disabled in v0.5.0-alpha; "
+            "refusing live transport construction"
+        )
+    if config.proxy_url is not None:
+        raise OperationUnavailableError(
+            "Proxy configuration is forbidden in offline mock/fixture execution mode"
+        )
+    prov = config.credential_provider
+    if prov is not None and prov.is_live_credential and not config.allow_live_network:
+        raise OperationUnavailableError(
+            "Mock execution mode refuses live CredentialProvider secrets"
+        )
+
+
 class SyncTransportEngine:
     """Synchronous transport engine enforcing mock boundary, no redirects, and safe retries."""
 
@@ -140,26 +209,17 @@ class SyncTransportEngine:
             and not config.allow_live_network
         )
         validate_sdk_base_url(config.base_url, allow_mock_origin=is_mock)
-        if transport is None:
-            raise OperationUnavailableError(
-                "Live network transport is disabled in Phase 2; supply an explicit mock transport"
-            )
-        if not isinstance(transport, httpx.MockTransport) and config.allow_live_network is False:
-            # Permit custom test httpx.BaseTransport subclasses only when allow_live_network=False
-            # is combined with an explicit transport instance (e.g. failure-injection transport).
-            pass
+        _assert_transport_config_safe(config)
+        validate_offline_transport(transport, async_mode=False)
 
-        client_kwargs: dict[str, Any] = {
-            "base_url": config.base_url,
-            "transport": transport,
-            "verify": True,
-            "follow_redirects": False,
-            "timeout": config.timeout_seconds,
-            "trust_env": False,
-        }
-        if config.proxy_url:
-            client_kwargs["proxy"] = config.proxy_url
-        self._client = httpx.Client(**client_kwargs)
+        self._client = httpx.Client(
+            base_url=config.base_url,
+            transport=transport,
+            verify=True,
+            follow_redirects=False,
+            timeout=config.timeout_seconds,
+            trust_env=False,
+        )
 
     def send(
         self,
@@ -171,6 +231,7 @@ class SyncTransportEngine:
         json_body: Any,
         risk: OperationRisk,
         retry_safety_note: str | None = None,
+        quota_manager: QuotaManager | None = None,
     ) -> tuple[TransportResponse, int]:
         if risk != OperationRisk.READ:
             raise OperationUnavailableError(
@@ -192,6 +253,8 @@ class SyncTransportEngine:
         last_exc: TransportError | None = None
 
         for attempt in range(attempts):
+            if quota_manager is not None:
+                quota_manager.acquire_sync(operation_id)
             started = time.monotonic()
             try:
                 resp = self._client.request(
@@ -258,21 +321,17 @@ class AsyncTransportEngine:
             and not config.allow_live_network
         )
         validate_sdk_base_url(config.base_url, allow_mock_origin=is_mock)
-        if transport is None:
-            raise OperationUnavailableError(
-                "Live async network transport is disabled in Phase 2; supply a mock transport"
-            )
-        client_kwargs: dict[str, Any] = {
-            "base_url": config.base_url,
-            "transport": transport,
-            "verify": True,
-            "follow_redirects": False,
-            "timeout": config.timeout_seconds,
-            "trust_env": False,
-        }
-        if config.proxy_url:
-            client_kwargs["proxy"] = config.proxy_url
-        self._client = httpx.AsyncClient(**client_kwargs)
+        _assert_transport_config_safe(config)
+        validate_offline_transport(transport, async_mode=True)
+
+        self._client = httpx.AsyncClient(
+            base_url=config.base_url,
+            transport=transport,
+            verify=True,
+            follow_redirects=False,
+            timeout=config.timeout_seconds,
+            trust_env=False,
+        )
 
     async def send(
         self,
@@ -284,6 +343,7 @@ class AsyncTransportEngine:
         json_body: Any,
         risk: OperationRisk,
         retry_safety_note: str | None = None,
+        quota_manager: QuotaManager | None = None,
     ) -> tuple[TransportResponse, int]:
         if risk != OperationRisk.READ:
             raise OperationUnavailableError(
@@ -305,6 +365,8 @@ class AsyncTransportEngine:
         last_exc: TransportError | None = None
 
         for attempt in range(attempts):
+            if quota_manager is not None:
+                await quota_manager.acquire_async(operation_id)
             started = time.monotonic()
             try:
                 resp = await self._client.request(

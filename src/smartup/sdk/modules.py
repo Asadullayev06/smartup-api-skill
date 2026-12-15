@@ -46,12 +46,14 @@ class _SyncModuleBase:
         *,
         max_pages: int = 10,
         page_size: int | None = None,
+        require_complete: bool = False,
     ) -> Iterator[dict[str, Any]]:
         return self._client.iter_read_rows(
             op_id,
             payload=payload if payload is not None else {},
             max_pages=max_pages,
             page_size=page_size,
+            require_complete=require_complete,
         )
 
     def _prepare(
@@ -90,12 +92,14 @@ class _AsyncModuleBase:
         *,
         max_pages: int = 10,
         page_size: int | None = None,
+        require_complete: bool = False,
     ) -> AsyncIterator[dict[str, Any]]:
         return self._client.iter_read_rows(
             op_id,
             payload=payload if payload is not None else {},
             max_pages=max_pages,
             page_size=page_size,
+            require_complete=require_complete,
         )
 
     def _prepare(
@@ -311,6 +315,8 @@ class MerchandisingModule(_SyncModuleBase):
 
 
 class AsyncProductsModule(_AsyncModuleBase):
+    """Async typed wrappers mirroring ProductsModule."""
+
     async def list_products(self, payload: dict[str, Any] | None = None, **kw: Any) -> ReadResult:
         return await self._read("v2_inventory_list", payload, **kw)
 
@@ -327,13 +333,33 @@ class AsyncProductsModule(_AsyncModuleBase):
     ) -> ReadResult:
         return await self._read("v2_product_group_list", payload, **kw)
 
+    async def export_product_groups(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("product_group", payload, **kw)
+
+    async def list_product_types(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("v2_product_type_list", payload, **kw)
+
     async def export_producers(
         self, payload: dict[str, Any] | None = None, **kw: Any
     ) -> ReadResult:
         return await self._read("producer", payload, **kw)
 
+    async def export_services(self, payload: dict[str, Any] | None = None, **kw: Any) -> ReadResult:
+        return await self._read("service_export", payload, **kw)
+
+    def prepare_inventory_import(
+        self, payload: dict[str, Any], *, actor: str = "sdk-operator"
+    ) -> WritePreparation:
+        return self._prepare("inventory_import", payload, actor=actor)
+
 
 class AsyncPricesModule(_AsyncModuleBase):
+    """Async typed wrappers mirroring PricesModule."""
+
     async def export_price_types(
         self, payload: dict[str, Any] | None = None, **kw: Any
     ) -> ReadResult:
@@ -342,8 +368,13 @@ class AsyncPricesModule(_AsyncModuleBase):
     async def export_product_prices(self, payload: dict[str, Any], **kw: Any) -> ReadResult:
         return await self._read("product_price", payload, **kw)
 
+    async def export_actions(self, payload: dict[str, Any] | None = None, **kw: Any) -> ReadResult:
+        return await self._read("v2_action_export", payload, **kw)
+
 
 class AsyncWarehousesModule(_AsyncModuleBase):
+    """Async typed wrappers mirroring WarehousesModule."""
+
     async def export_warehouses(
         self, payload: dict[str, Any] | None = None, **kw: Any
     ) -> ReadResult:
@@ -352,17 +383,60 @@ class AsyncWarehousesModule(_AsyncModuleBase):
     async def export_balances(self, payload: dict[str, Any], **kw: Any) -> ReadResult:
         return await self._read("balance", payload, **kw)
 
+    async def export_currency_balances(self, payload: dict[str, Any], **kw: Any) -> ReadResult:
+        return await self._read("inventory_balance_export_by_currency", payload, **kw)
+
+    async def export_v2_balances(self, payload: dict[str, Any], **kw: Any) -> ReadResult:
+        return await self._read("v2_inventory_balance_export", payload, **kw)
+
+    async def export_stocktaking(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("stocktaking_export", payload, **kw)
+
+    async def export_write_offs(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("write_off_export", payload, **kw)
+
+    async def export_internal_movements(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("internal_movement_export", payload, **kw)
+
 
 class AsyncCustomersModule(_AsyncModuleBase):
+    """Async typed wrappers mirroring CustomersModule."""
+
     async def list_legal_persons(
         self, payload: dict[str, Any] | None = None, **kw: Any
     ) -> ReadResult:
         return await self._read("v2_legal_person_list", payload, **kw)
 
+    async def export_legal_persons(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("legal_person", payload, **kw)
+
     async def list_natural_persons(
         self, payload: dict[str, Any] | None = None, **kw: Any
     ) -> ReadResult:
         return await self._read("v2_natural_person_list", payload, **kw)
+
+    async def export_natural_persons(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("natural_person", payload, **kw)
+
+    async def list_person_groups(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("v2_person_group_list", payload, **kw)
+
+    async def list_person_types(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("v2_person_type_list", payload, **kw)
 
     async def export_contracts(
         self, payload: dict[str, Any] | None = None, **kw: Any
@@ -371,6 +445,8 @@ class AsyncCustomersModule(_AsyncModuleBase):
 
 
 class AsyncSalesModule(_AsyncModuleBase):
+    """Async typed wrappers mirroring SalesModule."""
+
     async def list_orders(self, payload: dict[str, Any] | None = None, **kw: Any) -> ReadResult:
         return await self._read("v2_order_list", payload, **kw)
 
@@ -385,19 +461,59 @@ class AsyncSalesModule(_AsyncModuleBase):
     async def export_orders(self, payload: dict[str, Any], **kw: Any) -> ReadResult:
         return await self._read("order_export", payload, **kw)
 
+    async def export_orders_v3(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("v2_order_v3_export", payload, **kw)
+
     async def export_returns(self, payload: dict[str, Any] | None = None, **kw: Any) -> ReadResult:
         return await self._read("return_export", payload, **kw)
 
+    async def export_visits(self, payload: dict[str, Any] | None = None, **kw: Any) -> ReadResult:
+        return await self._read("visit_export", payload, **kw)
+
+    async def export_aggregated_visits(self, payload: dict[str, Any], **kw: Any) -> ReadResult:
+        return await self._read("visit_aggregated_export", payload, **kw)
+
+    def prepare_order_import(
+        self, payload: dict[str, Any], *, actor: str = "sdk-operator"
+    ) -> WritePreparation:
+        return self._prepare("order_import", payload, actor=actor)
+
+    def prepare_return_import(
+        self, payload: dict[str, Any], *, actor: str = "sdk-operator"
+    ) -> WritePreparation:
+        return self._prepare("return_import", payload, actor=actor)
+
 
 class AsyncFinanceModule(_AsyncModuleBase):
+    """Async typed wrappers mirroring FinanceModule."""
+
     async def export_cashins(self, payload: dict[str, Any] | None = None, **kw: Any) -> ReadResult:
         return await self._read("cashin", payload, **kw)
+
+    async def export_cash_operations(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("cash_operations_export", payload, **kw)
+
+    async def export_bank_statements(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("bank_statements_export", payload, **kw)
 
     async def export_reconciliation_act(self, payload: dict[str, Any], **kw: Any) -> ReadResult:
         return await self._read("v2_reconciliation_act_export", payload, **kw)
 
+    def prepare_cashin_import(
+        self, payload: dict[str, Any], *, actor: str = "sdk-operator"
+    ) -> WritePreparation:
+        return self._prepare("cashin_import", payload, actor=actor)
+
 
 class AsyncLogisticsModule(_AsyncModuleBase):
+    """Async typed wrappers mirroring LogisticsModule."""
+
     async def export_logistics(
         self, payload: dict[str, Any] | None = None, **kw: Any
     ) -> ReadResult:
@@ -405,8 +521,45 @@ class AsyncLogisticsModule(_AsyncModuleBase):
 
 
 class AsyncReferencesModule(_AsyncModuleBase):
+    """Async typed wrappers mirroring ReferencesModule."""
+
     async def export_rooms(self, payload: dict[str, Any] | None = None, **kw: Any) -> ReadResult:
         return await self._read("room", payload, **kw)
+
+    async def export_robots(self, payload: dict[str, Any] | None = None, **kw: Any) -> ReadResult:
+        return await self._read("robot_export", payload, **kw)
+
+    async def export_return_reasons(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("return_reason_export", payload, **kw)
+
+
+class AsyncMerchandisingModule(_AsyncModuleBase):
+    """Async typed wrappers mirroring MerchandisingModule."""
+
+    async def export_displays(self, payload: dict[str, Any] | None = None, **kw: Any) -> ReadResult:
+        return await self._read("displays_export", payload, **kw)
+
+    async def export_planned_visits(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("planned_visits_export", payload, **kw)
+
+    async def export_planograms(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("planograms_export", payload, **kw)
+
+    async def export_price_tags(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("price_tags_export", payload, **kw)
+
+    async def export_shelf_shares(
+        self, payload: dict[str, Any] | None = None, **kw: Any
+    ) -> ReadResult:
+        return await self._read("shelf_shares_export", payload, **kw)
 
 
 _TYPED_READ_WRAPPERS: dict[str, str] = {
