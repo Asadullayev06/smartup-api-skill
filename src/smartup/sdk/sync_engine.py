@@ -1781,6 +1781,8 @@ class PostgresSyncStorage:
                 cur.execute(self.DDL)
                 for alter_sql in (
                     "ALTER TABLE sync_checkpoints ADD COLUMN IF NOT EXISTS "
+                    "authorized_filials_digest TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE sync_checkpoints ADD COLUMN IF NOT EXISTS "
                     "window_bookmark TEXT NOT NULL DEFAULT ''",
                     "ALTER TABLE sync_checkpoints ADD COLUMN IF NOT EXISTS "
                     "operation_id TEXT NOT NULL DEFAULT ''",
@@ -1794,6 +1796,8 @@ class PostgresSyncStorage:
                     "continuation_json TEXT NOT NULL DEFAULT ''",
                     "ALTER TABLE sync_checkpoints ADD COLUMN IF NOT EXISTS "
                     "published BOOLEAN NOT NULL DEFAULT FALSE",
+                    "ALTER TABLE sync_checkpoints ADD COLUMN IF NOT EXISTS "
+                    "updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()",
                     "ALTER TABLE raw_staging ADD COLUMN IF NOT EXISTS "
                     "sync_generation INTEGER NOT NULL DEFAULT 1",
                 ):

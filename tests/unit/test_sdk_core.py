@@ -440,23 +440,62 @@ def test_lossless_normalization_helpers(tmp_path: Path) -> None:
 def test_f_2_01_offline_network_boundary_and_fault_transport(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    real_socket = socket.socket
+    def _deny_network(*_args: Any, **_kwargs: Any) -> Any:
+        raise AssertionError("Real network connection/DNS must never be opened in offline tests")
 
-    def _deny_non_unix_socket(*args: Any, **kwargs: Any) -> Any:
-        family = args[0] if args else kwargs.get("family")
-        if family == socket.AF_UNIX:
-            return real_socket(*args, **kwargs)
-        raise AssertionError("Real network socket must never be opened in offline tests")
-
-    monkeypatch.setattr(socket, "socket", _deny_non_unix_socket)
+    monkeypatch.setattr(socket, "create_connection", _deny_network)
+    monkeypatch.setattr(socket, "getaddrinfo", _deny_network)
 
     class _ArbitraryTransport(httpx.BaseTransport):
         def handle_request(self, request: httpx.Request) -> httpx.Response:
             return httpx.Response(200, json={})
 
-    # Real HTTP & untrusted transports rejected cleanly
-    with pytest.raises(OperationUnavailableError, match="Real or network-capable transport"):
-        SmartUpClient(transport=httpx.HTTPTransport())
+    # Synchronous calls must never open any socket on Linux, macOS, or Windows
+    with monkeypatch.context() as mp:
+        mp.setattr(socket, "socket", _deny_network)
+        with pytest.raises(OperationUnavailableError, match="Real or network-capable transport"):
+            SmartUpClient(transport=httpx.HTTPTransport())
+        with pytest.raises(OperationUnavailableError, match="Untrusted transport"):
+            SmartUpClient(transport=_ArbitraryTransport())
+
+        ctx = OrganizationContext(tenant_id="t1", filial_id="101")
+        # Proxy bypass and live credential injection rejected in offline mock mode
+        with pytest.raises(ConfigurationError, match="proxy_url"):
+            SmartUpConfig(
+                organization=ctx,
+                execution_mode=ExecutionMode.MOCK,
+                proxy_url="http://127.0.0.1:8888",
+            )
+        with pytest.raises(ConfigurationError, match="allow_live_network"):
+            SmartUpConfig(
+                organization=ctx,
+                execution_mode=ExecutionMode.MOCK,
+                allow_live_network=True,
+            )
+        live_cred_cfg = SmartUpConfig(
+            organization=ctx,
+            execution_mode=ExecutionMode.MOCK,
+            credential_provider=BasicAuthProvider(_username="u", _password="p"),
+        )
+        with pytest.raises(OperationUnavailableError, match="refuses live CredentialProvider"):
+            SmartUpClient(
+                config=live_cred_cfg,
+                transport=httpx.MockTransport(lambda _r: httpx.Response(200, json={})),
+            )
+
+        # DeterministicFaultTransport works for offline fault injection
+        class _SyncTimeoutFault(DeterministicFaultTransport):
+            def handle_request(self, request: httpx.Request) -> httpx.Response:
+                raise httpx.ReadTimeout("Injected sync timeout", request=request)
+
+        with (
+            SmartUpClient(
+                config=SmartUpConfig.for_mock(max_retries=0),
+                transport=_SyncTimeoutFault(),
+            ) as fc,
+            pytest.raises(RequestTimeoutError),
+        ):
+            fc.execute_read("price_type", payload={})
 
     async def _check_async_reject() -> None:
         async_net = httpx.AsyncHTTPTransport()
@@ -465,48 +504,6 @@ def test_f_2_01_offline_network_boundary_and_fault_transport(
         await async_net.aclose()
 
     asyncio.run(_check_async_reject())
-
-    with pytest.raises(OperationUnavailableError, match="Untrusted transport"):
-        SmartUpClient(transport=_ArbitraryTransport())
-
-    ctx = OrganizationContext(tenant_id="t1", filial_id="101")
-    # Proxy bypass and live credential injection rejected in offline mock mode
-    with pytest.raises(ConfigurationError, match="proxy_url"):
-        SmartUpConfig(
-            organization=ctx,
-            execution_mode=ExecutionMode.MOCK,
-            proxy_url="http://127.0.0.1:8888",
-        )
-    with pytest.raises(ConfigurationError, match="allow_live_network"):
-        SmartUpConfig(
-            organization=ctx,
-            execution_mode=ExecutionMode.MOCK,
-            allow_live_network=True,
-        )
-    live_cred_cfg = SmartUpConfig(
-        organization=ctx,
-        execution_mode=ExecutionMode.MOCK,
-        credential_provider=BasicAuthProvider(_username="u", _password="p"),
-    )
-    with pytest.raises(OperationUnavailableError, match="refuses live CredentialProvider"):
-        SmartUpClient(
-            config=live_cred_cfg,
-            transport=httpx.MockTransport(lambda _r: httpx.Response(200, json={})),
-        )
-
-    # DeterministicFaultTransport works for offline fault injection
-    class _SyncTimeoutFault(DeterministicFaultTransport):
-        def handle_request(self, request: httpx.Request) -> httpx.Response:
-            raise httpx.ReadTimeout("Injected sync timeout", request=request)
-
-    with (
-        SmartUpClient(
-            config=SmartUpConfig.for_mock(max_retries=0),
-            transport=_SyncTimeoutFault(),
-        ) as fc,
-        pytest.raises(RequestTimeoutError),
-    ):
-        fc.execute_read("price_type", payload={})
 
     from smartup.sdk import AsyncDeterministicFaultTransport
 
