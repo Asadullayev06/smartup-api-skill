@@ -339,8 +339,10 @@ class PostgresSyncSimulator:
                                 )
                             else:
                                 conn.execute(
-                                    "DELETE FROM fact_orders WHERE tenant_id = ?",
-                                    (self.tenant_id,),
+                                    "DELETE FROM fact_orders "
+                                    "WHERE tenant_id = ? "
+                                    "AND filial_id IN (SELECT value FROM json_each(?))",
+                                    (self.tenant_id, json.dumps(sorted(self.allowed_filial_ids))),
                                 )
                         elif prior_baseline:
                             conn.executemany(

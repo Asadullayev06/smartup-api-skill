@@ -107,26 +107,31 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql-client
           uv sync --extra dev --extra postgres
-          uv run python -c "from smartup.apps.postgres_sync import POSTGRES_DDL; print(POSTGRES_DDL)" | psql -v ON_ERROR_STOP=1
           psql -v ON_ERROR_STOP=1 -c "
+            CREATE TABLE sync_checkpoints (
+              tenant_id TEXT NOT NULL,
+              filial_id TEXT NOT NULL,
+              stream_name TEXT NOT NULL,
+              next_cursor TEXT NOT NULL,
+              extraction_completed BOOLEAN NOT NULL DEFAULT FALSE,
+              sync_generation INTEGER NOT NULL DEFAULT 1,
+              authorized_filials_digest TEXT NOT NULL DEFAULT '',
+              PRIMARY KEY (tenant_id, filial_id, stream_name)
+            );
+            CREATE TABLE fact_orders (
+              tenant_id TEXT NOT NULL,
+              filial_id TEXT NOT NULL,
+              deal_id TEXT NOT NULL,
+              external_id TEXT,
+              deal_time TEXT,
+              status TEXT,
+              total_amount NUMERIC(18, 4) NOT NULL,
+              PRIMARY KEY (tenant_id, filial_id, deal_id)
+            );
+            INSERT INTO sync_checkpoints(tenant_id, filial_id, stream_name, next_cursor, extraction_completed, sync_generation)
+            VALUES ('tenant_mig', '101', 'orders_legacy', '-1', TRUE, 1);
             INSERT INTO fact_orders(tenant_id, filial_id, deal_id, external_id, deal_time, status, total_amount)
-            VALUES
-              ('tenant_a', '101', '5001', 'E1', '14.12.2026 10:00:00', 'A', 1500.2500),
-              ('tenant_b', '101', '5001', 'E1', '14.12.2026 10:00:00', 'A', 9999.9900);
-            INSERT INTO fact_orders(tenant_id, filial_id, deal_id, external_id, deal_time, status, total_amount)
-            VALUES ('tenant_a', '101', '5001', 'E1', '14.12.2026 10:00:00', 'B#N', 1750.5000)
-            ON CONFLICT (tenant_id, filial_id, deal_id) DO UPDATE SET
-              status = EXCLUDED.status,
-              total_amount = EXCLUDED.total_amount;
-            DO \$\$
-            DECLARE t_a_sum NUMERIC(18,4); t_b_cnt INT;
-            BEGIN
-              SELECT COALESCE(SUM(total_amount), 0) INTO t_a_sum FROM fact_orders WHERE tenant_id = 'tenant_a' AND filial_id = '101';
-              SELECT COUNT(*) INTO t_b_cnt FROM fact_orders WHERE tenant_id = 'tenant_b' AND filial_id = '101';
-              IF t_a_sum <> 1750.5000 OR t_b_cnt <> 1 THEN
-                RAISE EXCEPTION 'Exact PostgreSQL reconciliation failed: sum=% cnt=%', t_a_sum, t_b_cnt;
-              END IF;
-            END \$\$;
+            VALUES ('tenant_mig', '101', 'MIG-1', 'EM1', '14.12.2026 09:00:00', 'A', 77.7700);
           "
           uv run python -c "
           from decimal import Decimal
@@ -135,12 +140,26 @@ jobs:
 
           dsn = 'postgresql://postgres:smartup_ci_postgres_pw@localhost:5432/smartup_test'
           storage = PostgresSyncStorage(dsn)
+          assert storage.schema_version() == 2
+          # Verify non-destructive v1 -> v2 migration preserved existing row under inferred stream
+          mig_rows = storage.load_target_records(
+              tenant_id='tenant_mig',
+              stream_name='orders_legacy',
+              authorized_filial_ids=frozenset({'101'}),
+          )
+          assert mig_rows == {('101', 'MIG-1'): Decimal('77.7700')}, mig_rows
+          # Idempotent re-init keeps version 2 cleanly
+          storage.init_schema()
+          assert storage.schema_version() == 2
 
+          step = {'gen': 1}
           def handler(request: httpx.Request) -> httpx.Response:
               cur = request.headers.get('cursor', '0')
-              if cur == '0':
-                  return httpx.Response(200, json={'data': [{'filial_id': '201', 'deal_id': 'PG-1', 'total_amount': '100.25'}], 'meta': {'next_cursor': '1'}})
-              return httpx.Response(200, json={'data': [{'filial_id': '201', 'deal_id': 'PG-2', 'total_amount': '49.75'}], 'meta': {'next_cursor': '-1'}})
+              if step['gen'] == 1:
+                  if cur == '0':
+                      return httpx.Response(200, json={'data': [{'filial_id': '201', 'deal_id': 'PG-1', 'total_amount': '100.25'}], 'meta': {'next_cursor': '1'}})
+                  return httpx.Response(200, json={'data': [{'filial_id': '201', 'deal_id': 'PG-2', 'total_amount': '49.75'}], 'meta': {'next_cursor': '-1'}})
+              return httpx.Response(200, json={'data': [{'filial_id': '201', 'deal_id': 'PG-NEW', 'total_amount': '300.00'}], 'meta': {'next_cursor': '-1'}})
 
           cfg = SmartUpConfig.for_mock(tenant_id='pg_ci_tenant', filial_id='201')
           with SmartUpClient.from_mock(handler, config=cfg) as client:
@@ -155,9 +174,24 @@ jobs:
               assert noop.run_outcome == 'no_op_resume'
               assert noop.reconciliation.reconciled is True
 
+              # Independent stream with same deal_id never overwrites first stream
+              alt_res = eng.sync_stream('v2_order_list', stream_name='alt_pg_stream', snapshot_mode='full', run_id='pg-alt')
+              assert alt_res.reconciliation.reconciled is True
+              assert storage.load_target_records(tenant_id='pg_ci_tenant', stream_name='v2_order_list', authorized_filial_ids=frozenset({'201'})) == {('201', 'PG-1'): Decimal('100.2500'), ('201', 'PG-2'): Decimal('49.7500')}
+
+              # Failed mid-publication full gen preserves prior published generation atomically
+              step['gen'] = 2
+              try:
+                  eng.sync_stream('v2_order_list', snapshot_mode='full', start_new_generation=True, simulate_failure_during_publication=True, run_id='pg-failpub')
+                  raise AssertionError('expected failure')
+              except RuntimeError:
+                  pass
+              preserved = storage.load_target_records(tenant_id='pg_ci_tenant', stream_name='v2_order_list', authorized_filial_ids=frozenset({'201'}))
+              assert sum(preserved.values(), Decimal('0')) == Decimal('150.0000')
+
           # Simulate target corruption after completion and verify manifest detects it
           with psycopg.connect(dsn) as conn:
-              conn.execute(\"UPDATE fact_orders SET total_amount = 999.0000 WHERE tenant_id = 'pg_ci_tenant' AND deal_id = 'PG-1'\")
+              conn.execute(\"UPDATE fact_orders SET total_amount = 999.0000 WHERE tenant_id = 'pg_ci_tenant' AND stream_name = 'v2_order_list' AND deal_id = 'PG-1'\")
               conn.commit()
           with SmartUpClient.from_mock(handler, config=cfg) as client:
               eng = SynchronizationEngine(client=client, storage=storage)
