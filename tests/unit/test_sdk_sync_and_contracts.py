@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 import subprocess
 import sys
 from decimal import Decimal
@@ -12,6 +13,7 @@ import pytest
 
 from smartup.models import OperationRisk
 from smartup.sdk import (
+    ConfigurationError,
     ContractValidationMode,
     InMemorySyncStorage,
     OperationRegistry,
@@ -24,6 +26,7 @@ from smartup.sdk import (
     SmartUpConfig,
     SqliteSyncStorage,
     SynchronizationEngine,
+    TransportError,
     WriteExecutionDisabledError,
     build_sdk_coverage_matrix,
     get_request_model,
@@ -203,8 +206,8 @@ def test_synchronization_engine_adapters_transactions_scope_and_corruption(
             assert (
                 storage.load_target_records(
                     tenant_id=cfg.organization.tenant_id,
-                    filial_id="101",
-                    strict_single_branch=True,
+                    stream_name="v2_order_list",
+                    authorized_filial_ids=frozenset({"101"}),
                 )
                 == {}
             )
@@ -228,7 +231,7 @@ def test_synchronization_engine_adapters_transactions_scope_and_corruption(
             assert noop.run_outcome == "no_op_resume"
             assert noop.reconciliation.reconciled is True
 
-            # Start new full generation replaces old rows cleanly
+            # Start new full generation replaces old rows cleanly (monotonic generation ID)
             step["gen"] = 2
             g2 = eng.sync_stream(
                 "v2_order_list",
@@ -236,7 +239,8 @@ def test_synchronization_engine_adapters_transactions_scope_and_corruption(
                 start_new_generation=True,
                 run_id="r4",
             )
-            assert g2.sync_generation == 2
+            assert g2.sync_generation == p2.sync_generation + 1
+            assert g2.active_published_generation == g2.sync_generation
             assert g2.reconciliation.reconciled is True
             assert g2.reconciliation.actual_total_amount == Decimal("300.00")
 
@@ -280,3 +284,339 @@ def test_sdk_synthetic_performance_benchmarks_smoke() -> None:
     assert "catalog_and_registry_load" in names
     assert "async_concurrent_5_streams" in names
     assert "sync_engine_in_memory_500_rows" in names
+
+
+def test_f_2_02_atomic_publication_rollback_and_empty_full_snapshot(tmp_path: Path) -> None:
+    for backend_idx, storage in enumerate(
+        (InMemorySyncStorage(), SqliteSyncStorage(tmp_path / "f202.db"))
+    ):
+        state = {"mode": "gen1"}
+
+        def _handler(
+            req: httpx.Request,
+            _state: dict[str, str] = state,
+        ) -> httpx.Response:
+            m = _state["mode"]
+            c = req.headers.get("cursor", "0")
+            if m == "gen1":
+                return httpx.Response(
+                    200,
+                    json={
+                        "data": [{"filial_id": "101", "deal_id": "D1", "total_amount": "100.00"}],
+                        "meta": {"next_cursor": "-1"},
+                    },
+                )
+            if m == "fail_500":
+                return httpx.Response(500, json={"error": "upstream down"})
+            if m == "two_pages":
+                if c == "0":
+                    return httpx.Response(
+                        200,
+                        json={
+                            "data": [
+                                {"filial_id": "101", "deal_id": "D2", "total_amount": "20.00"}
+                            ],
+                            "meta": {"next_cursor": "2"},
+                        },
+                    )
+                return httpx.Response(
+                    200,
+                    json={
+                        "data": [{"filial_id": "101", "deal_id": "D3", "total_amount": "30.00"}],
+                        "meta": {"next_cursor": "-1"},
+                    },
+                )
+            if m == "empty":
+                return httpx.Response(200, json={"data": [], "meta": {"next_cursor": "-1"}})
+            raise AssertionError(f"Unknown mode {m!r}")
+
+        cfg = SmartUpConfig.for_mock(
+            tenant_id=f"t202_{backend_idx}",
+            filial_id="101",
+            max_retries=0,
+        )
+        with SmartUpClient.from_mock(_handler, config=cfg) as client:
+            eng = SynchronizationEngine(client=client, storage=storage)
+            r1 = eng.sync_stream("v2_order_list", snapshot_mode="full", run_id="g1")
+            assert r1.reconciliation.reconciled is True
+            assert r1.active_published_generation == 1
+
+            # 1. Failure before staging (HTTP 500) preserves active gen 1
+            state["mode"] = "fail_500"
+            with pytest.raises(TransportError):
+                eng.sync_stream(
+                    "v2_order_list",
+                    snapshot_mode="full",
+                    start_new_generation=True,
+                    run_id="fail_pre",
+                )
+            loaded = storage.load_target_records(
+                tenant_id=cfg.organization.tenant_id,
+                stream_name="v2_order_list",
+                authorized_filial_ids=frozenset({"101"}),
+            )
+            assert loaded == {("101", "D1"): Decimal("100.00")}
+
+            # 2. Failure after stage preserves active gen 1
+            state["mode"] = "two_pages"
+            with pytest.raises(RuntimeError, match="Simulated mid-transaction"):
+                eng.sync_stream(
+                    "v2_order_list",
+                    snapshot_mode="full",
+                    start_new_generation=True,
+                    simulate_failure_after_stage=True,
+                    run_id="fail_stage",
+                )
+            loaded = storage.load_target_records(
+                tenant_id=cfg.organization.tenant_id,
+                stream_name="v2_order_list",
+                authorized_filial_ids=frozenset({"101"}),
+            )
+            assert loaded == {("101", "D1"): Decimal("100.00")}
+
+            # 3. Incomplete pagination preserves active gen 1
+            inc = eng.sync_stream(
+                "v2_order_list",
+                snapshot_mode="full",
+                start_new_generation=True,
+                max_pages=1,
+                run_id="inc_p1",
+            )
+            assert inc.extraction_completed is False
+            assert inc.active_published_generation == 1
+            loaded = storage.load_target_records(
+                tenant_id=cfg.organization.tenant_id,
+                stream_name="v2_order_list",
+                authorized_filial_ids=frozenset({"101"}),
+            )
+            assert loaded == {("101", "D1"): Decimal("100.00")}
+
+            # 4. Mid-publication failure (after DELETE inside tx!) rolls back cleanly to gen 1
+            with pytest.raises(RuntimeError, match="Simulated mid-publication"):
+                eng.sync_stream(
+                    "v2_order_list",
+                    snapshot_mode="full",
+                    start_new_generation=True,
+                    simulate_failure_during_publication=True,
+                    run_id="fail_pub",
+                )
+            loaded = storage.load_target_records(
+                tenant_id=cfg.organization.tenant_id,
+                stream_name="v2_order_list",
+                authorized_filial_ids=frozenset({"101"}),
+            )
+            assert loaded == {("101", "D1"): Decimal("100.00")}
+
+            # 5. Older generation publish conflict fails closed
+            with pytest.raises(ConfigurationError, match="Generation conflict"):
+                storage.publish_generation(
+                    tenant_id=cfg.organization.tenant_id,
+                    checkpoint_filial_id="101",
+                    stream_name="v2_order_list",
+                    sync_generation=1,
+                    snapshot_mode="full",
+                    authorized_filial_ids=frozenset({"101"}),
+                    scope_digest="x",
+                    strict_single_branch=True,
+                    operation_id="v2_order_list",
+                    filter_hash="f",
+                    contract_hash="c",
+                    continuation_json="",
+                )
+
+            # 6. Empty but complete full snapshot clears prior active snapshot cleanly
+            state["mode"] = "empty"
+            rempty = eng.sync_stream(
+                "v2_order_list",
+                snapshot_mode="full",
+                start_new_generation=True,
+                run_id="empty_full",
+            )
+            assert rempty.reconciliation.reconciled is True
+            assert rempty.extraction_completed is True
+            assert (
+                storage.load_target_records(
+                    tenant_id=cfg.organization.tenant_id,
+                    stream_name="v2_order_list",
+                    authorized_filial_ids=frozenset({"101"}),
+                )
+                == {}
+            )
+
+
+def test_f_2_03_scope_isolation_and_multiprocess_sqlite(tmp_path: Path) -> None:
+    db_file = tmp_path / "isolated_sync.db"
+    storage = SqliteSyncStorage(db_file)
+    storage.init_schema()
+
+    def _make_handler(amount: str, filial: str, deal_id: str = "SHARED_1"):
+        def _h(_r: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={
+                    "data": [{"filial_id": filial, "deal_id": deal_id, "total_amount": amount}],
+                    "meta": {"next_cursor": "-1"},
+                },
+            )
+
+        return _h
+
+    # Sibling branch 999, branch 101 across two streams & two tenants share deal_id='SHARED_1'
+    combos = (
+        ("tA", "101", "stream_main", "10.00"),
+        ("tA", "101", "stream_archive", "20.00"),
+        ("tA", "999", "stream_main", "30.00"),
+        ("tB", "101", "stream_main", "40.00"),
+    )
+    for tid, fid, stream_n, amt in combos:
+        with SmartUpClient.from_mock(
+            _make_handler(amt, fid),
+            config=SmartUpConfig.for_mock(tenant_id=tid, filial_id=fid),
+        ) as c:
+            out = SynchronizationEngine(client=c, storage=storage).sync_stream(
+                "v2_order_list", stream_name=stream_n, snapshot_mode="full"
+            )
+            assert out.reconciliation.reconciled is True
+
+    # Full replacement of (tA, 101, stream_main) must NOT affect archive, sibling 999, or tenant tB
+    with SmartUpClient.from_mock(
+        lambda _r: httpx.Response(200, json={"data": [], "meta": {"next_cursor": "-1"}}),
+        config=SmartUpConfig.for_mock(tenant_id="tA", filial_id="101"),
+    ) as c_clear:
+        empty_res = SynchronizationEngine(client=c_clear, storage=storage).sync_stream(
+            "v2_order_list",
+            stream_name="stream_main",
+            snapshot_mode="full",
+            start_new_generation=True,
+        )
+        assert empty_res.reconciliation.reconciled is True
+
+    assert (
+        storage.load_target_records(
+            tenant_id="tA", stream_name="stream_main", authorized_filial_ids=frozenset({"101"})
+        )
+        == {}
+    )
+    assert storage.load_target_records(
+        tenant_id="tA", stream_name="stream_archive", authorized_filial_ids=frozenset({"101"})
+    ) == {("101", "SHARED_1"): Decimal("20.00")}
+    assert storage.load_target_records(
+        tenant_id="tA", stream_name="stream_main", authorized_filial_ids=frozenset({"999"})
+    ) == {("999", "SHARED_1"): Decimal("30.00")}
+    assert storage.load_target_records(
+        tenant_id="tB", stream_name="stream_main", authorized_filial_ids=frozenset({"101"})
+    ) == {("101", "SHARED_1"): Decimal("40.00")}
+
+    # Multi-process SQLite concurrency stress test across two real Python subprocesses
+    mp_db = tmp_path / "multiprocess_sync.db"
+    worker_code = (
+        "import sys, httpx\n"
+        "from smartup.sdk import SmartUpClient, SmartUpConfig, SqliteSyncStorage, "
+        "SynchronizationEngine\n"
+        "db_p, worker_id = sys.argv[1], sys.argv[2]\n"
+        "def h(_r):\n"
+        "    rows = [{'filial_id': '101', 'deal_id': f'D{i}', 'total_amount': '12.50'} "
+        "for i in range(10)]\n"
+        "    return httpx.Response(200, json={'data': rows, 'meta': {'next_cursor': '-1'}})\n"
+        "st = SqliteSyncStorage(db_p)\n"
+        "cfg = SmartUpConfig.for_mock(tenant_id='t_mp', filial_id='101')\n"
+        "with SmartUpClient.from_mock(h, config=cfg) as c:\n"
+        "    eng = SynchronizationEngine(client=c, storage=st)\n"
+        "    res = eng.sync_stream('v2_order_list', snapshot_mode='full', "
+        "start_new_generation=True, run_id=worker_id)\n"
+        "    assert res.reconciliation.reconciled or res.run_outcome == 'no_op_resume', res\n"
+    )
+    procs = [
+        subprocess.Popen(  # noqa: S603
+            [sys.executable, "-c", worker_code, str(mp_db), f"w{idx}"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for idx in range(2)
+    ]
+    for p in procs:
+        out_s, err_s = p.communicate(timeout=30)
+        assert p.returncode == 0, f"Worker failed: {out_s}\n{err_s}"
+
+    final_mp = SqliteSyncStorage(mp_db).load_target_records(
+        tenant_id="t_mp",
+        stream_name="v2_order_list",
+        authorized_filial_ids=frozenset({"101"}),
+    )
+    assert len(final_mp) == 10
+    assert sum(final_mp.values(), Decimal("0")) == Decimal("125.00")
+
+
+def test_f_2_08_sqlite_v1_to_v2_migration_and_version_guard(tmp_path: Path) -> None:
+    db_path = tmp_path / "v1_legacy.db"
+    conn = sqlite3.connect(db_path)
+    conn.executescript(
+        """
+        CREATE TABLE raw_staging (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            run_id TEXT NOT NULL,
+            tenant_id TEXT NOT NULL,
+            filial_id TEXT NOT NULL,
+            stream_name TEXT NOT NULL,
+            entity_id TEXT NOT NULL,
+            payload TEXT NOT NULL
+        );
+        CREATE TABLE fact_orders (
+            tenant_id TEXT NOT NULL,
+            filial_id TEXT NOT NULL,
+            deal_id TEXT NOT NULL,
+            external_id TEXT,
+            deal_time TEXT,
+            status TEXT,
+            total_amount TEXT NOT NULL,
+            PRIMARY KEY (tenant_id, filial_id, deal_id)
+        );
+        CREATE TABLE sync_checkpoints (
+            tenant_id TEXT NOT NULL,
+            filial_id TEXT NOT NULL,
+            stream_name TEXT NOT NULL,
+            next_cursor TEXT NOT NULL,
+            extraction_completed INTEGER NOT NULL,
+            sync_generation INTEGER NOT NULL,
+            authorized_filials_digest TEXT NOT NULL,
+            PRIMARY KEY (tenant_id, filial_id, stream_name)
+        );
+        INSERT INTO sync_checkpoints(
+            tenant_id, filial_id, stream_name, next_cursor,
+            extraction_completed, sync_generation, authorized_filials_digest
+        ) VALUES ('t_v1', '101', 'orders_custom', '-1', 1, 3, 'digest_v1');
+        INSERT INTO fact_orders(
+            tenant_id, filial_id, deal_id, external_id, deal_time, status, total_amount
+        ) VALUES ('t_v1', '101', 'V1_ORDER_1', 'EXT1', '2026-01-01', 'B', '999.1234');
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    uninitialized = SqliteSyncStorage.__new__(SqliteSyncStorage)
+    uninitialized.db_path = db_path
+    assert uninitialized.schema_version() == 1
+
+    storage = SqliteSyncStorage(db_path)
+    assert storage.schema_version() == 2
+
+    # Idempotent re-init preserves rows cleanly
+    storage.init_schema()
+    migrated = storage.load_target_records(
+        tenant_id="t_v1",
+        stream_name="orders_custom",
+        authorized_filial_ids=frozenset({"101"}),
+    )
+    assert migrated == {("101", "V1_ORDER_1"): Decimal("999.1234")}
+
+    # Future unsupported schema version (> 2) fails closed
+    conn2 = sqlite3.connect(db_path)
+    conn2.execute(
+        "INSERT INTO sync_schema_migrations(version, description) VALUES (99, 'future')"
+    )
+    conn2.commit()
+    conn2.close()
+    with pytest.raises(ConfigurationError, match="newer than supported"):
+        SqliteSyncStorage(db_path)
+

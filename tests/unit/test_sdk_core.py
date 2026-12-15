@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import inspect
+import socket
+import tempfile
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -19,7 +22,11 @@ from smartup.sdk import (
     AsyncSmartUpClient,
     AuthenticationError,
     BasicAuthProvider,
+    BoundedDigestSet,
     ConfigurationError,
+    ContinuationState,
+    DeterministicFaultTransport,
+    ExecutionMode,
     IncidentSuspensionError,
     IncompleteExportError,
     MockCredentialProvider,
@@ -37,6 +44,7 @@ from smartup.sdk import (
     RequestValidationError,
     SmartUpClient,
     SmartUpConfig,
+    StreamPage,
     TransportError,
     UnknownQuotaStateError,
     WriteExecutionDisabledError,
@@ -195,7 +203,9 @@ def test_transport_failures_redirects_retries_and_cancellation() -> None:
         assert len(res.rows) == 1
 
     # Async cancellation propagates cleanly without swallowing CancelledError
-    class _CancellingTransport(httpx.AsyncBaseTransport):
+    from smartup.sdk import AsyncDeterministicFaultTransport
+
+    class _CancellingTransport(AsyncDeterministicFaultTransport):
         async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
             raise asyncio.CancelledError
 
@@ -425,3 +435,403 @@ def test_lossless_normalization_helpers(tmp_path: Path) -> None:
     assert dt is not None and dt.tzinfo is not None
     d = normalize_temporal("14/12/2026")
     assert str(d) == "2026-12-14"
+
+
+def test_f_2_01_offline_network_boundary_and_fault_transport(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real_socket = socket.socket
+
+    def _deny_non_unix_socket(*args: Any, **kwargs: Any) -> Any:
+        family = args[0] if args else kwargs.get("family")
+        if family == socket.AF_UNIX:
+            return real_socket(*args, **kwargs)
+        raise AssertionError("Real network socket must never be opened in offline tests")
+
+    monkeypatch.setattr(socket, "socket", _deny_non_unix_socket)
+
+    class _ArbitraryTransport(httpx.BaseTransport):
+        def handle_request(self, request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={})
+
+    # Real HTTP & untrusted transports rejected cleanly
+    with pytest.raises(OperationUnavailableError, match="Real or network-capable transport"):
+        SmartUpClient(transport=httpx.HTTPTransport())
+
+    async def _check_async_reject() -> None:
+        async_net = httpx.AsyncHTTPTransport()
+        with pytest.raises(OperationUnavailableError, match="Real or network-capable transport"):
+            AsyncSmartUpClient(transport=async_net)
+        await async_net.aclose()
+
+    asyncio.run(_check_async_reject())
+
+    with pytest.raises(OperationUnavailableError, match="Untrusted transport"):
+        SmartUpClient(transport=_ArbitraryTransport())
+
+    ctx = OrganizationContext(tenant_id="t1", filial_id="101")
+    # Proxy bypass and live credential injection rejected in offline mock mode
+    with pytest.raises(ConfigurationError, match="proxy_url"):
+        SmartUpConfig(
+            organization=ctx,
+            execution_mode=ExecutionMode.MOCK,
+            proxy_url="http://127.0.0.1:8888",
+        )
+    with pytest.raises(ConfigurationError, match="allow_live_network"):
+        SmartUpConfig(
+            organization=ctx,
+            execution_mode=ExecutionMode.MOCK,
+            allow_live_network=True,
+        )
+    live_cred_cfg = SmartUpConfig(
+        organization=ctx,
+        execution_mode=ExecutionMode.MOCK,
+        credential_provider=BasicAuthProvider(_username="u", _password="p"),
+    )
+    with pytest.raises(OperationUnavailableError, match="refuses live CredentialProvider"):
+        SmartUpClient(
+            config=live_cred_cfg,
+            transport=httpx.MockTransport(lambda _r: httpx.Response(200, json={})),
+        )
+
+    # DeterministicFaultTransport works for offline fault injection
+    class _SyncTimeoutFault(DeterministicFaultTransport):
+        def handle_request(self, request: httpx.Request) -> httpx.Response:
+            raise httpx.ReadTimeout("Injected sync timeout", request=request)
+
+    with (
+        SmartUpClient(
+            config=SmartUpConfig.for_mock(max_retries=0),
+            transport=_SyncTimeoutFault(),
+        ) as fc,
+        pytest.raises(RequestTimeoutError),
+    ):
+        fc.execute_read("price_type", payload={})
+
+    from smartup.sdk import AsyncDeterministicFaultTransport
+
+    class _AsyncTimeoutFault(AsyncDeterministicFaultTransport):
+        async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+            raise httpx.ReadTimeout("Injected async timeout", request=request)
+
+    async def _run_async_fault() -> None:
+        async with AsyncSmartUpClient(
+            config=SmartUpConfig.for_mock(max_retries=0),
+            transport=_AsyncTimeoutFault(),
+        ) as afc:
+            with pytest.raises(RequestTimeoutError):
+                await afc.execute_read("price_type", payload={})
+
+    asyncio.run(_run_async_fault())
+
+
+def test_f_2_04_retry_quota_accounting_continuation_and_max_rows() -> None:
+    attempts = {"n": 0}
+
+    def _flaky_handler(_r: httpx.Request) -> httpx.Response:
+        attempts["n"] += 1
+        if attempts["n"] < 3:
+            return httpx.Response(503, json={"error": "busy"})
+        return httpx.Response(
+            200,
+            json={"data": [{"filial_id": "101", "deal_id": "1"}], "meta": {"next_cursor": "-1"}},
+        )
+
+    qm = QuotaManager(max_requests=5)
+    with SmartUpClient.from_mock(
+        _flaky_handler,
+        config=SmartUpConfig.for_mock(filial_id="101", max_retries=2),
+        quota_manager=qm,
+    ) as client:
+        res = client.execute_read("v2_order_list", payload={})
+        assert len(res.rows) == 1
+        assert attempts["n"] == 3
+        assert qm.requests_used == 3
+
+    # HTTP 429 must not blindly retry or leak quota
+    calls_429 = {"n": 0}
+    now_t = {"v": 50.0}
+    qm_429 = QuotaManager(max_requests=5, clock=lambda: now_t["v"])
+
+    def _handler_429(_r: httpx.Request) -> httpx.Response:
+        calls_429["n"] += 1
+        return httpx.Response(429, headers={"Retry-After": "10"})
+
+    with (
+        SmartUpClient.from_mock(
+            _handler_429,
+            config=SmartUpConfig.for_mock(max_retries=3),
+            quota_manager=qm_429,
+        ) as c429,
+        pytest.raises(QuotaExceededError),
+    ):
+        c429.execute_read("price_type", payload={})
+    assert calls_429["n"] == 1
+    assert qm_429.requests_used == 1
+
+    # max_rows=3 over 2-row pages yields exact 3 rows without skipping row 4
+    def _paged_orders(req: httpx.Request) -> httpx.Response:
+        c = req.headers.get("cursor", "0")
+        if c == "0":
+            return httpx.Response(
+                200,
+                json={
+                    "data": [
+                        {"filial_id": "101", "deal_id": "1"},
+                        {"filial_id": "101", "deal_id": "2"},
+                    ],
+                    "meta": {"next_cursor": "2"},
+                },
+            )
+        if c == "2":
+            return httpx.Response(
+                200,
+                json={
+                    "data": [
+                        {"filial_id": "101", "deal_id": "3"},
+                        {"filial_id": "101", "deal_id": "4"},
+                    ],
+                    "meta": {"next_cursor": "-1"},
+                },
+            )
+        raise AssertionError(f"Unexpected cursor {c!r}")
+
+    with SmartUpClient.from_mock(
+        _paged_orders,
+        config=SmartUpConfig.for_mock(filial_id="101"),
+    ) as cp:
+        r_cap = cp.execute_read("v2_order_list", payload={}, max_rows=3, max_pages=5)
+        assert [r["deal_id"] for r in r_cap.rows] == ["1", "2", "3"]
+        assert r_cap.pagination.completed is False
+        assert r_cap.pagination.completeness == PaginationCompleteness.INCOMPLETE_BUDGET
+        assert r_cap.pagination.continuation is not None
+        assert r_cap.pagination.continuation.partial_page_consumed is True
+        assert r_cap.pagination.continuation.cursor == "2"
+
+        # Corrupted / mismatched continuation rejected cleanly
+        raw_cont = r_cap.pagination.continuation.to_json()
+        parsed_cont = ContinuationState.from_json(raw_cont)
+        assert parsed_cont.operation_id == "v2_order_list"
+
+        with pytest.raises(PaginationError, match="Corrupted continuation"):
+            ContinuationState.from_json("{bad json")
+        with pytest.raises(PaginationError, match="missing 'mode'"):
+            ContinuationState.from_json("{}")
+        with pytest.raises(PaginationError, match="filter_hash mismatch"):
+            cp.execute_read(
+                "v2_order_list",
+                payload={"deal_ids": [1]},
+                continuation=parsed_cont,
+            )
+
+
+def test_f_2_05_per_row_org_ownership_and_cross_page_aggregation() -> None:
+    ctx = OrganizationContext(
+        tenant_id="t1",
+        filial_id="101",
+        filial_code="CODE-A",
+        allowed_filial_ids={"101", "102"},
+        filial_code_map={"101": "CODE-A", "102": "CODE-B"},
+    )
+    with pytest.raises(ConfigurationError, match="conflicts with filial_code_map"):
+        OrganizationContext(
+            tenant_id="t1",
+            filial_id="101",
+            filial_code="CODE-A",
+            allowed_filial_ids={"101", "102"},
+            filial_code_map={"101": "OTHER"},
+        )
+
+    # Mixed identified & unidentified rows must remain HEADER_ONLY_UNVERIFIED
+    def _mixed_handler(_r: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"filial_id": "101", "deal_id": "1"},
+                    {"deal_id": "2"},
+                ],
+                "meta": {"next_cursor": "-1"},
+            },
+        )
+
+    with SmartUpClient.from_mock(_mixed_handler, organization=ctx) as c_mix:
+        res_mix = c_mix.execute_read("v2_order_list", payload={})
+        assert res_mix.org_scope.confidence == OrgScopeConfidence.HEADER_ONLY_UNVERIFIED
+        assert res_mix.org_scope.confirmed_row_count == 1
+        assert res_mix.org_scope.unknown_row_count == 1
+
+    # Contradictory filial_id vs filial_code triggers OrganizationScopeError
+    def _contradict_handler(_r: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "data": [{"filial_id": "101", "filial_code": "CODE-B", "deal_id": "1"}],
+                "meta": {"next_cursor": "-1"},
+            },
+        )
+
+    with (
+        SmartUpClient.from_mock(_contradict_handler, organization=ctx) as c_bad,
+        pytest.raises(OrganizationScopeError, match="Contradictory"),
+    ):
+        c_bad.execute_read("v2_order_list", payload={})
+
+    # Cross-page downgrade: page 1 confirmed, page 2 missing filial_id -> HEADER_ONLY_UNVERIFIED
+    def _cross_page_handler(req: httpx.Request) -> httpx.Response:
+        if req.headers.get("cursor", "0") == "0":
+            return httpx.Response(
+                200,
+                json={"data": [{"filial_id": "101", "deal_id": "1"}], "meta": {"next_cursor": "2"}},
+            )
+        return httpx.Response(
+            200,
+            json={"data": [{"deal_id": "2"}], "meta": {"next_cursor": "-1"}},
+        )
+
+    with SmartUpClient.from_mock(_cross_page_handler, organization=ctx) as c_xp:
+        res_xp = c_xp.execute_read("v2_order_list", payload={}, max_pages=5)
+        assert res_xp.org_scope.confidence == OrgScopeConfidence.HEADER_ONLY_UNVERIFIED
+        assert res_xp.org_scope.confirmed_row_count == 1
+        assert res_xp.org_scope.unknown_row_count == 1
+
+
+def test_f_2_06_memory_bounded_streaming_and_cancellation() -> None:
+    temp_dir = Path(tempfile.gettempdir())
+    before_dbs = set(temp_dir.glob("smartup_dedup_*.db"))
+
+    # Spill test directly via BoundedDigestSet + full stream_read_pages spill & cleanup
+    bset = BoundedDigestSet(in_memory_cap=64)
+    dups = bset.check_and_add_batch([f"id={i}" for i in range(100)] + ["id=5"])
+    assert dups == ["id=5"]
+    assert bset._spilled is True
+    bset.close()
+
+    def _stream_handler(req: httpx.Request) -> httpx.Response:
+        c = req.headers.get("cursor", "0")
+        page_num = 0 if c == "0" else int(c)
+        start = page_num * 50
+        rows = [{"filial_id": "101", "deal_id": str(i)} for i in range(start, start + 50)]
+        nxt = str(page_num + 1) if page_num < 3 else "-1"
+        return httpx.Response(200, json={"data": rows, "meta": {"next_cursor": nxt}})
+
+    with SmartUpClient.from_mock(
+        _stream_handler,
+        config=SmartUpConfig.for_mock(filial_id="101"),
+    ) as client:
+        pages: list[StreamPage] = list(
+            client.stream_read_pages(
+                "v2_order_list",
+                payload={},
+                max_pages=10,
+                dedup_memory_cap=64,
+                require_complete=True,
+            )
+        )
+        assert len(pages) == 4
+        assert sum(len(p.rows) for p in pages) == 200
+        assert client.last_stream_pagination is not None
+        assert client.last_stream_pagination.completed is True
+        assert client.last_stream_metadata is not None
+        assert client.last_stream_metadata.row_count == 200
+
+        # Early break cleans up without raising IncompleteExportError even if incomplete
+        for page in client.stream_read_pages(
+            "v2_order_list",
+            payload={},
+            max_pages=10,
+            dedup_memory_cap=64,
+            require_complete=True,
+        ):
+            assert page.page_index == 1
+            break
+
+        # Budget cutoff with require_complete=True raises IncompleteExportError
+        with pytest.raises(IncompleteExportError):
+            list(
+                client.stream_read_pages(
+                    "v2_order_list",
+                    payload={},
+                    max_pages=1,
+                    require_complete=True,
+                )
+            )
+
+    after_dbs = set(temp_dir.glob("smartup_dedup_*.db"))
+    assert after_dbs - before_dbs == set()
+
+
+def test_f_2_07_sync_async_module_parity_across_all_9_modules() -> None:
+    expected_modules = (
+        "products",
+        "prices",
+        "warehouses",
+        "customers",
+        "sales",
+        "finance",
+        "logistics",
+        "references",
+        "merchandising",
+    )
+    with SmartUpClient.from_fixture("demo") as sync_c:
+        async def _check() -> None:
+            async with AsyncSmartUpClient.from_fixture("demo") as async_c:
+                for mod_name in expected_modules:
+                    s_mod = getattr(sync_c, mod_name)
+                    a_mod = getattr(async_c, mod_name)
+                    s_methods = {
+                        n: inspect.signature(getattr(s_mod, n))
+                        for n in dir(s_mod)
+                        if not n.startswith("_") and callable(getattr(s_mod, n))
+                    }
+                    a_methods = {
+                        n: inspect.signature(getattr(a_mod, n))
+                        for n in dir(a_mod)
+                        if not n.startswith("_") and callable(getattr(a_mod, n))
+                    }
+                    assert set(s_methods) == set(a_methods), f"Parity mismatch in {mod_name}"
+                    for m_name in s_methods:
+                        assert list(s_methods[m_name].parameters) == list(
+                            a_methods[m_name].parameters
+                        ), f"Signature mismatch in {mod_name}.{m_name}"
+
+                merch_res = await async_c.merchandising.export_displays({})
+                assert merch_res.completed is True
+
+        asyncio.run(_check())
+        s_merch = sync_c.merchandising.export_displays({})
+        assert s_merch.completed is True
+
+
+def test_f_2_09_protected_extra_headers_cannot_be_overridden() -> None:
+    with SmartUpClient.from_mock(lambda _r: httpx.Response(200, json={})) as client:
+        for hdr in (
+            "Authorization",
+            "authorization",
+            "Proxy-Authorization",
+            "filial_id",
+            "FILIAL_ID",
+            "project_code",
+            "Project_Code",
+            "Host",
+            "Content-Length",
+        ):
+            with pytest.raises(RequestValidationError, match="protected header"):
+                client.execute_read("price_type", payload={}, extra_headers={hdr: "evil"})
+
+
+def test_f_2_10_quota_manager_cross_event_loop_reuse() -> None:
+    qm = QuotaManager(max_requests=10)
+
+    async def _use_once() -> None:
+        async with AsyncSmartUpClient.from_mock(
+            lambda _r: httpx.Response(200, json={"count": "0", "data": []}),
+            quota_manager=qm,
+        ) as client:
+            res = await client.execute_read("price_type", payload={})
+            assert res.completed is True
+
+    asyncio.run(_use_once())
+    asyncio.run(_use_once())
+    assert qm.requests_used == 2
+

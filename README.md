@@ -10,7 +10,7 @@ Open-source **SmartUp** ecosystem knowledge base, portable [Agent Skills](https:
 > **Independence Disclaimer:** This is an independent, community-maintained open-source project. It is **not** officially affiliated with, endorsed by, or maintained by SmartUp, Smartup Holding Limited, or Green White Solutions. The MIT License applies strictly to original code, schemas, synthetic fixtures, and original technical documentation authored in this repository; official SmartUp documentation and trademarks remain the property of their respective owners.
 
 > [!WARNING]
-> **Development Status (`v0.5.0-alpha` — Phase 2 Core SDK & Integration Engine):** Reusable synchronous & asynchronous Python SDK (`SmartUpClient`, `AsyncSmartUpClient`), 18-stage pipeline, typed module wrappers, all `54` read mocks + `43` local write preparations, lossless `Decimal`/ID normalization, shared `QuotaManager`, and transactional `SynchronizationEngine` (`InMemory`/`SQLite`/`PostgreSQL`). All `97` official endpoints remain `enabled: false`, **live SmartUp execution and write transport remain disabled (`F32`/`F34`/`F36`)**, and `ORG-INC-FD98750B16B3` remains **suspended**.
+> **Development Status (`v0.5.0-alpha` — Phase 2.1 SDK Hardening Complete in Review):** Reusable synchronous & asynchronous Python SDK (`SmartUpClient`, `AsyncSmartUpClient` with full 9-module parity), 18-stage pipeline, fail-closed offline transport boundary, per-row `OrganizationContext` isolation, O(1) memory `stream_read_pages` (`~3.72 MB` peak RAM at `100k` rows), lossless `Decimal`/ID normalization, event-loop-safe `QuotaManager`, and atomic staged `v2` `SynchronizationEngine` (`InMemory`/`SQLite`/`PostgreSQL` with `v1 -> v2` migration & durable leases). All `97` official endpoints remain `enabled: false`, **live SmartUp execution and write transport remain disabled (`F32`/`F34`/`F36`)**, and `ORG-INC-FD98750B16B3` remains **suspended**.
 
 ---
 
@@ -28,14 +28,14 @@ Open-source **SmartUp** ecosystem knowledge base, portable [Agent Skills](https:
 
 | Capability | Status | Details & Entry Point |
 | --- | --- | --- |
-| Reusable Python SDK (`smartup.sdk`) | **Available (Mock/Offline Only)** | Sync/Async clients, 18-stage pipeline, all `54` reads mocked, `43` local write preps, lossless `Decimal`/IDs ([SDK Reference](docs/en/sdk-reference.md)) |
-| Transactional Synchronization Engine | **Available (Mock + PG16 CI)** | `SynchronizationEngine` with `InMemorySyncStorage`, `SqliteSyncStorage`, and `PostgresSyncStorage` (`--extra postgres`) |
+| Reusable Python SDK (`smartup.sdk`) | **Available (Mock/Offline Only)** | Sync/Async 9-module parity, fail-closed offline transport boundary, 18-stage pipeline, all `54` reads mocked, `43` local write preps, O(1) memory `stream_read_pages`, lossless `Decimal`/IDs ([SDK Reference](docs/en/sdk-reference.md)) |
+| Transactional Synchronization Engine | **Available (`v2` Staged + PG16 CI)** | Atomic staged `SynchronizationEngine` (`SYNC_SCHEMA_VERSION = 2`) with `v1 -> v2` migration, durable leases (`sync_leases` / `pg_advisory_lock`), `InMemory`, `SQLite`, and `PostgreSQL` (`--extra postgres`) |
 | SmartUp Application Knowledge Base | **Available** | `17` modules across `SFA`/`DMS`/`FIN`/`Marketplace`/`POS` ([docs/en/user-guide/](docs/en/user-guide/README.md)) |
 | Offline Multilingual API Discovery | **Available** | EN/RU/UZ search, filtering, related ops & contracts via `src/smartup/discovery.py` + standalone [search_api.py](skills/smartup-api/scripts/search_api.py) + [API Index](docs/en/api-index.md) |
 | Offline Code Generation Toolkit | **Available (Writes Disabled)** | SDK-backed `Python` plus isolated `JavaScript`, `TypeScript`, `cURL` via `src/smartup/codegen.py` & [generate_snippet.py](tools/generate_snippet.py) |
 | Integration Recipes (`14`) & Reference Apps (`3`) | **Available & Tested** | `ApiExplorerApp`, `PriceMonitorApp`, `PostgresSyncSimulator` consolidated on `smartup.sdk` ([docs/en/recipes/](docs/en/recipes/README.md)) |
 | Portable Agent Skill (`skills/smartup-api/`) | **Available** | Progressive disclosure (`SKILL.md`), module indexes ([modules/](skills/smartup-api/references/modules/README.md)), `operation_index.json` |
-| Evaluation & SDK Performance Benchmarks | **Available (Offline Deterministic)** | `192`-case retrieval benchmark (`56.7%` Top-1 / `84.2%` Top-5 / `0.672` MRR; LLM evals `not_evaluated`) + synthetic SDK timing/memory benchmarks |
+| Evaluation & SDK Performance Benchmarks | **Available (Offline Deterministic)** | `192`-case retrieval benchmark (`56.7%` Top-1 / `84.2%` Top-5 / `0.672` MRR; live LLM evals deferred post-`v1.0.0`) + streaming benchmarks (`~3.72 MB` peak RAM at `100k` rows) |
 | Live API Verification & Write Execution | **Suspended / Disabled** | `ORG-INC-FD98750B16B3` active lock ([live-verification-architecture.md](docs/en/live-verification-architecture.md)); writes & runtime activation disabled |
 
 ## Installation & Quick-Start

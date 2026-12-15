@@ -252,9 +252,12 @@ def test_app_c_postgres_sync_f42_f43_isolation_resume_concurrency_and_exact_reco
     tmp_path: Path,
 ) -> None:
     assert "PRIMARY KEY (tenant_id, filial_id, stream_name)" in POSTGRES_DDL
-    assert "PRIMARY KEY (tenant_id, filial_id, deal_id)" in POSTGRES_DDL
+    assert "PRIMARY KEY (tenant_id, stream_name, filial_id, deal_id)" in POSTGRES_DDL
     assert "NUMERIC(18, 4)" in POSTGRES_DDL
-    assert "ON CONFLICT (tenant_id, filial_id, deal_id) DO UPDATE" in POSTGRES_UPSERT_ORDER_SQL
+    assert (
+        "ON CONFLICT (tenant_id, stream_name, filial_id, deal_id) DO UPDATE"
+        in POSTGRES_UPSERT_ORDER_SQL
+    )
 
     with pytest.raises(TypeError, match="MockTransport"):
         PostgresSyncSimulator(

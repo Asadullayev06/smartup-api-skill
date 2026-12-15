@@ -66,14 +66,19 @@ with SmartUpClient.from_fixture("demo", filial_id="101") as client:
     orders = client.sales.list_orders({})
     cashins = client.finance.export_cashins({"begin_modified_on": "14.12.2026 00:00:00"})
 
-    # Streaming row iteration across pages
-    for row in client.iter_read_rows("v2_inventory_list", payload={}, max_pages=5):
-        print(row.get("product_id"), row.get("code"))
+    # Memory-bounded streaming (constant memory via BoundedDigestSet SQLite spill)
+    for page in client.stream_read_pages(
+        "v2_inventory_list",
+        payload={},
+        max_pages=50,
+        dedup_memory_cap=5000,
+    ):
+        print(page.page_index, len(page.rows), page.org_scope.confidence.value)
 ```
 
 ---
 
-## 5. Asynchronous Usage (Full Parity)
+## 5. Asynchronous Usage (Full 9-Module Parity)
 
 ```python
 import asyncio
@@ -92,8 +97,8 @@ asyncio.run(main())
 
 ## 6. Pagination & Quota Handling
 
-- `PaginationTracker` supports all `5` documented SmartUp modes (`cursor-headers`, `offset-limit`, `page-number`, `default-30-day-window`, `none`), rejects oversized `page_size`, blocks `{}` on 30-day exports, detects cursor cycles and duplicate pages, and marks partial exports `completed=False`.
-- `QuotaManager` parses numeric-string `limits.left_limit_quant` cleanly as `Decimal`, tracks concurrent async budgets, handles `HTTP 429` + `Retry-After`, and raises `QuotaExceededError` / `UnknownQuotaStateError` without fabricating missing quota numbers.
+- `PaginationTracker` supports all `5` documented SmartUp modes (`cursor-headers`, `offset-limit`, `page-number`, `default-30-day-window`, `none`), binds resumable `ContinuationState` checkpoints to operation/filter/contract/scope hashes, clips `max_rows` without skipping trailing rows, detects cursor cycles and duplicate pages, and marks partial exports `completed=False`.
+- `QuotaManager` parses numeric-string `limits.left_limit_quant` cleanly as `Decimal`, binds async locks per running event loop, accounts every transport retry attempt toward shared quota budgets, handles `HTTP 429` + `Retry-After` without blind retries, and raises `QuotaExceededError` / `UnknownQuotaStateError` without fabricating missing quota numbers.
 
 ---
 
@@ -104,7 +109,7 @@ asyncio.run(main())
 
 ---
 
-## 8. Synchronization Engine
+## 8. Synchronization Engine (`SYNC_SCHEMA_VERSION = 2`)
 
 ```python
 from smartup import InMemorySyncStorage, SmartUpClient, SynchronizationEngine
@@ -118,10 +123,10 @@ with SmartUpClient.from_fixture("demo", filial_id="101") as client:
         entity_id_key="deal_id",
         amount_key="total_amount",
     )
-    print(outcome.run_outcome, outcome.reconciliation.reconciled)
+    print(outcome.run_outcome, outcome.active_published_generation, outcome.reconciliation.reconciled)
 ```
 
-Supports `InMemorySyncStorage`, `SqliteSyncStorage`, and `PostgresSyncStorage` (`POSTGRES_DDL` verified against PostgreSQL 16 in CI).
+Supports `InMemorySyncStorage`, `SqliteSyncStorage` (auto-migrating `v1 -> v2` schemas non-destructively with `sync_leases` multi-process locks), and `PostgresSyncStorage` (`pg_advisory_lock`, `POSTGRES_DDL` verified against PostgreSQL 16 in CI). Full snapshots stage into `staged_orders` and swap atomically so active target rows remain intact if staging, reconciliation, or publication fails.
 
 ---
 
@@ -141,13 +146,26 @@ Calling `client.execute_write(...)` always fails closed with `WriteExecutionDisa
 
 ---
 
-## 10. Error Handling & Testing Your Integration
+## 10. Error Handling & Fault-Injection Testing
 
 ```python
-from smartup.sdk import ApplicationError, OrganizationScopeError, SmartUpError
+import httpx
+from smartup.sdk import (
+    ApplicationError,
+    DeterministicFaultTransport,
+    OrganizationScopeError,
+    SmartUpClient,
+    SmartUpConfig,
+    SmartUpError,
+)
+
+class TimeoutFault(DeterministicFaultTransport):
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("simulated timeout", request=request)
 
 try:
-    ...
+    with SmartUpClient(config=SmartUpConfig.for_mock(), transport=TimeoutFault()) as c:
+        c.execute_read("price_type", payload={})
 except OrganizationScopeError as exc:
     print(exc.to_sanitized_dict())
 except ApplicationError as exc:
@@ -156,4 +174,4 @@ except SmartUpError as exc:
     print(exc.to_sanitized_dict())
 ```
 
-Always test integrations against `SmartUpClient.from_mock(...)` using custom failure-injecting `httpx.MockTransport` handlers before requesting Phase 3+ live clearance.
+Arbitrary `httpx.BaseTransport` / `httpx.HTTPTransport` / proxy configurations are rejected fail-closed in offline mode (`F-2-01`). Always test integrations using `SmartUpClient.from_mock(...)` or `DeterministicFaultTransport` / `AsyncDeterministicFaultTransport`.
