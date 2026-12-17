@@ -16,9 +16,17 @@ from typing import Any
 import httpx
 
 from smartup.catalog import load_catalog
-from smartup.contracts import normalize_decimal_value, validate_response_contract
+from smartup.contracts import normalize_decimal_value
 from smartup.models import CatalogDocument
-from smartup.security import DEFAULT_BASE_URL
+from smartup.sdk.client import SmartUpClient
+from smartup.sdk.config import SmartUpConfig
+from smartup.sdk.errors import (
+    OrganizationScopeError,
+    QuotaExceededError,
+    ResponseValidationError,
+    SmartUpError,
+)
+from smartup.sdk.registry import OperationRegistry
 
 
 @dataclass(frozen=True)
@@ -138,28 +146,40 @@ class PriceMonitorApp:
         headers: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         op = self._ops[operation_id]
-        req_headers = {
-            "Content-Type": "application/json",
-            "filial_id": filial_id,
-            "project_code": op.required_authentication.headers.get("project_code", "trade"),
-            **(headers or {}),
-        }
-        with httpx.Client(
-            base_url=DEFAULT_BASE_URL,
-            transport=self.transport,
-            follow_redirects=False,
-            timeout=10.0,
-        ) as client:
-            resp = client.post(op.path, headers=req_headers, json=payload)
-        if resp.status_code != 200:
-            raise RuntimeError(f"{operation_id} returned HTTP {resp.status_code}")
-        data = resp.json()
-        if not isinstance(data, dict):
-            raise ValueError(f"{operation_id} returned non-object JSON")
-        report = validate_response_contract(op, data)
-        if not report.envelope_valid or report.field_contract_valid is False:
-            raise ValueError(f"{operation_id} contract validation failed: {report.errors}")
-        return data
+        cfg = SmartUpConfig.for_mock(
+            tenant_id=self.tenant_id,
+            filial_id=filial_id,
+            strict_single_branch=True,
+            require_known_quota=False,
+        )
+        reg = OperationRegistry(self.catalog)
+        client = SmartUpClient.from_mock(self.transport, config=cfg, registry=reg)
+        try:
+            with client:
+                res = client.execute_read(
+                    operation_id,
+                    payload=payload,
+                    max_pages=1,
+                    extra_headers=dict(headers or {}),
+                )
+        except OrganizationScopeError as exc:
+            raise PermissionError(
+                f"Organization isolation mismatch in {operation_id} row"
+            ) from exc
+        except ResponseValidationError as exc:
+            raise ValueError(f"{operation_id} contract validation failed: {exc.message}") from exc
+        except QuotaExceededError as exc:
+            raise RuntimeError(f"{operation_id} returned HTTP {exc.http_status or 429}") from exc
+        except SmartUpError as exc:
+            if exc.http_status is not None and exc.http_status != 200:
+                raise RuntimeError(f"{operation_id} returned HTTP {exc.http_status}") from exc
+            raise ValueError(f"{operation_id} contract validation failed: {exc.message}") from exc
+
+        envelope = dict(res.pages_envelopes[0]) if res.pages_envelopes else {}
+        pk = op.response_schema.primary_collection_key
+        if pk is not None:
+            envelope[pk] = list(res.raw_rows)
+        return envelope
 
     def sync_catalog_products(
         self, *, filial_id: str, max_pages: int = 20

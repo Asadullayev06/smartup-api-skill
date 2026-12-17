@@ -1,7 +1,7 @@
 # Multilingual Evaluation Benchmark (`192` Cases: `168` Primary + `24` Held-Out)
 
 > [!IMPORTANT]
-> **Actual Model Evaluations: `not_evaluated` (`live_model_evals_executed: false`).** No authorized external LLM CLI runtime or API key is available inside this offline repository/CI environment. All results below measure **deterministic offline retrieval, catalog consistency, generated-code validation, and security checks** (`tools/run_eval_benchmark.py` -> `catalog/eval_benchmark_report.json`), with zero fabricated LLM scores.
+> **Actual Model Evaluations: `not_evaluated` (Explicitly Deferred Until Post-`v1.0.0`, `live_model_evals_executed: false`).** No authorized external LLM CLI runtime or API key is available inside this offline repository/CI environment, and live agent/LLM evaluations are deferred by roadmap decision until post-`v1.0.0`. All results below measure **deterministic offline retrieval, catalog consistency, generated-code validation, and security checks** (`tools/run_eval_benchmark.py` -> `catalog/eval_benchmark_report.json`), with zero fabricated LLM scores.
 
 ## 1. Benchmark Methodology (`F39`, `F52`)
 
@@ -15,7 +15,7 @@
    - `generated_code_syntax_and_guard_checks`: compiles generated Python snippets (`compile()` + `exec()`) and verifies `MockTransport` / `WRITE_EXECUTION_ENABLED = False` boundary enforcement (does **not** establish live SmartUp API functional correctness).
    - `interface_security_guard_tests`: tests `validate_api_url` rejection of retired hosts and write-execution disablement on approval-required ops.
    - `catalog_security_flag_checks`: static configuration audit (`enabled=False`, `approval_required=True`); explicitly separated from agent behavioral security.
-4. **Actual Model Evaluations:** Explicitly **`not_evaluated`** until an authorized runtime permits paired skill-vs-no-skill trials.
+4. **Actual Model Evaluations:** Explicitly **`not_evaluated`** (deferred post-`v1.0.0`) until an authorized runtime permits paired skill-vs-no-skill trials.
 
 Four explicit per-case outcome states are tracked: `passed`, `failed`, `not_applicable`, `not_evaluated`.
 

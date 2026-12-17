@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "catalog_version": "0.4.0-alpha",
+  "catalog_version": "0.5.0-alpha",
   "base_url": "https://app-api.smartup.online",
   "retired_hosts": [
     "https://api.smartup.online",

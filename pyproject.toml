@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "smartup-api-skill"
-version = "0.4.0a1"
+version = "0.5.0a1"
 description = "Open-source SmartUp API knowledge base, Agent Skill, SDK and MCP toolkit for reliable AI-powered business integrations."
 readme = "README.md"
 license = { text = "MIT" }
@@ -31,6 +31,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+postgres = [
+  "psycopg[binary]>=3.2.0",
+]
 dev = [
   "mypy>=1.13.0",
   "pytest>=8.3.0",
@@ -66,6 +69,7 @@ ignore = ["S101"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["S105", "S106", "S108"]
+"src/smartup/sdk/generated_contracts.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.12"

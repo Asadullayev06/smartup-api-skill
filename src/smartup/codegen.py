@@ -193,7 +193,7 @@ def _render_python(
     ]
 
     if is_write:
-        return f'''"""Write preparation template for SmartUp `{op.id}` ({category}).
+        return f'''"""Write preparation template for SmartUp `{op.id}` ({category}) via SmartUp SDK.
 
 {warning_block}
 """
@@ -203,9 +203,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from smartup.catalog import load_catalog
-from smartup.contracts import validate_request_contract
-from smartup.security import canonical_payload_hash, validate_api_url
+from smartup.sdk import SmartUpClient
+from smartup.security import validate_api_url
 
 BASE_URL = "{DEFAULT_BASE_URL}"
 ENDPOINT_PATH = "{op.path}"
@@ -218,32 +217,34 @@ def prepare_{fn_name}(
     payload: dict[str, Any] | list[Any],
     filial_id: str,
 ) -> dict[str, Any]:
-    """Validate hierarchical contract and compute payload hash without sending writes."""
+    """Validate hierarchical contract and compute bound write preview via SmartUpClient SDK."""
     if payload is None:
         raise ValueError("Payload is missing; empty/None payloads are distinct and rejected")
     target_url = validate_api_url(f"{{BASE_URL}}{{ENDPOINT_PATH}}")
     if not filial_id.strip():
         raise ValueError("filial_id is required for organization scope binding")
 
-    catalog = load_catalog()
-    op = next(item for item in catalog.operations if item.id == "{op.id}")
-    errors = validate_request_contract(op, payload)
-    if errors:
-        raise ValueError(f"Hierarchical request validation failed: {{errors}}")
+    with SmartUpClient.from_fixture("demo", filial_id=filial_id) as client:
+        prep = client.prepare_write("{op.id}", payload=payload)
+    if not prep.validation_valid:
+        raise ValueError(
+            f"Hierarchical request validation failed: {{list(prep.validation_errors)}}"
+        )
 
     return {{
         "executed": False,
         "template_category": TEMPLATE_CATEGORY,
-        "reason": "Write execution is disabled in v0.4.0-alpha.",
-        "operation_id": op.id,
+        "reason": "Write execution is disabled in v0.5.0-alpha.",
+        "operation_id": prep.operation_id,
         "target_url": target_url,
         "headers": {{
             "Content-Type": "application/json",
             "filial_id": filial_id,
-            "project_code": PROJECT_CODE,
+            "project_code": prep.project_code,
             "Authorization": "[REDACTED]",
         }},
-        "payload_hash": canonical_payload_hash(payload),
+        "payload_hash": prep.payload_hash,
+        "contract_hash": prep.contract_hash,
     }}
 
 
@@ -289,7 +290,7 @@ CONCEPTUAL_REQUEST = {{
     )
     extra_param = ",\n    authorization: Any = None" if category == "future_authorized" else ""
 
-    return f'''"""Operation-specific SmartUp client for `{op.id}` ({category}).
+    return f'''"""Operation-specific SmartUp SDK client for `{op.id}` ({category}).
 
 {warning_block}
 """
@@ -302,6 +303,25 @@ from decimal import Decimal
 from typing import Any
 
 import httpx
+
+from smartup.sdk import (
+    ApplicationError,
+    AuthenticationError,
+    ContractValidationMode,
+    OrganizationScopeError,
+    PaginationError,
+    PermissionDeniedError,
+    QuotaExceededError,
+    RedirectRejectedError,
+    RequestValidationError,
+    SmartUpClient,
+    SmartUpConfig,
+    SmartUpError,
+    UnknownQuotaStateError,
+    normalize_decimal,
+    normalize_identifier,
+)
+from smartup.security import DEFAULT_BASE_URL, redact_secrets
 
 BASE_URL = "{DEFAULT_BASE_URL}"
 ENDPOINT_PATH = "{op.path}"
@@ -329,26 +349,19 @@ _DATE_PATTERNS = {{
         r"^\\d{{4}}-\\d{{2}}-\\d{{2}}T\\d{{2}}:\\d{{2}}:\\d{{2}}$"
     ),
 }}
-_AUTH_SECRET_RE = re.compile(r"(?i)(basic|bearer)\\s+[A-Za-z0-9+/=._-]+")
 
 
 def redact_sensitive(text: str) -> str:
-    return _AUTH_SECRET_RE.sub(r"\\1 [REDACTED]", text)
+    return redact_secrets(text)
 
 
 def parse_decimal_field(value: Any) -> Decimal | None:
-    if value is None or value == "":
-        return None
-    if isinstance(value, bool):
-        raise ValueError("Boolean is invalid for Decimal field")
-    return Decimal(str(value).strip())
+    return normalize_decimal(value, field_name="value")
 
 
 def preserve_identifier(value: Any) -> str:
     """Keep identifiers as strings so leading zeros such as '001' never drop."""
-    if value is None:
-        return ""
-    return str(value)
+    return normalize_identifier(value) or ""
 
 
 def validate_read_request(payload: Any) -> None:
@@ -379,36 +392,6 @@ def validate_read_request(payload: Any) -> None:
                 raise ValueError(f"Invalid date format for {{field_name}}: expected {{fmt_label}}")
 
 
-def _extract_app_error(body: Any) -> str | None:
-    if not isinstance(body, dict):
-        return "invalid_json_root"
-    if body.get("error") not in (None, "", False):
-        return "application_error_field"
-    if body.get("error_code") not in (None, "", 0, "0"):
-        return f"app_error_code_{{body.get('error_code')}}"
-    errs = body.get("errors")
-    if isinstance(errs, list) and errs:
-        return "application_errors_non_empty"
-    return None
-
-
-def _check_quota_stop(body: dict[str, Any], *, quota_floor: int) -> tuple[bool, str | None]:
-    limits = body.get("limits")
-    if limits is None:
-        return False, None
-    if not isinstance(limits, dict):
-        return True, "invalid_limits_object"
-    has_limit = str(limits.get("has_limit", "")).upper()
-    if has_limit == "Y":
-        raw_left = limits.get("left_limit_quant")
-        if raw_left in (None, ""):
-            return True, "unknown_quota_state"
-        left = parse_decimal_field(raw_left)
-        if left is None or left <= quota_floor:
-            return True, "quota_floor_reached"
-    return False, None
-
-
 def fetch_{fn_name}_pages(
     *,
     filial_id: str,
@@ -419,7 +402,7 @@ def fetch_{fn_name}_pages(
     quota_floor: int = 0,
     transport: httpx.BaseTransport | None = None,
 ) -> dict[str, Any]:
-    """Fetch bounded pages safely and return completeness + duplicate + org diagnostics."""
+    """Fetch bounded pages safely through SmartUpClient SDK."""
 {live_guard_code}    if not BASE_URL.startswith("https://"):
         raise ValueError("HTTPS is mandatory")
     if not filial_id.strip():
@@ -431,135 +414,85 @@ def fetch_{fn_name}_pages(
 
     req_body = dict(payload)
     validate_read_request(req_body)
-    permitted_filials = frozenset(allowed_filial_ids or {{filial_id}})
+    permitted = frozenset(allowed_filial_ids or {{filial_id}})
 
-    headers = {{
-        "Content-Type": "application/json",
-        "filial_id": filial_id,
-        "project_code": PROJECT_CODE,
-        "Authorization": "Basic [MOCK_TRANSPORT_ONLY]",
-    }}
-
-    pages: list[dict[str, Any]] = []
-    all_rows: list[dict[str, Any]] = []
-    seen_cursors: set[str] = set()
-    seen_row_keys: set[str] = set()
-    duplicate_row_keys: list[str] = []
-
-    cursor = "0"
-    offset = int(req_body.get("offset", 0) or 0) if PAGINATION_MODE == "offset-limit" else 0
-    page_number = (
-        int(req_body.get("page_number", 1) or 1) if PAGINATION_MODE == "page-number" else 1
+    cfg = SmartUpConfig.for_mock(
+        tenant_id="generated_client",
+        filial_id=filial_id,
+        allowed_filial_ids=permitted,
+        strict_single_branch=(allowed_filial_ids is None),
+        max_requests=max_pages + 5,
+        quota_floor=quota_floor,
+        require_known_quota=False,
+        max_retries=0,
     )
-    completed = False
-    incomplete_reason: str | None = None
-
-    with httpx.Client(
-        base_url=BASE_URL,
-        timeout=30.0,
-        verify=True,
-        follow_redirects=False,
-        transport=transport,
-    ) as client:
-        for page_idx in range(max_pages):
-            page_headers = dict(headers)
-            page_body = dict(req_body)
-            if PAGINATION_MODE == "cursor-headers":
-                if cursor in seen_cursors:
-                    incomplete_reason = "cursor_cycle_detected"
-                    break
-                seen_cursors.add(cursor)
-                page_headers["cursor"] = cursor
-                page_headers["limit"] = str(min(page_size, MAX_PAGE_LIMIT or 1000))
-            elif PAGINATION_MODE == "offset-limit":
-                page_body["offset"] = offset
-                page_body.setdefault("limit", min(page_size, MAX_PAGE_LIMIT or 100))
-            elif PAGINATION_MODE == "page-number":
-                page_body["page_number"] = page_number
-
-            resp = client.post(ENDPOINT_PATH, headers=page_headers, json=page_body)
-            if 300 <= resp.status_code < 400:
-                raise RuntimeError("Credential-bearing redirect rejected")
-            if resp.status_code in (401, 403):
-                raise PermissionError(f"Access denied: HTTP {{resp.status_code}}")
-            if resp.status_code == 429:
-                incomplete_reason = "rate_limited_429"
-                break
-            if resp.status_code >= 400:
-                raise RuntimeError(f"HTTP error {{resp.status_code}}")
-
-            data = resp.json()
-            app_err = _extract_app_error(data)
-            if app_err:
-                raise RuntimeError(f"SmartUp HTTP 200 application error: {{app_err}}")
-
-            for env_key in REQUIRED_ENVELOPE_KEYS:
-                if env_key not in data:
-                    raise ValueError(f"Missing required envelope key: {{env_key}}")
-
-            rows = data.get(PRIMARY_COLLECTION_KEY)
-            if not isinstance(rows, list):
-                raise ValueError(f"Collection '{{PRIMARY_COLLECTION_KEY}}' must be a list")
-
-            for row in rows:
-                if not isinstance(row, dict):
-                    raise ValueError("Response collection row must be a JSON object")
-                if not IS_GLOBAL_REFERENCE:
-                    row_filial = row.get("filial_id") or row.get("filial_code")
-                    if row_filial is not None and str(row_filial) not in permitted_filials:
-                        raise PermissionError("Organization scope mismatch in returned row")
-                key_parts = [preserve_identifier(row.get(k)) for k in ROW_ID_HINTS if k in row]
-                row_sig = "|".join(key_parts) if key_parts else json.dumps(row, sort_keys=True)
-                if row_sig in seen_row_keys:
-                    duplicate_row_keys.append(row_sig)
-                else:
-                    seen_row_keys.add(row_sig)
-                all_rows.append(row)
-
-            pages.append(data)
-
-            stop_quota, quota_reason = _check_quota_stop(data, quota_floor=quota_floor)
-            if stop_quota:
-                incomplete_reason = quota_reason
-                break
-
-            if PAGINATION_MODE == "cursor-headers":
-                meta = data.get("meta") if isinstance(data.get("meta"), dict) else {{}}
-                next_cur = str(meta.get("next_cursor", "-1"))
-                if next_cur in ("", "-1"):
-                    completed = True
-                    break
-                if next_cur in seen_cursors:
-                    incomplete_reason = "cursor_cycle_detected"
-                    break
-                cursor = next_cur
-            elif PAGINATION_MODE == "offset-limit":
-                lim = int(page_body.get("limit", 10))
-                if SUPPORTS_SHORT_PAGE_COMPLETION and len(rows) < lim:
-                    completed = True
-                    break
-                offset += lim
-            elif PAGINATION_MODE == "page-number":
-                if not rows:
-                    completed = True
-                    break
-                page_number += 1
-            else:
-                completed = True
-                break
-
-            if page_idx == max_pages - 1:
-                incomplete_reason = "max_pages_budget_reached"
-
-    return {{
-        "operation_id": "{op.id}",
-        "completed": completed,
-        "incomplete_reason": incomplete_reason,
-        "pages": pages,
-        "rows": all_rows,
-        "total_rows": len(all_rows),
-        "duplicate_row_keys": duplicate_row_keys,
-    }}
+    eff_page_size = (
+        None
+        if PAGINATION_MODE in ("none", "default-30-day-window")
+        else min(page_size, MAX_PAGE_LIMIT or 100)
+    )
+    try:
+        with SmartUpClient.from_mock(transport, config=cfg) as client:
+            res = client.execute_read(
+                "{op.id}",
+                payload=req_body,
+                max_pages=max_pages,
+                page_size=eff_page_size,
+                validation_mode=ContractValidationMode.PERMISSIVE_OBSERVATION,
+            )
+            return {{
+                "operation_id": "{op.id}",
+                "completed": res.completed,
+                "incomplete_reason": res.pagination.incomplete_reason,
+                "pages": list(res.pages_envelopes),
+                "rows": list(res.raw_rows),
+                "total_rows": len(res.raw_rows),
+                "duplicate_row_keys": list(res.pagination.duplicate_row_keys),
+            }}
+    except UnknownQuotaStateError:
+        return {{
+            "operation_id": "{op.id}",
+            "completed": False,
+            "incomplete_reason": "unknown_quota_state",
+            "pages": [],
+            "rows": [],
+            "total_rows": 0,
+            "duplicate_row_keys": [],
+        }}
+    except QuotaExceededError as exc:
+        reason = "rate_limited_429" if exc.http_status == 429 else "quota_floor_reached"
+        return {{
+            "operation_id": "{op.id}",
+            "completed": False,
+            "incomplete_reason": reason,
+            "pages": [],
+            "rows": [],
+            "total_rows": 0,
+            "duplicate_row_keys": [],
+        }}
+    except PaginationError as exc:
+        return {{
+            "operation_id": "{op.id}",
+            "completed": False,
+            "incomplete_reason": str(exc.details.get("reason") or "cursor_cycle_detected"),
+            "pages": [],
+            "rows": [],
+            "total_rows": 0,
+            "duplicate_row_keys": [],
+        }}
+    except (OrganizationScopeError, PermissionDeniedError, AuthenticationError) as exc:
+        raise PermissionError(
+            f"Organization scope mismatch / access denied "
+            f"(HTTP {{exc.http_status}}): {{exc.message}}"
+        ) from exc
+    except RequestValidationError as exc:
+        raise ValueError(exc.message) from exc
+    except RedirectRejectedError as exc:
+        raise RuntimeError(f"Credential-bearing redirect rejected: {{exc.message}}") from exc
+    except ApplicationError as exc:
+        raise RuntimeError(f"SmartUp HTTP 200 application error: {{exc.message}}") from exc
+    except SmartUpError as exc:
+        raise RuntimeError(exc.message) from exc
 '''
 
 

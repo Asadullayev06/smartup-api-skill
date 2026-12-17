@@ -1,11 +1,11 @@
-# Quick-Start Guide (`v0.4.0-alpha` Knowledge, Discovery & Offline DevEx)
+# Quick-Start Guide (`v0.5.0-alpha` Knowledge, SDK & Offline DevEx)
 
 > [!NOTE]
-> `v0.4.0-alpha` (`0.4.0a1`) is an **offline knowledge, API discovery, safe codegen, reference-app, and verification toolkit**. Every catalog operation remains `enabled: false`, live probing is suspended (`F21`/`F32`), and write execution is disabled (`F34`/`F36`). All workflows below work **without API credentials or MCP access** (Python 3.12+ stdlib powers standalone discovery/validation scripts).
+> `v0.5.0-alpha` (`0.5.0a1`) provides the **reusable SmartUp Python SDK (`SmartUpClient`, `AsyncSmartUpClient`, `SynchronizationEngine`), offline knowledge, API discovery, safe codegen, reference apps, and verification toolkit**. Every catalog operation remains `enabled: false`, live probing is suspended (`F21`/`F32`), and write execution is disabled (`F34`/`F36`). All workflows below work **without API credentials or MCP access** (Python 3.12+ stdlib powers standalone discovery/validation scripts).
 
 ## 1. Install the Standalone Skill
 
-Copy `skills/smartup-api/` (or unpack `smartup-api-skill-v0.4.0-alpha.zip`) into your AI agent's skill directory:
+Copy `skills/smartup-api/` (or unpack `smartup-api-skill-v0.5.0-alpha.zip`) into your AI agent's skill directory:
 
 - **Google Antigravity:** `<workspace>/.agents/skills/smartup-api/`
 - **OpenAI Codex:** `<repo>/.agents/skills/smartup-api/` or `$HOME/.agents/skills/smartup-api/`
